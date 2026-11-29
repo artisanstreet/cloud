@@ -1,0 +1,163 @@
+@import "./palette.css";
+@import "./fonts.css";
+
+:root {
+  --frame: var(--polar-950);
+  --bg: var(--polar-900);
+  --bg-raised: var(--polar-800);
+  --panel: var(--polar-800);
+  --panel-edge: var(--polar-700);
+  --panel-edge-soft: var(--polar-600);
+  --surface: var(--polar-800);
+  --surface-2: var(--polar-700);
+  --line: var(--polar-700);
+  --line-soft: var(--polar-600);
+  --control-edge: var(--polar-500);
+  --hover: var(--polar-700);
+  --pressed: var(--polar-600);
+
+  --ink: var(--white);
+  --ink-dim: var(--polar-300);
+  --ink-faint: var(--polar-500);
+  --text: var(--ink);
+  --muted: var(--ink-dim);
+
+  --primary: var(--white);
+  --primary-hover: var(--polar-50);
+  --primary-active: var(--polar-100);
+  --primary-ink: var(--black);
+  --primary-edge: var(--primary);
+  --link: var(--blue-400);
+  --link-visited: var(--link);
+  --accent: var(--indigo-500);
+  --accent-solid: var(--indigo-500);
+  --selection: var(--blue-900);
+  --focus: var(--link);
+
+  --ok: var(--emerald-500);
+  --warn: var(--amber-500);
+  --err: var(--red-500);
+  --err-surface: var(--red-950);
+  --danger: var(--red-600);
+  --danger-hover: var(--red-700);
+  --danger-active: var(--red-950);
+  --danger-ink: var(--white);
+  --danger-edge: var(--red-400);
+  --disabled: var(--polar-700);
+  --disabled-ink: var(--polar-400);
+  --disabled-edge: var(--polar-600);
+
+  --card-inner: color-mix(in oklch, var(--bg-raised), var(--ink) 6%);
+  --bevel-shade: 25%;
+  --glass-near: var(--polar-600);
+  --glass-far: var(--polar-700);
+  --glass-rim-shade: oklch(0 0 0 / 0.22);
+  --rule-shade: oklch(0 0 0 / 0.22);
+  --rule-light: oklch(1 0 0 / 0.08);
+  --hover-fill: linear-gradient(oklch(from var(--ink) l c h / 0.09), oklch(from var(--ink) l c h / 0.03));
+  --hover-edge: oklch(from var(--ink) l c h / 0.07);
+  --shadow-tint: oklch(0.1 0.03 265);
+  --shadow-rest:
+    0 0.5px 1px oklch(from var(--shadow-tint) l c h / 0.12),
+    0 1px 2px oklch(from var(--shadow-tint) l c h / 0.10),
+    0 2px 4px oklch(from var(--shadow-tint) l c h / 0.08),
+    0 4px 8px oklch(from var(--shadow-tint) l c h / 0.06),
+    0 8px 16px oklch(from var(--shadow-tint) l c h / 0.04);
+  --shadow-press:
+    0 0.5px 1px oklch(from var(--shadow-tint) l c h / 0.16),
+    0 1px 2px oklch(from var(--shadow-tint) l c h / 0.10);
+  --shadow-overlay:
+    0 1px 2px oklch(from var(--shadow-tint) l c h / 0.10),
+    0 2px 4px oklch(from var(--shadow-tint) l c h / 0.10),
+    0 4px 8px oklch(from var(--shadow-tint) l c h / 0.10),
+    0 8px 16px oklch(from var(--shadow-tint) l c h / 0.10),
+    0 16px 32px oklch(from var(--shadow-tint) l c h / 0.08),
+    0 32px 64px oklch(from var(--shadow-tint) l c h / 0.06);
+
+  --sp-1: 0.25rem;
+  --sp-2: 0.5rem;
+  --sp-3: 0.75rem;
+  --sp-4: 1rem;
+  --sp-5: 1.25rem;
+  --sp-6: 1.5rem;
+  --sp-8: 2rem;
+  --sp-12: 3rem;
+
+  --radius-sm: 0.4rem;
+  --radius-md: 0.65rem;
+  --radius-lg: 0.9rem;
+
+  --font-sans: "Spline Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: var(--font-sans);
+  --font-mono: "Spline Sans Mono", ui-monospace, "Cascadia Mono", "SF Mono", monospace;
+  --tracking-sans: -0.04em;
+  --tracking-heading: -0.045em;
+  --tracking-mono: 0;
+
+  --maxw-form: 26rem;
+  --maxw-shell: 64rem;
+  --content-max: 62rem;
+  --sidebar-w: 15.5rem;
+}
+
+:root[data-theme="light"] {
+  --frame: var(--gray-100);
+  --bg: var(--white);
+  --bg-raised: var(--gray-100);
+  --panel: var(--gray-50);
+  --panel-edge: var(--gray-200);
+  --panel-edge-soft: var(--gray-300);
+  --surface: var(--gray-50);
+  --surface-2: var(--gray-100);
+  --line: var(--gray-200);
+  --line-soft: var(--gray-300);
+  --control-edge: var(--gray-400);
+  --hover: var(--gray-200);
+  --pressed: var(--gray-200);
+
+  --ink: var(--black);
+  --ink-dim: var(--gray-500);
+  --ink-faint: var(--gray-400);
+
+  --primary: var(--black);
+  --primary-hover: var(--polar-600);
+  --primary-active: var(--polar-700);
+  --primary-ink: var(--white);
+  --link: var(--blue-600);
+  --selection: var(--blue-100);
+  --focus: var(--blue-300);
+
+  --err-surface: var(--red-50);
+  --danger-active: var(--red-700);
+  --danger-edge: var(--red-600);
+  --disabled: var(--gray-100);
+  --disabled-ink: var(--gray-400);
+  --disabled-edge: var(--gray-200);
+
+  --card-inner: var(--gray-50);
+  --bevel-shade: 5%;
+  --hover-fill: linear-gradient(oklch(from var(--ink) l c h / 0.02), oklch(from var(--ink) l c h / 0.06));
+  --hover-edge: oklch(from var(--ink) l c h / 0.05);
+  --shadow-tint: var(--gray-900);
+  --shadow-rest:
+    0 0.5px 1px oklch(from var(--shadow-tint) l c h / 0.06),
+    0 1px 2px oklch(from var(--shadow-tint) l c h / 0.05),
+    0 2px 4px oklch(from var(--shadow-tint) l c h / 0.04),
+    0 4px 8px oklch(from var(--shadow-tint) l c h / 0.03),
+    0 8px 16px oklch(from var(--shadow-tint) l c h / 0.02);
+  --shadow-press:
+    0 0.5px 1px oklch(from var(--shadow-tint) l c h / 0.08),
+    0 1px 2px oklch(from var(--shadow-tint) l c h / 0.05);
+  --glass-near: var(--gray-300);
+  --glass-far: var(--gray-200);
+  --glass-rim-shade: oklch(0 0 0 / 0.05);
+  --rule-shade: oklch(from var(--gray-900) l c h / 0.08);
+  --rule-light: oklch(1 0 0 / 0.9);
+  --shadow-overlay:
+    0 1px 2px oklch(from var(--shadow-tint) l c h / 0.04),
+    0 2px 4px oklch(from var(--shadow-tint) l c h / 0.04),
+    0 4px 8px oklch(from var(--shadow-tint) l c h / 0.04),
+    0 8px 16px oklch(from var(--shadow-tint) l c h / 0.04),
+    0 16px 32px oklch(from var(--shadow-tint) l c h / 0.03),
+    0 32px 64px oklch(from var(--shadow-tint) l c h / 0.03);
+}

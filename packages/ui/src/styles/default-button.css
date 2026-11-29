@@ -1,0 +1,67 @@
+.default-button.default-button {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-height: var(--default-button-height, 2.25rem);
+  padding: var(--sp-1) var(--sp-3);
+  color: oklch(1 0 0);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  white-space: nowrap;
+  text-decoration: none;
+  text-shadow: 0 1px 4px oklch(0 0 0 / 0.4);
+  border: 1px solid #0b1640;
+  border-radius: var(--default-button-radius, calc(var(--radius-md) - 6px));
+  background: radial-gradient(130% 140% at 50% 125%, #c6dbf0 0%, #6f9bcb 25%, #33599a 58%, #1d3270 92%);
+  box-shadow:
+    inset 0 1px 0 rgb(220 236 255 / 0.28),
+    inset 0 -1px 0 oklch(0 0 0 / 0.22),
+    var(--shadow-rest),
+    var(--shadow-press);
+  cursor: pointer;
+  outline: none;
+  transform: translateY(0);
+  transition:
+    transform var(--duration-quick) var(--ease-smooth-out),
+    box-shadow var(--duration-quick) var(--ease-smooth-out),
+    filter var(--duration-quick) var(--ease-smooth-out),
+    opacity var(--duration-quick) var(--ease-smooth-out);
+}
+
+.default-button.default-button:visited {
+  color: oklch(1 0 0);
+}
+
+.default-button.default-button:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.default-button.default-button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.default-button.default-button:is(:active:not(:disabled), [data-state="open"]) {
+  transform: translateY(1.5px);
+  filter: brightness(0.93);
+  box-shadow:
+    inset 0 1px 3px rgb(4 9 32 / 0.55),
+    inset 0 -1px 0 rgb(220 236 255 / 0.12);
+  transition-duration: var(--duration-micro);
+}
+
+.default-button.default-button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .default-button.default-button {
+    transition: none;
+  }
+}

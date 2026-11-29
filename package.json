@@ -1,0 +1,33 @@
+{
+  "name": "artisanstreet-cloud",
+  "license": "BSD-3-Clause",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Artisan Street cloud monorepo: core API, stateless relay, unified website, and Alchemy infrastructure.",
+  "packageManager": "pnpm@11.13.0",
+  "scripts": {
+    "db:setup": "pnpm --filter @artisanstreet/core run db:setup",
+    "typecheck": "pnpm -r run typecheck",
+    "test": "pnpm -r --filter './apps/*' --filter './packages/core-client' --filter './infra' run test",
+    "build": "pnpm -r run build",
+    "infra:check": "pnpm --filter @artisanstreet/cloud-infra run check",
+    "infra:plan": "pnpm --filter @artisanstreet/cloud-infra run plan",
+    "infra:deploy": "pnpm --filter @artisanstreet/cloud-infra run deploy",
+    "dev:site": "portless artisan pnpm --filter @artisanstreet/site dev",
+    "dev:core": "pnpm --filter @artisanstreet/core dev",
+    "dev:relay": "pnpm --filter @artisanstreet/relay dev"
+  },
+  "devDependencies": {
+    "@stylexjs/unplugin": "^0.19.1",
+    "portless": "0.15.5",
+    "tsrs": "0.20.0-ts7.1.0-beta",
+    "typescript": "7.1.0-beta",
+    "varlock": "1.23.0",
+    "vitest": "5.0.5"
+  },
+  "engines": {
+    "node": "^24.11.0",
+    "pnpm": "^11.13.0"
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "name": "@artisanstreet/cloud-infra",
+  "license": "BSD-3-Clause",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Unified Alchemy IaC for Artisan Street cloud: core API, stateless relay, and artisan.st website.",
+  "scripts": {
+    "typecheck": "tsrs --noEmit",
+    "test": "vp test run",
+    "build": "pnpm --filter @artisanstreet/core build && pnpm --filter @artisanstreet/relay build",
+    "check": "pnpm run build && pnpm run typecheck && pnpm run test",
+    "plan": "pnpm run build && varlock run --inject vars -- pnpm exec alchemy deploy --dry-run --config alchemy.run.ts",
+    "deploy": "pnpm run build && varlock run --inject vars -- pnpm exec alchemy deploy --config alchemy.run.ts"
+  },
+  "dependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.84",
+    "@alchemy.run/domain": "2.0.0-beta.84",
+    "@alchemy.run/frontend-frameworks": "2.0.0-beta.84",
+    "@effect/platform-node": "4.0.6",
+    "alchemy": "2.0.0-beta.84",
+    "effect": "4.0.6"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "@varlock/effect-plugin": "0.1.0",
+    "tsrs": "0.20.0-ts7.1.0-beta",
+    "typescript": "7.1.0-beta",
+    "varlock": "1.23.0",
+    "vite-plus": "1.4.0",
+    "vitest": "5.0.5"
+  },
+  "engines": {
+    "node": "^24.11.0"
+  }
+}

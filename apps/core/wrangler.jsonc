@@ -1,0 +1,33 @@
+{
+  "$schema": "https://developers.cloudflare.com/schemas/config/wrangler.jsonc",
+  "name": "ast-core",
+  "main": "./src/index.ts",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "vars": {
+    "CORE_ENV": "production",
+    "CORE_PUBLIC_BASE_URL": "https://api.artisan.st",
+    "SITE_PUBLIC_BASE_URL": "https://artisan.st",
+    "AUTH_PUBLIC_BASE_URL": "https://artisan.st",
+    "DASHBOARD_PUBLIC_BASE_URL": "https://artisan.st",
+    "CORE_RELAY_ORIGIN": "https://relay.editor.artisan.st",
+    "SESSION_COOKIE_DOMAIN": "artisan.st",
+    "MAIL_PROVIDER": "cloudflare"
+  },
+  "triggers": {
+    "crons": ["0 * * * *"]
+  },
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "replace-with-hyperdrive-id",
+      "localConnectionString": "postgres://core:core@127.0.0.1:55432/core"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "CONFIG_BUCKET",
+      "bucket_name": "ast-core-config"
+    }
+  ]
+}

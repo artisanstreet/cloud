@@ -1,0 +1,219 @@
+create table if not exists schema_migrations (
+  version text primary key,
+  applied_at timestamptz not null default now()
+);
+
+create table if not exists accounts (
+  id text primary key,
+  email text not null unique,
+  display_name text not null default '',
+  username text,
+  phone text,
+  avatar_url text,
+  plan text not null default 'free'
+    check (plan in ('free', 'go', 'pro', 'ultra')),
+  totp_secret_enc bytea,
+  totp_pending_secret_enc bytea,
+  totp_enrolled_at timestamptz,
+  created_at timestamptz not null default now(),
+  deletion_requested_at timestamptz,
+  disabled_at timestamptz,
+  deleted_at timestamptz,
+  check (email <> '')
+);
+
+create unique index if not exists accounts_username_unique on accounts (username);
+
+create table if not exists sign_in_methods (
+  account_id text not null references accounts (id) on delete cascade,
+  kind text not null check (kind in ('email', 'google', 'github')),
+  subject text not null,
+  created_at timestamptz not null default now(),
+  primary key (account_id, kind),
+  unique (kind, subject),
+  check (subject <> '')
+);
+
+create table if not exists oauth_flows (
+  id text primary key,
+  provider text not null check (provider in ('google', 'github')),
+  intent text not null check (intent in ('sign_in', 'link')),
+  account_id text references accounts (id) on delete cascade,
+  state_hash text not null unique,
+  flow_secret_hash text not null,
+  verifier_enc bytea not null,
+  redirect_uri text not null,
+  status text not null default 'started'
+    check (status in ('started', 'exchanged', 'awaiting_second_factor', 'signup_pending', 'completed')),
+  subject text,
+  email text,
+  display_name text,
+  avatar_url text,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  check (intent = 'sign_in' or account_id is not null)
+);
+create index if not exists oauth_flows_expiry_idx on oauth_flows (expires_at);
+
+create table if not exists desktop_grants (
+  code_hash text primary key,
+  challenge text not null,
+  account_id text not null references accounts (id) on delete cascade,
+  totp_verified boolean not null,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  redeemed_at timestamptz
+);
+create index if not exists desktop_grants_expiry_idx on desktop_grants (expires_at);
+
+create table if not exists login_requests (
+  id text primary key,
+  email text not null,
+  request_secret_hash text not null,
+  email_token_hash text not null unique,
+  status text not null default 'pending'
+    check (status in ('pending', 'email_approved', 'completed', 'expired')),
+  totp_required boolean not null default false,
+  requester_ip text,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  email_approved_at timestamptz,
+  completed_at timestamptz
+);
+create index if not exists login_requests_email_idx on login_requests (email, created_at desc);
+
+create table if not exists sessions (
+  id text primary key,
+  account_id text not null references accounts (id),
+  token_hash text not null unique,
+  device_name text not null default '',
+  ip text,
+  user_agent text,
+  country_code text,
+  last_seen_at timestamptz,
+  totp_verified_at timestamptz,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  revoked_at timestamptz
+);
+create index if not exists sessions_account_idx on sessions (account_id, created_at desc);
+
+create table if not exists recovery_codes (
+  id text primary key,
+  account_id text not null references accounts (id) on delete cascade,
+  code_hash text not null unique,
+  created_at timestamptz not null default now(),
+  used_at timestamptz
+);
+create index if not exists recovery_codes_account_idx on recovery_codes (account_id);
+
+create table if not exists totp_used_steps (
+  account_id text not null references accounts (id) on delete cascade,
+  step bigint not null,
+  created_at timestamptz not null default now(),
+  primary key (account_id, step)
+);
+
+create table if not exists enrollments (
+  id text primary key,
+  public_key_x text not null,
+  label text not null default '',
+  code_hash text not null unique,
+  status text not null default 'pending'
+    check (status in ('pending', 'claimed', 'confirmed', 'expired', 'voided')),
+  account_id text references accounts (id),
+  email text,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  claimed_at timestamptz,
+  confirmed_at timestamptz,
+  machine_id text
+);
+
+create table if not exists machines (
+  id text primary key,
+  account_id text not null references accounts (id),
+  public_key_x text not null,
+  label text not null default '',
+  created_at timestamptz not null default now(),
+  revoked_at timestamptz,
+  last_seen_at timestamptz
+);
+create index if not exists machines_account_idx on machines (account_id);
+create unique index if not exists machines_account_key_idx on machines (account_id, public_key_x);
+
+create table if not exists machine_nonces (
+  subject text not null,
+  nonce text not null,
+  created_at timestamptz not null default now(),
+  primary key (subject, nonce)
+);
+
+create table if not exists rate_counters (
+  key text not null,
+  bucket_start timestamptz not null,
+  count integer not null default 0,
+  primary key (key, bucket_start)
+);
+
+create table if not exists relay_tickets (
+  token_hash text primary key,
+  account_id text not null references accounts (id) on delete cascade,
+  machine_id text not null references machines (id) on delete cascade,
+  role text not null check (role in ('client', 'forge')),
+  cnf_pub_x text not null,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  redeemed_at timestamptz
+);
+create index if not exists relay_tickets_expiry_idx on relay_tickets (expires_at);
+
+create table if not exists relay_usage_monthly (
+  account_id text not null references accounts (id) on delete cascade,
+  period text not null,
+  bytes_used bigint not null default 0 check (bytes_used >= 0),
+  updated_at timestamptz not null default now(),
+  primary key (account_id, period)
+);
+
+create table if not exists config_bundles (
+  id text primary key,
+  account_id text not null references accounts (id),
+  version integer not null,
+  content_hash text not null,
+  r2_key text not null,
+  manifest jsonb not null,
+  created_at timestamptz not null default now(),
+  unique (account_id, version),
+  unique (account_id, content_hash)
+);
+
+create table if not exists machine_config_state (
+  machine_id text not null references machines (id) on delete cascade,
+  bundle_id text not null references config_bundles (id),
+  status text not null default 'applied'
+    check (status in ('applied', 'failed')),
+  detail text not null default '',
+  applied_at timestamptz not null default now(),
+  primary key (machine_id)
+);
+
+create table if not exists activity_events (
+  id text primary key,
+  account_id text not null references accounts (id),
+  machine_id text references machines (id),
+  kind text not null,
+  detail jsonb not null default '{}',
+  ip text,
+  created_at timestamptz not null default now()
+);
+create index if not exists activity_account_idx on activity_events (account_id, created_at desc);
+
+create table if not exists deletion_requests (
+  account_id text primary key references accounts (id),
+  status text not null default 'pending'
+    check (status in ('pending', 'cancelled', 'done')),
+  requested_at timestamptz not null default now(),
+  purge_after timestamptz not null,
+  completed_at timestamptz
+);

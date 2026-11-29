@@ -1,0 +1,58 @@
+{
+  "name": "@artisanstreet/ui",
+  "license": "BSD-3-Clause",
+  "private": false,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Shared Artisan dark UI: editor palette, Spline fonts, and BaseUI primitives.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./tokens.css": "./src/styles/tokens.css",
+    "./base.css": "./src/styles/base.css",
+    "./surfaces.css": "./src/styles/surfaces.css",
+    "./danger-button.css": "./src/styles/danger-button.css",
+    "./default-button.css": "./src/styles/default-button.css",
+    "./secondary-button.css": "./src/styles/secondary-button.css",
+    "./special-button.css": "./src/styles/special-button.css",
+    "./stylex-dev": "./src/stylex-dev.tsx"
+  },
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "typecheck": "tsrs --noEmit",
+    "test": "vp test run",
+    "build": "vp build"
+  },
+  "dependencies": {
+    "@base-ui/react": "1.9.0",
+    "@stylexjs/stylex": "^0.19.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@testing-library/react": "16.3.2",
+    "@types/node": "^24.0.0",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "axe-core": "^4.14.0",
+    "colorjs.io": "^0.7.1",
+    "happy-dom": "^21.0.4",
+    "tsrs": "0.20.0-ts7.1.0-beta",
+    "typescript": "7.1.0-beta",
+    "varlock": "1.23.0",
+    "vite": "npm:@voidzero-dev/vite-plus-core@1.4.0",
+    "vite-plus": "1.4.0",
+    "vitest": "5.0.5"
+  },
+  "peerDependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "engines": {
+    "node": "^24.11.0"
+  }
+}

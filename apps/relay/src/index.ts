@@ -1,0 +1,91 @@
+import { constant_time_equal } from "./crypto.ts";
+import { MachineRoom, type RelayWorkerEnv } from "./machine-room.ts";
+
+export { MachineRoom };
+
+const ID_RE = /^[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$/;
+
+const room_stub = (env: RelayWorkerEnv, account: string, machine: string) => {
+  const id = env.MACHINE_ROOM.idFromName(`${account}/${machine}`);
+  return env.MACHINE_ROOM.get(id);
+};
+
+const with_cors = (request: Request, response: Response, portal_origin: string | undefined): Response => {
+  const origin = request.headers.get("origin");
+  if (!origin || !portal_origin || origin !== portal_origin) return response;
+  const headers = new Headers(response.headers);
+  headers.set("access-control-allow-origin", portal_origin);
+  headers.set("access-control-allow-credentials", "true");
+  headers.set("vary", "Origin");
+  return new Response(response.body, { status: response.status, headers });
+};
+
+export default {
+  async fetch(request: Request, env: RelayWorkerEnv): Promise<Response> {
+    const url = new URL(request.url);
+    const parts = url.pathname.split("/").filter(Boolean);
+
+    if (request.method === "OPTIONS") {
+      const res = new Response(null, {
+        status: 204,
+        headers: {
+          "access-control-allow-methods": "GET, OPTIONS",
+          "access-control-allow-headers": "content-type",
+        },
+      });
+      return with_cors(request, res, env.RELAY_PORTAL_ORIGIN);
+    }
+
+    if (request.method === "GET" && url.pathname === "/v1/health") {
+      return Response.json({ ok: true, service: "artisan-relay", v: 2 });
+    }
+
+    if (request.method === "GET" && parts.length === 4 && parts[0] === "v1" && parts[1] === "route") {
+      const account = parts[2] ?? "";
+      const machine = parts[3] ?? "";
+      if (!ID_RE.test(account) || !ID_RE.test(machine)) {
+        return Response.json({ error: "invalid route" }, { status: 400 });
+      }
+      const origin = request.headers.get("origin");
+      if (origin && env.RELAY_PORTAL_ORIGIN && origin !== env.RELAY_PORTAL_ORIGIN) {
+        return Response.json({ error: "forbidden origin" }, { status: 403 });
+      }
+      const stub = room_stub(env, account, machine);
+      const forward = new URL(request.url);
+      forward.pathname = "/ws";
+      forward.searchParams.set("account", account);
+      forward.searchParams.set("machine", machine);
+      return stub.fetch(new Request(forward, request));
+    }
+
+    if (request.method === "GET" && parts.length === 4 && parts[0] === "v1" && parts[1] === "presence") {
+      const account = parts[2] ?? "";
+      const machine = parts[3] ?? "";
+      if (!ID_RE.test(account) || !ID_RE.test(machine)) {
+        return Response.json({ error: "invalid route" }, { status: 400 });
+      }
+      const stub = room_stub(env, account, machine);
+      const res = await stub.fetch("https://room.internal/internal/presence");
+      return with_cors(request, res, env.RELAY_PORTAL_ORIGIN);
+    }
+
+    if (request.method === "DELETE" && parts.length === 4 && parts[0] === "internal" && parts[1] === "kick") {
+      const expected = env.RELAY_INTERNAL_TOKEN;
+      if (expected) {
+        const actual = request.headers.get("x-relay-internal-token") ?? "";
+        if (!constant_time_equal(actual, expected)) {
+          return Response.json({ error: "not found" }, { status: 404 });
+        }
+      }
+      const account = parts[2] ?? "";
+      const machine = parts[3] ?? "";
+      if (!ID_RE.test(account) || !ID_RE.test(machine)) {
+        return Response.json({ error: "invalid route" }, { status: 400 });
+      }
+      const stub = room_stub(env, account, machine);
+      return stub.fetch("https://room.internal/internal/kick", { method: "DELETE" });
+    }
+
+    return Response.json({ error: "not found" }, { status: 404 });
+  },
+};

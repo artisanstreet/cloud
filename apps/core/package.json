@@ -1,0 +1,48 @@
+{
+  "name": "@artisanstreet/core",
+  "license": "BSD-3-Clause",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Artisan Street Core API: identity, sessions, machine enrollment, plans, opaque relay tickets, quotas, and config bundles.",
+  "scripts": {
+    "db:setup": "varlock run --inject vars -- node scripts/db-migrate.ts",
+    "typecheck": "varlock run --inject vars -- tsrs --noEmit --runExternalCode",
+    "test": "varlock run --inject vars -- vp test run",
+    "dev": "varlock run --inject vars -- vp dev . --port 8787",
+    "build": "varlock run --inject vars -- vp build .",
+    "contracts:emit": "EMIT_CONTRACTS=1 varlock run --inject vars -- vp test run tests/contracts/emit.test.ts",
+    "contracts:check": "varlock run --inject vars -- vp test run tests/contracts/emit.test.ts",
+    "preview": "varlock run --inject vars -- vp preview . --port 8787"
+  },
+  "dependencies": {
+    "@effect/platform": "0.97.2",
+    "@noble/ciphers": "2.4.0",
+    "@noble/hashes": "2.4.0",
+    "@oslojs/otp": "1.1.0",
+    "@reylosql/postgres": "0.5.0",
+    "@scure/base": "2.4.0",
+    "effect": "3.22.4",
+    "jose": "6.2.13",
+    "postgres": "3.4.9",
+    "reylo": "0.5.0",
+    "ulid": "3.0.2"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "1.65.0",
+    "@cloudflare/workers-types": "5.20261026.1",
+    "@electric-sql/pglite": "0.5.12",
+    "@oslojs/encoding": "^1.1.0",
+    "@types/node": "^24.0.0",
+    "tsrs": "0.20.0-ts7.1.0-beta",
+    "typescript": "7.1.0-beta",
+    "varlock": "1.23.0",
+    "vite": "npm:@voidzero-dev/vite-plus-core@1.4.0",
+    "vite-plus": "1.4.0",
+    "vitest": "5.0.5",
+    "wrangler": "4.153.0"
+  },
+  "engines": {
+    "node": "^24.11.0"
+  }
+}

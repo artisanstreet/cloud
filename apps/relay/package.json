@@ -1,0 +1,33 @@
+{
+  "name": "@artisanstreet/relay",
+  "license": "BSD-3-Clause",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Artisan Datagram Relay: stateless E2E-encrypted binary WebSocket relay on Cloudflare Durable Objects.",
+  "scripts": {
+    "typecheck": "tsrs --noEmit",
+    "test": "vp test run",
+    "build": "vp build",
+    "dev": "wrangler dev --port 8788"
+  },
+  "dependencies": {
+    "@noble/curves": "2.4.0",
+    "@scure/base": "2.4.0",
+    "effect": "3.22.4"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "1.65.0",
+    "@cloudflare/workers-types": "5.20261026.1",
+    "@types/node": "^24.0.0",
+    "tsrs": "0.20.0-ts7.1.0-beta",
+    "typescript": "7.1.0-beta",
+    "vite": "npm:@voidzero-dev/vite-plus-core@1.4.0",
+    "vite-plus": "1.4.0",
+    "vitest": "5.0.5",
+    "wrangler": "4.153.0"
+  },
+  "engines": {
+    "node": "^24.11.0"
+  }
+}

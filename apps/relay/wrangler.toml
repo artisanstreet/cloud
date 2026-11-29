@@ -1,0 +1,16 @@
+name = "artisan-relay"
+main = "src/index.ts"
+compatibility_date = "2026-10-26"
+workers_dev = false
+
+[[durable_objects.bindings]]
+name = "MACHINE_ROOM"
+class_name = "MachineRoom"
+
+[[migrations]]
+tag = "v1"
+new_classes = ["MachineRoom"]
+
+[vars]
+RELAY_PORTAL_ORIGIN = "https://artisan.st"
+CORE_ORIGIN = "http://127.0.0.1:8787"

@@ -1,0 +1,114 @@
+import { Effect, Option } from "effect";
+import * as HttpRouter from "@effect/platform/HttpRouter";
+import * as HttpServerRequest from "@effect/platform/HttpServerRequest";
+import * as Headers from "@effect/platform/Headers";
+import { register_route } from "../http/register.ts";
+import * as C from "../contracts/v1.ts";
+import { R } from "../contracts/registry.ts";
+import * as Relay from "../services/relay.ts";
+import { janitor } from "../services/janitor.ts";
+import { AppConfigTag } from "../services/deps.ts";
+import {
+  decode_request,
+  parse_json_text,
+  proof_for_machine,
+  read_json_body,
+  require_json_content_type,
+  session_for_mutation,
+  session_of,
+} from "../http/request.ts";
+import { encode_ok } from "../http/response.ts";
+import { CoreError, not_found } from "../errors.ts";
+import { constant_time_equal } from "../crypto.ts";
+
+const get_header = (req: HttpServerRequest.HttpServerRequest, name: string): string | undefined => {
+  const v = Headers.get(req.headers, name);
+  return Option.isSome(v) ? v.value : undefined;
+};
+
+const require_relay_internal = Effect.gen(function* () {
+  const req = yield* HttpServerRequest.HttpServerRequest;
+  const cfg = yield* AppConfigTag;
+  const expected = cfg.relay_internal_token;
+  if (!expected) return;
+  const actual = get_header(req, "x-relay-internal-token") ?? "";
+  if (!constant_time_equal(actual, expected)) {
+    return yield* Effect.fail(not_found("not found"));
+  }
+});
+
+const relay_ticket_handler = Effect.gen(function* () {
+  const req = yield* HttpServerRequest.HttpServerRequest;
+  if ((get_header(req, "x-ast-machine") ?? "").trim()) {
+    const { principal, public_key_x, raw_body } = yield* proof_for_machine;
+    yield* require_json_content_type;
+    const parsed = yield* parse_json_text(raw_body);
+    const input = yield* decode_request(C.RelayTicketReq, parsed);
+    const issued = yield* Relay.issue_relay_ticket({
+      account_id: principal.account_id,
+      machine_id: input.machineId ?? principal.machine_id,
+      role: "forge",
+      cnf_pub_x: public_key_x,
+    });
+    return encode_ok(C.RelayTicketResp, issued);
+  }
+  const s = yield* session_for_mutation;
+  const { json } = yield* read_json_body;
+  const input = yield* decode_request(C.RelayTicketReq, json);
+  if (!input.machineId) return yield* Effect.fail(new CoreError("bad_request", "machineId is required"));
+  if (!input.cnfPubX) return yield* Effect.fail(new CoreError("bad_request", "cnfPubX is required"));
+  const issued = yield* Relay.issue_relay_ticket({
+    account_id: s.account_id,
+    machine_id: input.machineId,
+    role: "client",
+    cnf_pub_x: input.cnfPubX,
+  });
+  return encode_ok(C.RelayTicketResp, issued);
+});
+
+const relay_quota_handler = Effect.gen(function* () {
+  const { principal: s } = yield* session_of;
+  const quota = yield* Relay.quota_for_account(s.account_id);
+  return encode_ok(C.RelayQuotaResp, quota);
+});
+
+const relay_admit_handler = Effect.gen(function* () {
+  yield* require_relay_internal;
+  const { json } = yield* read_json_body;
+  const input = yield* decode_request(C.RelayAdmitReq, json);
+  const admitted = yield* Relay.admit_relay_ticket({
+    ticket: input.ticket,
+    account_id: input.accountId,
+    machine_id: input.machineId,
+  });
+  return encode_ok(C.RelayAdmitResp, admitted);
+});
+
+const relay_usage_handler = Effect.gen(function* () {
+  yield* require_relay_internal;
+  const { json } = yield* read_json_body;
+  const input = yield* decode_request(C.RelayUsageReq, json);
+  const updated = yield* Relay.record_relay_usage({
+    account_id: input.accountId,
+    delta_bytes: input.deltaBytes,
+  });
+  return encode_ok(C.RelayQuotaResp, updated);
+});
+
+const janitor_run_handler = Effect.gen(function* () {
+  const req = yield* HttpServerRequest.HttpServerRequest;
+  const cfg = yield* AppConfigTag;
+  if (!cfg.admin_token || !constant_time_equal(get_header(req, "x-admin-token") ?? "", cfg.admin_token)) {
+    return yield* Effect.fail(not_found("not found"));
+  }
+  const data = yield* janitor(cfg.now());
+  return encode_ok(R.janitor_run.response_schema, data);
+});
+
+export const router = HttpRouter.empty.pipe(
+  register_route(R.relay_ticket, relay_ticket_handler),
+  register_route(R.relay_quota, relay_quota_handler),
+  register_route(R.relay_admit, relay_admit_handler),
+  register_route(R.relay_usage, relay_usage_handler),
+  register_route(R.janitor_run, janitor_run_handler),
+);

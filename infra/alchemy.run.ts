@@ -1,0 +1,159 @@
+import * as Alchemy from "alchemy";
+import * as Cloudflare from "@alchemy.run/cloudflare";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Redacted from "effect/Redacted";
+import * as Path from "node:path";
+import { fileURLToPath as file_url_to_path } from "node:url";
+import {
+  bucket_name,
+  cookie_domain_for,
+  CORE_COMPATIBILITY_DATE,
+  core_worker_name,
+  HYPERDRIVE_CACHING,
+  hyperdrive_name,
+  MAIL_SENDER_EMAIL,
+  MAIL_SENDER_NAME,
+  MAIL_SENDING_SUBDOMAIN,
+  MAIL_ZONE_ID,
+  normalize_origin,
+  parse_postgres_url,
+  RELAY_COMPATIBILITY_DATE,
+  relay_worker_name,
+  STACK_NAME,
+  validate_origins,
+} from "./src/config.ts";
+import { config as deploy_config } from "./src/env.generated.ts";
+
+const infra_dir = Path.dirname(file_url_to_path(import.meta.url));
+const repo_root = Path.resolve(infra_dir, "..");
+const core_entry = Path.join(repo_root, "apps", "core", "dist", "ast_core", "index.js");
+const relay_entry = Path.join(repo_root, "apps", "relay", "src", "index.ts");
+const site_root = Path.join(repo_root, "apps", "site");
+
+const stack_program = Effect.gen(function* () {
+  const { stage } = yield* Alchemy.Stack;
+  const deploy_env = yield* deploy_config;
+
+  const site_origin = yield* normalize_origin(deploy_env.AST_SITE_ORIGIN, "AST_SITE_ORIGIN");
+  const core_origin = yield* normalize_origin(deploy_env.AST_CORE_ORIGIN, "AST_CORE_ORIGIN");
+  const relay_origin = yield* normalize_origin(deploy_env.AST_RELAY_ORIGIN, "AST_RELAY_ORIGIN");
+  yield* validate_origins(stage, site_origin, core_origin, relay_origin);
+
+  const pg_origin = yield* parse_postgres_url(Redacted.value(deploy_env.AST_CORE_DATABASE_URL));
+
+  const bucket = yield* Cloudflare.R2.Bucket("ConfigBucket", {
+    name: bucket_name(stage),
+  });
+
+  const hyperdrive = yield* Cloudflare.Hyperdrive.Connection("CoreHyperdrive", {
+    name: hyperdrive_name(stage),
+    origin: {
+      scheme: pg_origin.scheme,
+      host: pg_origin.host,
+      ...(pg_origin.port !== undefined ? { port: pg_origin.port } : {}),
+      database: pg_origin.database,
+      user: pg_origin.user,
+      password: pg_origin.password,
+    },
+    caching: { ...HYPERDRIVE_CACHING },
+  });
+
+  if (stage === "prod") {
+    yield* Cloudflare.Email.SendingSubdomain("MailSending", {
+      zoneId: MAIL_ZONE_ID,
+      name: MAIL_SENDING_SUBDOMAIN,
+      previewEnabled: false,
+    });
+  }
+
+  const email = yield* Cloudflare.Email.SendEmail("EMAIL", {
+    allowedSenderAddresses: [MAIL_SENDER_EMAIL],
+  });
+
+  const mail_from_name = (Option.getOrUndefined(deploy_env.MAIL_FROM_NAME) ?? "").trim() || MAIL_SENDER_NAME;
+  const google_client_id = Option.getOrUndefined(deploy_env.GOOGLE_CLIENT_ID);
+  const google_client_secret = Option.getOrUndefined(deploy_env.GOOGLE_CLIENT_SECRET);
+  const github_client_id = Option.getOrUndefined(deploy_env.GITHUB_CLIENT_ID);
+  const github_client_secret = Option.getOrUndefined(deploy_env.GITHUB_CLIENT_SECRET);
+
+  const core = yield* Cloudflare.Worker("CoreWorker", {
+    name: core_worker_name(stage),
+    main: core_entry,
+    bundle: false as const,
+    compatibility: {
+      date: CORE_COMPATIBILITY_DATE,
+      flags: ["nodejs_compat"] as ["nodejs_compat"],
+    },
+    crons: ["0 * * * *"],
+    domain: new URL(core_origin).hostname,
+    workersDev: false as const,
+    env: {
+      CORE_ENV: "production",
+      CORE_PUBLIC_BASE_URL: core_origin,
+      SITE_PUBLIC_BASE_URL: site_origin,
+      AUTH_PUBLIC_BASE_URL: site_origin,
+      DASHBOARD_PUBLIC_BASE_URL: site_origin,
+      CORE_RELAY_ORIGIN: relay_origin,
+      SESSION_COOKIE_DOMAIN: cookie_domain_for(site_origin),
+      MAIL_PROVIDER: "cloudflare",
+      MAIL_FROM: deploy_env.MAIL_FROM,
+      MAIL_FROM_NAME: mail_from_name,
+      CORE_MASTER_KEY: deploy_env.CORE_MASTER_KEY,
+      CORE_ADMIN_TOKEN: deploy_env.CORE_ADMIN_TOKEN,
+      RELAY_INTERNAL_TOKEN: deploy_env.RELAY_INTERNAL_TOKEN,
+      ...(google_client_id && google_client_secret
+        ? { GOOGLE_CLIENT_ID: google_client_id, GOOGLE_CLIENT_SECRET: google_client_secret }
+        : {}),
+      ...(github_client_id && github_client_secret
+        ? { GITHUB_CLIENT_ID: github_client_id, GITHUB_CLIENT_SECRET: github_client_secret }
+        : {}),
+      EMAIL: email,
+      CONFIG_BUCKET: bucket,
+      HYPERDRIVE: hyperdrive,
+    },
+  });
+
+  const relay = yield* Cloudflare.Worker("RelayWorker", {
+    name: relay_worker_name(stage),
+    main: relay_entry,
+    compatibility: { date: RELAY_COMPATIBILITY_DATE },
+    domain: new URL(relay_origin).hostname,
+    workersDev: false as const,
+    env: {
+      MACHINE_ROOM: Cloudflare.DurableObject("MachineRoom"),
+      CORE_ORIGIN: core_origin,
+      RELAY_PORTAL_ORIGIN: site_origin,
+      RELAY_INTERNAL_TOKEN: deploy_env.RELAY_INTERNAL_TOKEN,
+    },
+  });
+
+  const site = yield* Cloudflare.Website.SvelteKit("Site", {
+    rootDir: site_root,
+    domain: new URL(site_origin).hostname,
+    workersDev: false as const,
+    env: {
+      VITE_CORE_API_URL: core_origin,
+      SITE_PUBLIC_ORIGIN: site_origin,
+    },
+    memo: {
+      include: ["**/*", "../../packages/ui/src/**/*", "../../packages/core-client/src/**/*"],
+      lockfile: true as const,
+    },
+  });
+
+  return {
+    stage,
+    site_url: site.url,
+    core_url: core.url,
+    relay_url: relay.url,
+    auth_url: `${site_origin}/auth`,
+    dashboard_url: `${site_origin}/dashboard`,
+  };
+}).pipe(Effect.catchTag("InvalidDeployment", Effect.die));
+
+export default Alchemy.Stack(
+  STACK_NAME,
+  { providers: Cloudflare.providers(), state: Cloudflare.state() },
+  stack_program,
+);

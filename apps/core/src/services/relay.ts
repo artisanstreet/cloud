@@ -1,0 +1,190 @@
+import { Context, Effect, Layer } from "effect";
+import { base64url_encode, random_bytes, sha256_hex } from "../crypto.ts";
+import { bad_request, CoreError, forbidden, unauthorized } from "../errors.ts";
+import { AppConfigTag, DbTag, db_run } from "./deps.ts";
+import { current_period, parse_plan, period_resets_at, plan_relay_limit_bytes, type PlanTier } from "./plans.ts";
+import get_machine_by_id from "../db/queries/machines/get-machine-by-id.sql";
+import insert_relay_ticket from "../db/queries/relay/insert-relay-ticket.sql";
+import redeem_relay_ticket from "../db/queries/relay/redeem-relay-ticket.sql";
+import get_monthly_usage from "../db/queries/relay/get-monthly-usage.sql";
+import add_monthly_usage from "../db/queries/relay/add-monthly-usage.sql";
+import get_account_plan from "../db/queries/relay/get-account-plan.sql";
+
+const RELAY_TICKET_TTL_SECONDS = 30;
+const DEFAULT_RELAY_ORIGIN = "https://relay.editor.artisan.st";
+
+export interface RelayKickClient {
+  readonly kick: (account_id: string, machine_id: string) => Effect.Effect<void>;
+}
+
+export class RelayKickTag extends Context.Tag("RelayKick")<RelayKickTag, RelayKickClient>() {}
+
+export const relay_kick_noop = Layer.succeed(RelayKickTag, {
+  kick: () => Effect.void,
+});
+
+export const relay_kick_fetcher = (
+  fetcher: { fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> },
+  internal_token?: string,
+) =>
+  Layer.succeed(RelayKickTag, {
+    kick: (account_id: string, machine_id: string) =>
+      Effect.tryPromise({
+        try: () =>
+          fetcher.fetch(
+            `https://relay.internal/internal/kick/${encodeURIComponent(account_id)}/${encodeURIComponent(machine_id)}`,
+            {
+              method: "DELETE",
+              headers: internal_token ? { "x-relay-internal-token": internal_token } : undefined,
+            },
+          ),
+        catch: () => undefined,
+      }).pipe(Effect.asVoid, Effect.ignore),
+  });
+
+export interface QuotaSnapshot {
+  readonly plan: PlanTier;
+  readonly period: string;
+  readonly bytes_used: number;
+  readonly bytes_limit: number;
+  readonly bytes_remaining: number;
+  readonly resets_at: string;
+}
+
+const to_number = (raw: string | number | bigint | null | undefined): number => {
+  if (raw == null) return 0;
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 0 ? n : 0;
+};
+
+export const quota_for_account = (account_id: string): Effect.Effect<QuotaSnapshot, CoreError, DbTag | AppConfigTag> =>
+  Effect.gen(function* () {
+    const { db } = yield* DbTag;
+    const cfg = yield* AppConfigTag;
+    const now_ms = cfg.now();
+    const period = current_period(now_ms);
+    const account_row = yield* db_run(() => get_account_plan.run(db, { account_id }));
+    if (!account_row) return yield* Effect.fail(forbidden("account unavailable"));
+    const plan = parse_plan(account_row.plan);
+    const usage_row = yield* db_run(() => get_monthly_usage.run(db, { account_id, period }));
+    const bytes_used = to_number(usage_row?.bytes_used);
+    const bytes_limit = plan_relay_limit_bytes(plan);
+    const bytes_remaining = Math.max(0, bytes_limit - bytes_used);
+    return {
+      plan,
+      period,
+      bytes_used,
+      bytes_limit,
+      bytes_remaining,
+      resets_at: period_resets_at(now_ms),
+    };
+  });
+
+export const issue_relay_ticket = (opts: {
+  readonly account_id: string;
+  readonly machine_id: string;
+  readonly role: "client" | "forge";
+  readonly cnf_pub_x: string;
+}) =>
+  Effect.gen(function* () {
+    const { db } = yield* DbTag;
+    const cfg = yield* AppConfigTag;
+    const machine = yield* db_run(() => get_machine_by_id.run(db, { id: opts.machine_id }));
+    if (!machine || machine.account_id !== opts.account_id || machine.revoked_at) {
+      return yield* Effect.fail(forbidden("machine not active in this account"));
+    }
+    const quota = yield* quota_for_account(opts.account_id);
+    if (quota.bytes_remaining <= 0) {
+      return yield* Effect.fail(new CoreError("quota_exceeded", "monthly relay transfer quota exceeded"));
+    }
+    const ticket = `rtk_${base64url_encode(random_bytes(32))}`;
+    const token_hash = sha256_hex(ticket);
+    const expires_at = new Date(cfg.now() + RELAY_TICKET_TTL_SECONDS * 1000).toISOString();
+    yield* db_run(() =>
+      insert_relay_ticket.run(db, {
+        token_hash,
+        account_id: opts.account_id,
+        machine_id: opts.machine_id,
+        role: opts.role,
+        cnf_pub_x: opts.cnf_pub_x,
+        expires_at,
+      }),
+    );
+    const relay_origin = (cfg.relay_origin ?? DEFAULT_RELAY_ORIGIN).replace(/\/+$/, "");
+    const relay_url = relay_origin.replace(/^https:\/\//, "wss://").replace(/^http:\/\//, "ws://");
+    return {
+      ticket,
+      expires_at,
+      relay_url,
+      quota,
+    };
+  });
+
+export const admit_relay_ticket = (opts: {
+  readonly ticket: string;
+  readonly account_id: string;
+  readonly machine_id: string;
+}) =>
+  Effect.gen(function* () {
+    const { db } = yield* DbTag;
+    if (!opts.ticket.startsWith("rtk_")) {
+      return yield* Effect.fail(unauthorized("invalid relay ticket"));
+    }
+    const token_hash = sha256_hex(opts.ticket);
+    const redeemed = yield* db_run(() => redeem_relay_ticket.run(db, { token_hash }));
+    if (!redeemed) {
+      return yield* Effect.fail(unauthorized("invalid or expired relay ticket"));
+    }
+    if (redeemed.account_id !== opts.account_id || redeemed.machine_id !== opts.machine_id) {
+      return yield* Effect.fail(forbidden("relay ticket scope mismatch"));
+    }
+    const machine = yield* db_run(() => get_machine_by_id.run(db, { id: redeemed.machine_id }));
+    if (!machine || machine.account_id !== redeemed.account_id || machine.revoked_at) {
+      return yield* Effect.fail(forbidden("machine revoked"));
+    }
+    const quota = yield* quota_for_account(redeemed.account_id);
+    if (quota.bytes_remaining <= 0) {
+      return yield* Effect.fail(new CoreError("quota_exceeded", "monthly relay transfer quota exceeded"));
+    }
+    return {
+      account_id: redeemed.account_id,
+      machine_id: redeemed.machine_id,
+      role: redeemed.role as "client" | "forge",
+      cnf_pub_x: redeemed.cnf_pub_x,
+      quota_remaining_bytes: quota.bytes_remaining,
+    };
+  });
+
+export const record_relay_usage = (opts: {
+  readonly account_id: string;
+  readonly delta_bytes: number;
+}) =>
+  Effect.gen(function* () {
+    const { db } = yield* DbTag;
+    const cfg = yield* AppConfigTag;
+    if (!Number.isInteger(opts.delta_bytes) || opts.delta_bytes < 0) {
+      return yield* Effect.fail(bad_request("delta_bytes must be a non-negative integer"));
+    }
+    const now_ms = cfg.now();
+    const period = current_period(now_ms);
+    const account_row = yield* db_run(() => get_account_plan.run(db, { account_id: opts.account_id }));
+    if (!account_row) return yield* Effect.fail(forbidden("account unavailable"));
+    const plan = parse_plan(account_row.plan);
+    const bytes_limit = plan_relay_limit_bytes(plan);
+    const updated = yield* db_run(() =>
+      add_monthly_usage.run(db, {
+        account_id: opts.account_id,
+        period,
+        delta_bytes: String(opts.delta_bytes),
+      }),
+    );
+    const bytes_used = to_number(updated?.bytes_used);
+    return {
+      plan,
+      period,
+      bytes_used,
+      bytes_limit,
+      bytes_remaining: Math.max(0, bytes_limit - bytes_used),
+      resets_at: period_resets_at(now_ms),
+    };
+  });
