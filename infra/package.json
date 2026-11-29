@@ -14,11 +14,11 @@
     "deploy": "pnpm run build && varlock run --inject vars -- pnpm exec alchemy deploy --config alchemy.run.ts"
   },
   "dependencies": {
-    "@alchemy.run/cloudflare": "2.0.0-beta.84",
-    "@alchemy.run/domain": "2.0.0-beta.84",
-    "@alchemy.run/frontend-frameworks": "2.0.0-beta.84",
+    "@alchemy.run/cloudflare": "2.0.0-beta.87",
+    "@alchemy.run/domain": "2.0.0-beta.87",
+    "@alchemy.run/frontend-frameworks": "2.0.0-beta.87",
     "@effect/platform-node": "4.1.7",
-    "alchemy": "2.0.0-beta.84",
+    "alchemy": "2.0.0-beta.87",
     "effect": "4.1.7"
   },
   "devDependencies": {
