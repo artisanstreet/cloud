@@ -84,7 +84,7 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.AST_CORE_MIGRATION_DATABASE_URL }}
       - name: Deploy unified cloud stack
-        run: pnpm run infra:deploy -- --stage prod --yes --no-input
+        run: pnpm --filter @artisanstreet/cloud-infra run deploy --stage prod --yes --no-input
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
