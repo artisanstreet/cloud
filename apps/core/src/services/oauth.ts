@@ -1,9 +1,9 @@
-import { Context, Effect, Layer, Match, Schema } from "effect";
+import { Context, Data, Effect, Layer, Match, Option, Schema } from "effect";
 import * as HttpClient from "@effect/platform/HttpClient";
 import * as HttpClientRequest from "@effect/platform/HttpClientRequest";
 import * as HttpClientResponse from "@effect/platform/HttpClientResponse";
 import { createRemoteJWKSet as create_remote_jwk_set, jwtVerify as jwt_verify } from "jose";
-import { unauthorized, unavailable, type CoreError } from "../errors.ts";
+import { unavailable, type CoreError } from "../errors.ts";
 import { AppConfigTag, type AppConfig } from "./deps.ts";
 
 export type OauthProvider = "google" | "github";
@@ -27,9 +27,40 @@ export interface ExchangeRequest {
   readonly redirect_uri: string;
 }
 
+export type ExchangeStep = "token" | "id_token" | "user" | "emails";
+
+export type ExchangeFailure = Data.TaggedEnum<{
+  Transport: { readonly cause: unknown };
+  Rejected: { readonly status: number; readonly provider_error: string | null };
+  Malformed: { readonly cause: unknown };
+  IdTokenInvalid: { readonly cause: unknown };
+}>;
+export const ExchangeFailure = Data.taggedEnum<ExchangeFailure>();
+
+export class OauthExchangeError extends Data.TaggedError("OauthExchangeError")<{
+  readonly provider: OauthProvider;
+  readonly step: ExchangeStep;
+  readonly failure: ExchangeFailure;
+}> {}
+
+const error_name = (cause: unknown) => (cause instanceof Error ? cause.name : typeof cause);
+
+export const describe_exchange_error = (error: OauthExchangeError) => ({
+  provider: error.provider,
+  step: error.step,
+  ...ExchangeFailure.$match(error.failure, {
+    Transport: ({ cause }) => ({ reason: "transport", cause: cause instanceof Error ? cause.message : error_name(cause) }),
+    Rejected: ({ status, provider_error }) => ({ reason: "rejected", status, provider_error }),
+    Malformed: ({ cause }) => ({ reason: "malformed", cause: error_name(cause) }),
+    IdTokenInvalid: ({ cause }) => ({ reason: "id_token_invalid", cause: cause instanceof Error ? cause.message : error_name(cause) }) }),
+});
+
 export interface OauthClient {
   readonly authorize_url: (provider: OauthProvider, request: AuthorizeRequest) => Effect.Effect<string, CoreError>;
-  readonly exchange: (provider: OauthProvider, request: ExchangeRequest) => Effect.Effect<OauthProfile, CoreError>;
+  readonly exchange: (
+    provider: OauthProvider,
+    request: ExchangeRequest,
+  ) => Effect.Effect<OauthProfile, CoreError | OauthExchangeError>;
 }
 
 export class OauthTag extends Context.Tag("Oauth")<OauthTag, OauthClient>() {}
@@ -66,8 +97,6 @@ const GithubEmails = Schema.Array(
   Schema.Struct({ email: Schema.String, primary: Schema.Boolean, verified: Schema.Boolean }),
 );
 
-const provider_failed = () => unauthorized("sign-in with provider failed");
-
 const credentials_for = (cfg: AppConfig, provider: OauthProvider): Effect.Effect<ClientCredentials, CoreError> => {
   const [id, secret] = Match.value(provider).pipe(
     Match.when("google", () => [cfg.env.GOOGLE_CLIENT_ID, cfg.env.GOOGLE_CLIENT_SECRET] as const),
@@ -97,11 +126,36 @@ const authorize_url_for = (provider: OauthProvider, credentials: ClientCredentia
   return url.toString();
 };
 
-const read_json = <A, I>(schema: Schema.Schema<A, I>, response: HttpClientResponse.HttpClientResponse) =>
+const ProviderErrorBody = Schema.Struct({ error: Schema.String });
+const provider_error_of = Schema.decodeUnknownOption(ProviderErrorBody);
+
+const read_json = <A, I>(
+  provider: OauthProvider,
+  step: ExchangeStep,
+  schema: Schema.Schema<A, I>,
+  response: HttpClientResponse.HttpClientResponse,
+) =>
   Effect.gen(function* () {
-    if (response.status !== 200) return yield* Effect.fail(provider_failed());
-    return yield* HttpClientResponse.schemaBodyJson(schema)(response).pipe(Effect.mapError(provider_failed));
+    const fail = (failure: ExchangeFailure) => new OauthExchangeError({ provider, step, failure });
+    const body = yield* response.json.pipe(Effect.mapError((cause) => fail(ExchangeFailure.Malformed({ cause }))));
+    const provider_error = Option.map(provider_error_of(body), (parsed) => parsed.error);
+    if (response.status !== 200 || Option.isSome(provider_error)) {
+      return yield* Effect.fail(
+        fail(ExchangeFailure.Rejected({ status: response.status, provider_error: Option.getOrNull(provider_error) })),
+      );
+    }
+    return yield* Schema.decodeUnknown(schema)(body).pipe(Effect.mapError((cause) => fail(ExchangeFailure.Malformed({ cause }))));
   });
+
+const send = (
+  client: HttpClient.HttpClient,
+  provider: OauthProvider,
+  step: ExchangeStep,
+  request: HttpClientRequest.HttpClientRequest,
+) =>
+  client
+    .execute(request)
+    .pipe(Effect.mapError((cause) => new OauthExchangeError({ provider, step, failure: ExchangeFailure.Transport({ cause }) })));
 
 const token_request = (url: string, credentials: ClientCredentials, request: ExchangeRequest) =>
   HttpClientRequest.post(url).pipe(
@@ -117,14 +171,16 @@ const token_request = (url: string, credentials: ClientCredentials, request: Exc
 
 const google_profile = (client: HttpClient.HttpClient, credentials: ClientCredentials, request: ExchangeRequest) =>
   Effect.gen(function* () {
-    const response = yield* client
-      .execute(token_request(GOOGLE_TOKEN_URL, credentials, request))
-      .pipe(Effect.mapError(provider_failed));
-    const token = yield* read_json(GoogleToken, response);
+    const token_response = yield* send(client, "google", "token", token_request(GOOGLE_TOKEN_URL, credentials, request));
+    const token = yield* read_json("google", "token", GoogleToken, token_response);
+    const id_token_failed = (failure: ExchangeFailure) =>
+      new OauthExchangeError({ provider: "google", step: "id_token", failure });
     const verified = yield* Effect.tryPromise({
       try: () => jwt_verify(token.id_token, google_keys, { issuer: GOOGLE_ISSUERS, audience: credentials.id }),
-      catch: provider_failed });
-    const claims = yield* Schema.decodeUnknown(GoogleClaims)(verified.payload).pipe(Effect.mapError(provider_failed));
+      catch: (cause) => id_token_failed(ExchangeFailure.IdTokenInvalid({ cause })) });
+    const claims = yield* Schema.decodeUnknown(GoogleClaims)(verified.payload).pipe(
+      Effect.mapError((cause) => id_token_failed(ExchangeFailure.Malformed({ cause }))),
+    );
     return {
       subject: claims.sub,
       verified_email: claims.email && claims.email_verified ? claims.email.toLowerCase() : null,
@@ -132,24 +188,28 @@ const google_profile = (client: HttpClient.HttpClient, credentials: ClientCreden
       avatar_url: claims.picture ?? null } satisfies OauthProfile;
   });
 
-const github_get = (client: HttpClient.HttpClient, access_token: string, path: string) =>
-  client
-    .execute(
-      HttpClientRequest.get(`${GITHUB_API}${path}`).pipe(
-        HttpClientRequest.bearerToken(access_token),
-        HttpClientRequest.setHeaders({ accept: "application/vnd.github+json", "user-agent": "ast-core" }),
-      ),
-    )
-    .pipe(Effect.mapError(provider_failed));
+const github_get = (client: HttpClient.HttpClient, access_token: string, step: ExchangeStep, path: string) =>
+  send(
+    client,
+    "github",
+    step,
+    HttpClientRequest.get(`${GITHUB_API}${path}`).pipe(
+      HttpClientRequest.bearerToken(access_token),
+      HttpClientRequest.setHeaders({ accept: "application/vnd.github+json", "user-agent": "ast-core" }),
+    ),
+  );
 
 const github_profile = (client: HttpClient.HttpClient, credentials: ClientCredentials, request: ExchangeRequest) =>
   Effect.gen(function* () {
-    const response = yield* client
-      .execute(token_request(GITHUB_TOKEN_URL, credentials, request))
-      .pipe(Effect.mapError(provider_failed));
-    const token = yield* read_json(GithubToken, response);
-    const user = yield* read_json(GithubUser, yield* github_get(client, token.access_token, "/user"));
-    const emails = yield* read_json(GithubEmails, yield* github_get(client, token.access_token, "/user/emails"));
+    const token_response = yield* send(client, "github", "token", token_request(GITHUB_TOKEN_URL, credentials, request));
+    const token = yield* read_json("github", "token", GithubToken, token_response);
+    const user = yield* read_json("github", "user", GithubUser, yield* github_get(client, token.access_token, "user", "/user"));
+    const emails = yield* read_json(
+      "github",
+      "emails",
+      GithubEmails,
+      yield* github_get(client, token.access_token, "emails", "/user/emails"),
+    );
     const primary = emails.find((entry) => entry.primary && entry.verified);
     return {
       subject: String(user.id),

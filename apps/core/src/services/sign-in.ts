@@ -7,7 +7,7 @@ import { AppConfigTag, DbTag, TxTag, db_run } from "./deps.ts";
 import { check_budget } from "./ratelimit.ts";
 import { record } from "./activity.ts";
 import { assert_second_factor, open_session } from "./auth.ts";
-import { OauthTag, type OauthProfile, type OauthProvider } from "./oauth.ts";
+import { OauthTag, describe_exchange_error, type OauthProfile, type OauthProvider } from "./oauth.ts";
 import insert_account from "../db/queries/accounts/insert-account.sql"
 import get_account_by_email from "../db/queries/accounts/get-account-by-email.sql"
 import get_account_contact from "../db/queries/accounts/get-account-contact.sql"
@@ -201,7 +201,14 @@ export const oauth_callback = (opts: {
     const verifier = yield* Effect.try({
       try: () => new TextDecoder().decode(decrypt_with_key(cfg.master_key.raw, new Uint8Array(flow.verifier_enc), VERIFIER_PURPOSE)),
       catch: () => unauthorized("invalid or expired sign-in") });
-    const profile = yield* oauth.exchange(provider, { code: opts.code, code_verifier: verifier, redirect_uri: flow.redirect_uri });
+    const profile = yield* oauth.exchange(provider, { code: opts.code, code_verifier: verifier, redirect_uri: flow.redirect_uri }).pipe(
+      Effect.catchTag("OauthExchangeError", (error) =>
+        Effect.logWarning("oauth exchange failed").pipe(
+          Effect.annotateLogs({ flow_id: flow.id, ...describe_exchange_error(error) }),
+          Effect.zipRight(Effect.fail(unauthorized("sign-in with provider failed", { cause: error }))),
+        ),
+      ),
+    );
     const owner = yield* db_run(() => get_account_by_sign_in.run(db, { kind: provider, subject: profile.subject }));
 
     if (flow.intent === "link") {
