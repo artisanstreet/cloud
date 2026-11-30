@@ -66,6 +66,19 @@ const relay_ticket_handler = Effect.gen(function* () {
   return encode_ok(C.RelayTicketResp, issued);
 });
 
+const relay_peer_handler = Effect.gen(function* () {
+  const { principal, raw_body } = yield* proof_for_machine;
+  yield* require_json_content_type;
+  const parsed = yield* parse_json_text(raw_body);
+  const input = yield* decode_request(C.RelayPeerReq, parsed);
+  const peer = yield* Relay.verify_relay_peer({
+    account_id: principal.account_id,
+    machine_id: principal.machine_id,
+    cnf_pub_x: input.cnfPubX,
+  });
+  return encode_ok(C.RelayPeerResp, peer);
+});
+
 const relay_quota_handler = Effect.gen(function* () {
   const { principal: s } = yield* session_of;
   const quota = yield* Relay.quota_for_account(s.account_id);
@@ -107,6 +120,7 @@ const janitor_run_handler = Effect.gen(function* () {
 
 export const router = HttpRouter.empty.pipe(
   register_route(R.relay_ticket, relay_ticket_handler),
+  register_route(R.relay_peer, relay_peer_handler),
   register_route(R.relay_quota, relay_quota_handler),
   register_route(R.relay_admit, relay_admit_handler),
   register_route(R.relay_usage, relay_usage_handler),

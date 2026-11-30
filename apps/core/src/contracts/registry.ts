@@ -50,6 +50,7 @@ export const R = {
   machine_list: reg({ method: "GET", path: "/v1/machines", summary: "List account machines", tags: ["machines"], auth: "session", response_schema: C.MachineListResp }),
   machine_revoke: reg({ method: "POST", path: "/v1/machines/:id/revoke", summary: "Revoke machine", tags: ["machines"], auth: "session", response_schema: Schema.Struct({ revoked: Schema.Boolean }) }),
   relay_ticket: reg({ method: "POST", path: "/v1/relay/ticket", summary: "Issue opaque one-time relay admission ticket", tags: ["relay"], auth: "either", request_schema: C.RelayTicketReq, response_schema: C.RelayTicketResp }),
+  relay_peer: reg({ method: "POST", path: "/v1/relay/peer", summary: "Confirm a relay client's channel key for the calling machine", tags: ["relay"], auth: "machine", request_schema: C.RelayPeerReq, response_schema: C.RelayPeerResp }),
   relay_quota: reg({ method: "GET", path: "/v1/relay/quota", summary: "Read monthly relay transfer quota", tags: ["relay"], auth: "session", response_schema: C.RelayQuotaResp }),
   relay_admit: reg({ method: "POST", path: "/internal/relay/admit", summary: "Redeem opaque relay ticket", tags: ["relay"], auth: "internal", request_schema: C.RelayAdmitReq, response_schema: C.RelayAdmitResp }),
   relay_usage: reg({ method: "POST", path: "/internal/relay/usage", summary: "Record relayed byte delta", tags: ["relay"], auth: "internal", request_schema: C.RelayUsageReq, response_schema: C.RelayQuotaResp }),

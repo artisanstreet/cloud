@@ -9,8 +9,10 @@ import redeem_relay_ticket from "../db/queries/relay/redeem-relay-ticket.sql";
 import get_monthly_usage from "../db/queries/relay/get-monthly-usage.sql";
 import add_monthly_usage from "../db/queries/relay/add-monthly-usage.sql";
 import get_account_plan from "../db/queries/relay/get-account-plan.sql";
+import find_relay_peer from "../db/queries/relay/find-relay-peer.sql";
 
 const RELAY_TICKET_TTL_SECONDS = 30;
+const RELAY_PEER_WINDOW_SECONDS = 300;
 const DEFAULT_RELAY_ORIGIN = "https://relay.editor.artisan.st";
 
 export interface RelayKickClient {
@@ -153,6 +155,24 @@ export const admit_relay_ticket = (opts: {
       cnf_pub_x: redeemed.cnf_pub_x,
       quota_remaining_bytes: quota.bytes_remaining,
     };
+  });
+
+export const verify_relay_peer = (opts: {
+  readonly account_id: string;
+  readonly machine_id: string;
+  readonly cnf_pub_x: string;
+}) =>
+  Effect.gen(function* () {
+    const { db } = yield* DbTag;
+    const cfg = yield* AppConfigTag;
+    const since = new Date(cfg.now() - RELAY_PEER_WINDOW_SECONDS * 1000).toISOString();
+    const peer = yield* db_run(() =>
+      find_relay_peer.run(db, { machine_id: opts.machine_id, cnf_pub_x: opts.cnf_pub_x, since }),
+    );
+    if (!peer || peer.account_id !== opts.account_id) {
+      return yield* Effect.fail(forbidden("unknown relay peer"));
+    }
+    return { account_id: peer.account_id };
   });
 
 export const record_relay_usage = (opts: {
