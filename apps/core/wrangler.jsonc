@@ -10,6 +10,7 @@
     "SITE_PUBLIC_BASE_URL": "https://artisan.st",
     "AUTH_PUBLIC_BASE_URL": "https://artisan.st",
     "DASHBOARD_PUBLIC_BASE_URL": "https://artisan.st",
+    "EDITOR_PUBLIC_BASE_URL": "https://editor.artisan.st",
     "CORE_RELAY_ORIGIN": "https://relay.editor.artisan.st",
     "SESSION_COOKIE_DOMAIN": "artisan.st",
     "MAIL_PROVIDER": "cloudflare"

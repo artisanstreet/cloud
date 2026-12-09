@@ -99,6 +99,7 @@ const stack_program = Effect.gen(function* () {
       SITE_PUBLIC_BASE_URL: site_origin,
       AUTH_PUBLIC_BASE_URL: site_origin,
       DASHBOARD_PUBLIC_BASE_URL: site_origin,
+      EDITOR_PUBLIC_BASE_URL: editor_origin,
       CORE_RELAY_ORIGIN: relay_origin,
       SESSION_COOKIE_DOMAIN: cookie_domain_for(site_origin),
       MAIL_PROVIDER: "cloudflare",

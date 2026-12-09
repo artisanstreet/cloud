@@ -12,6 +12,7 @@ export interface AppConfig {
   readonly public_base_url: string;
   readonly auth_public_base_url: string | null;
   readonly dashboard_public_base_url: string | null;
+  readonly editor_public_base_url: string | null;
   readonly relay_origin: string | null;
   readonly relay_internal_token?: string;
   readonly allowed_browser_origins: ReadonlyArray<string>;
@@ -93,10 +94,12 @@ export function config_from_env(
   const raw_auth = trim_or_null(env.AUTH_PUBLIC_BASE_URL) ?? raw_site;
   const raw_dashboard = trim_or_null(env.DASHBOARD_PUBLIC_BASE_URL) ?? raw_site;
   const raw_relay = trim_or_null(env.CORE_RELAY_ORIGIN);
+  const raw_editor = trim_or_null(env.EDITOR_PUBLIC_BASE_URL);
   const parsed_auth = raw_auth ? normalize_browser_origin(raw_auth, "AUTH_PUBLIC_BASE_URL", core_env) : null;
   const parsed_dashboard = raw_dashboard
     ? normalize_browser_origin(raw_dashboard, "DASHBOARD_PUBLIC_BASE_URL", core_env)
     : null;
+  const parsed_editor = raw_editor ? normalize_browser_origin(raw_editor, "EDITOR_PUBLIC_BASE_URL", core_env) : null;
   const parsed_relay = raw_relay ? normalize_browser_origin(raw_relay, "CORE_RELAY_ORIGIN", core_env) : null;
   const public_normalized = (() => {
     if (!URL.canParse(public_base_url.trim().replace(/\/+$/, ""))) return null;
@@ -118,18 +121,21 @@ export function config_from_env(
   if (public_normalized) push_origin(public_normalized);
   push_origin(auth_public_base_url);
   push_origin(dashboard_public_base_url);
+  push_origin(parsed_editor);
   return {
     env,
     core_env,
     public_base_url,
     auth_public_base_url,
     dashboard_public_base_url,
+    editor_public_base_url: parsed_editor,
     relay_origin: parsed_relay,
     relay_internal_token: trim_or_null(env.RELAY_INTERNAL_TOKEN) ?? undefined,
     allowed_browser_origins,
     session_cookie_domain: parse_cookie_domain(trim_or_null(env.SESSION_COOKIE_DOMAIN), [
       auth_public_base_url,
       dashboard_public_base_url,
+      parsed_editor,
     ]),
     master_key: load_master_key(env),
     mailer,
