@@ -141,6 +141,7 @@ const stack_program = Effect.gen(function* () {
     env: {
       VITE_CORE_API_URL: core_origin,
       SITE_PUBLIC_ORIGIN: site_origin,
+      VITE_EDITOR_ORIGIN: editor_origin,
     },
     memo: {
       include: ["**/*", "../../packages/ui/src/**/*", "../../packages/core-client/src/**/*"],

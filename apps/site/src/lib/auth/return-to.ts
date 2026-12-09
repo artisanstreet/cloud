@@ -24,5 +24,22 @@ export const parse_return_to =
       Option.filter(is_safe_path),
     );
 
-export const dashboard_url = (dashboard_origin: string, return_to: string | null | undefined): string =>
-  `${dashboard_origin.replace(/\/+$/, "")}${Option.getOrElse(parse_return_to(dashboard_origin)(return_to), () => "/dashboard")}`;
+export interface ReturnOrigins {
+  readonly site: string;
+  readonly editor: string;
+}
+
+const editor_return = (editor_origin: string) => (raw: string | null | undefined): Option.Option<string> =>
+  Option.fromNullishOr(raw).pipe(
+    Option.map((value) => value.trim()),
+    Option.filter((value) => value.length <= 512 && /^https:\/\//i.test(value)),
+    Option.flatMap((value) => Option.fromNullishOr(URL.parse(value))),
+    Option.filter((url) => url.origin === URL.parse(editor_origin)?.origin),
+    Option.filter((url) => is_safe_path(`${url.pathname}${url.search}`)),
+    Option.map((url) => url.href),
+  );
+
+export const dashboard_url = (origins: ReturnOrigins, return_to: string | null | undefined): string =>
+  Option.getOrElse(editor_return(origins.editor)(return_to), () =>
+    `${origins.site.replace(/\/+$/, "")}${Option.getOrElse(parse_return_to(origins.site)(return_to), () => "/dashboard")}`,
+  );

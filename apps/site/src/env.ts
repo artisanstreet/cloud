@@ -15,4 +15,10 @@ export const variables = DefineEnvVars({
     schema: origin("https://api.artisan.st"),
     description: "Origin of the account API.",
   },
+  VITE_EDITOR_ORIGIN: {
+    public: true,
+    static: true,
+    schema: origin("https://editor.artisan.st"),
+    description: "Origin of the browser Editor, where sign-in may return to.",
+  },
 });
