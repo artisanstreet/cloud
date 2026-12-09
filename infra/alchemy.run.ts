@@ -129,7 +129,7 @@ const stack_program = Effect.gen(function* () {
     env: {
       MACHINE_ROOM: Cloudflare.DurableObject("MachineRoom"),
       CORE_ORIGIN: core_origin,
-      RELAY_PORTAL_ORIGIN: site_origin,
+      RELAY_BROWSER_ORIGINS: `${site_origin} ${editor_origin}`,
       RELAY_INTERNAL_TOKEN: deploy_env.RELAY_INTERNAL_TOKEN,
     },
   });
