@@ -3,24 +3,30 @@ import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 import {
   cookie_domain_for,
-  CORE_PROD_ORIGIN,
   normalize_origin,
   parse_postgres_url,
-  RELAY_PROD_ORIGIN,
+  PROD_ORIGINS,
   SITE_PROD_ORIGIN,
   validate_origins,
 } from "../src/config.ts";
 
 describe("cloud infra config", () => {
   it("accepts canonical prod origins and rejects non-prod reuse", () => {
-    expect(() =>
-      Effect.runSync(validate_origins("prod", SITE_PROD_ORIGIN, CORE_PROD_ORIGIN, RELAY_PROD_ORIGIN)),
-    ).not.toThrow();
+    expect(() => Effect.runSync(validate_origins("prod", PROD_ORIGINS))).not.toThrow();
 
+    const staging = {
+      site: "https://staging.artisan.st",
+      core: "https://api-staging.artisan.st",
+      relay: "https://relay-staging.artisan.st",
+      editor: "https://editor-staging.artisan.st",
+    };
+    expect(Effect.runSync(Effect.result(validate_origins("staging", staging)))._tag).toBe("Success");
+    expect(Effect.runSync(Effect.result(validate_origins("staging", { ...staging, site: SITE_PROD_ORIGIN })))._tag).toBe("Failure");
     expect(
-      Effect.runSync(
-        Effect.result(validate_origins("staging", SITE_PROD_ORIGIN, "https://api-staging.artisan.st", "https://relay-staging.artisan.st")),
-      )._tag,
+      Effect.runSync(Effect.result(validate_origins("staging", { ...staging, editor: PROD_ORIGINS.editor })))._tag,
+    ).toBe("Failure");
+    expect(
+      Effect.runSync(Effect.result(validate_origins("prod", { ...PROD_ORIGINS, editor: "https://app.artisan.st" })))._tag,
     ).toBe("Failure");
   });
 

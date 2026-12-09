@@ -28,6 +28,7 @@ jobs:
     env:
       AST_CORE_ORIGIN: https://api-ci.example.invalid
       AST_RELAY_ORIGIN: https://relay-ci.example.invalid
+      AST_EDITOR_ORIGIN: https://editor-ci.example.invalid
       AST_SITE_ORIGIN: https://site-ci.example.invalid
     steps:
       - uses: actions/checkout@v4
@@ -71,6 +72,7 @@ jobs:
       AST_SITE_ORIGIN: https://artisan.st
       AST_CORE_ORIGIN: https://api.artisan.st
       AST_RELAY_ORIGIN: https://relay.editor.artisan.st
+      AST_EDITOR_ORIGIN: https://editor.artisan.st
     steps:
       - uses: actions/checkout@v4
         with:

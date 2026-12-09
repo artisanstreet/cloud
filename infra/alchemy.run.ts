@@ -10,6 +10,9 @@ import {
   cookie_domain_for,
   CORE_COMPATIBILITY_DATE,
   core_worker_name,
+  EDITOR_COMPATIBILITY_DATE,
+  editor_bucket_name,
+  editor_worker_name,
   HYPERDRIVE_CACHING,
   hyperdrive_name,
   MAIL_SENDER_EMAIL,
@@ -29,6 +32,7 @@ const infra_dir = Path.dirname(file_url_to_path(import.meta.url));
 const repo_root = Path.resolve(infra_dir, "..");
 const core_entry = Path.join(repo_root, "apps", "core", "dist", "ast_core", "index.js");
 const relay_entry = Path.join(repo_root, "apps", "relay", "src", "index.ts");
+const editor_entry = Path.join(repo_root, "apps", "editor", "src", "index.ts");
 const site_root = Path.join(repo_root, "apps", "site");
 
 const stack_program = Effect.gen(function* () {
@@ -38,7 +42,8 @@ const stack_program = Effect.gen(function* () {
   const site_origin = yield* normalize_origin(deploy_env.AST_SITE_ORIGIN, "AST_SITE_ORIGIN");
   const core_origin = yield* normalize_origin(deploy_env.AST_CORE_ORIGIN, "AST_CORE_ORIGIN");
   const relay_origin = yield* normalize_origin(deploy_env.AST_RELAY_ORIGIN, "AST_RELAY_ORIGIN");
-  yield* validate_origins(stage, site_origin, core_origin, relay_origin);
+  const editor_origin = yield* normalize_origin(deploy_env.AST_EDITOR_ORIGIN, "AST_EDITOR_ORIGIN");
+  yield* validate_origins(stage, { site: site_origin, core: core_origin, relay: relay_origin, editor: editor_origin });
 
   const pg_origin = yield* parse_postgres_url(Redacted.value(deploy_env.AST_CORE_DATABASE_URL));
 
@@ -142,8 +147,24 @@ const stack_program = Effect.gen(function* () {
     },
   });
 
+  const editor_builds = yield* Cloudflare.R2.Bucket("EditorBuilds", {
+    name: editor_bucket_name(stage),
+  });
+
+  const editor = yield* Cloudflare.Worker("EditorWorker", {
+    name: editor_worker_name(stage),
+    main: editor_entry,
+    compatibility: { date: EDITOR_COMPATIBILITY_DATE },
+    domain: new URL(editor_origin).hostname,
+    workersDev: false as const,
+    env: {
+      EDITOR_BUCKET: editor_builds,
+    },
+  });
+
   return {
     stage,
+    editor_url: editor.url,
     site_url: site.url,
     core_url: core.url,
     relay_url: relay.url,
