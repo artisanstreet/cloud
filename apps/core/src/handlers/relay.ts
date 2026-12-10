@@ -18,7 +18,7 @@ import {
   session_of,
 } from "../http/request.ts";
 import { encode_ok } from "../http/response.ts";
-import { CoreError, forbidden, not_found } from "../errors.ts";
+import { CoreError, not_found } from "../errors.ts";
 import { constant_time_equal } from "../crypto.ts";
 
 const get_header = (req: HttpServerRequest.HttpServerRequest, name: string): string | undefined => {
@@ -44,16 +44,25 @@ const relay_ticket_handler = Effect.gen(function* () {
     yield* require_json_content_type;
     const parsed = yield* parse_json_text(raw_body);
     const input = yield* decode_request(C.RelayTicketReq, parsed);
-    if (input.machineId !== undefined && input.machineId !== principal.machine_id) {
-      return yield* Effect.fail(forbidden("a machine serves only its own relay channel"));
+    if (input.machineId === undefined || input.machineId === principal.machine_id) {
+      const serving = yield* Relay.issue_relay_ticket({
+        account_id: principal.account_id,
+        machine_id: principal.machine_id,
+        role: "forge",
+        cnf_pub_x: public_key_x,
+      });
+      return encode_ok(C.RelayTicketResp, serving);
     }
-    const issued = yield* Relay.issue_relay_ticket({
+    if (!input.cnfPubX) {
+      return yield* Effect.fail(new CoreError("bad_request", "cnfPubX is required to dial another machine"));
+    }
+    const dialing = yield* Relay.issue_relay_ticket({
       account_id: principal.account_id,
-      machine_id: principal.machine_id,
-      role: "forge",
-      cnf_pub_x: public_key_x,
+      machine_id: input.machineId,
+      role: "client",
+      cnf_pub_x: input.cnfPubX,
     });
-    return encode_ok(C.RelayTicketResp, issued);
+    return encode_ok(C.RelayTicketResp, dialing);
   }
   const s = yield* session_for_mutation;
   const { json } = yield* read_json_body;

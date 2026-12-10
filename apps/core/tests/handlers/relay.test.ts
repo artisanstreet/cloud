@@ -100,7 +100,7 @@ describe("relay serving tickets", () => {
     expect(named_self.status).toBe(200);
 
     const hijack = await ask_serving_ticket(rig, desktop, { machineId: laptop.machine_id });
-    expect(hijack.status).toBe(403);
+    expect(hijack.status).toBe(400);
 
     const { ticket } = own.json as { ticket: string };
     const admitted = await api(rig.app, "POST", "/internal/relay/admit", {
@@ -111,10 +111,71 @@ describe("relay serving tickets", () => {
   });
 });
 
+describe("machine to machine dialing", () => {
+  it("lets a Forge dial another machine on its account as a client its peer then confirms", async () => {
+    const rig = await setup_rig();
+    const acct = await signup(rig, "dial@example.invalid");
+    const desktop = await enroll_machine(rig, { cookie: acct.cookie }, "desktop");
+    const mini = await enroll_machine(rig, { cookie: acct.cookie }, "mac mini");
+    const channel = await new_machine_keys();
+
+    const listed = await ask_machines(rig, desktop);
+    expect(listed.status).toBe(200);
+    const machines = (listed.json as { machines: { id: string; label: string }[] }).machines;
+    expect(machines.map((machine) => machine.label).sort()).toEqual(["desktop", "mac mini"]);
+
+    const issued = await ask_serving_ticket(rig, desktop, { machineId: mini.machine_id, cnfPubX: channel.public_x });
+    expect(issued.status).toBe(200);
+    const { ticket } = issued.json as { ticket: string };
+    const admitted = await api(rig.app, "POST", "/internal/relay/admit", {
+      body: { ticket, accountId: acct.account_id, machineId: mini.machine_id },
+    });
+    expect(admitted.status).toBe(200);
+    const admission = admitted.json as { role: string; cnf_pub_x: string };
+    expect(admission.role).toBe("client");
+    expect(admission.cnf_pub_x).toBe(channel.public_x);
+
+    const confirmed = await ask_peer(rig, mini, channel.public_x);
+    expect(confirmed.status).toBe(200);
+    expect(confirmed.json).toEqual({ account_id: acct.account_id });
+  });
+
+  it("refuses to dial a revoked machine or one on another account", async () => {
+    const rig = await setup_rig();
+    const acct = await signup(rig, "owner@example.invalid");
+    const stranger = await signup(rig, "stranger@example.invalid");
+    const desktop = await enroll_machine(rig, { cookie: acct.cookie }, "desktop");
+    const retired = await enroll_machine(rig, { cookie: acct.cookie }, "retired");
+    const theirs = await enroll_machine(rig, { cookie: stranger.cookie }, "theirs");
+    const channel = await new_machine_keys();
+
+    const revoked = await api(rig.app, "POST", `/v1/machines/${retired.machine_id}/revoke`, {
+      headers: bearer(acct.token),
+    });
+    expect(revoked.status).toBe(200);
+
+    const to_retired = await ask_serving_ticket(rig, desktop, { machineId: retired.machine_id, cnfPubX: channel.public_x });
+    expect(to_retired.status).toBe(403);
+    const to_theirs = await ask_serving_ticket(rig, desktop, { machineId: theirs.machine_id, cnfPubX: channel.public_x });
+    expect(to_theirs.status).toBe(403);
+
+    const listed = await ask_machines(rig, theirs);
+    const ids = (listed.json as { machines: { id: string }[] }).machines.map((machine) => machine.id);
+    expect(ids).toEqual([theirs.machine_id]);
+  });
+});
+
+async function ask_machines(rig: TestRig, forge: { machine_id: string; keys: MachineKeys }) {
+  const path = "/v1/machines";
+  return api(rig.app, "GET", path, {
+    headers: await machine_headers(forge.machine_id, forge.keys, "GET", path, ""),
+  });
+}
+
 async function ask_serving_ticket(
   rig: TestRig,
   forge: { machine_id: string; keys: MachineKeys },
-  request: { machineId?: string },
+  request: { machineId?: string; cnfPubX?: string },
 ) {
   const path = "/v1/relay/ticket";
   const body = JSON.stringify(request);
