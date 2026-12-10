@@ -87,6 +87,43 @@ describe("relay opaque tickets and monthly quotas", () => {
   });
 });
 
+describe("relay serving tickets", () => {
+  it("lets a Forge serve only its own channel, never another machine's", async () => {
+    const rig = await setup_rig();
+    const acct = await signup(rig, "serve@example.invalid");
+    const desktop = await enroll_machine(rig, { cookie: acct.cookie }, "desktop");
+    const laptop = await enroll_machine(rig, { cookie: acct.cookie }, "laptop");
+
+    const own = await ask_serving_ticket(rig, desktop, {});
+    expect(own.status).toBe(200);
+    const named_self = await ask_serving_ticket(rig, desktop, { machineId: desktop.machine_id });
+    expect(named_self.status).toBe(200);
+
+    const hijack = await ask_serving_ticket(rig, desktop, { machineId: laptop.machine_id });
+    expect(hijack.status).toBe(403);
+
+    const { ticket } = own.json as { ticket: string };
+    const admitted = await api(rig.app, "POST", "/internal/relay/admit", {
+      body: { ticket, accountId: acct.account_id, machineId: desktop.machine_id },
+    });
+    expect(admitted.status).toBe(200);
+    expect((admitted.json as { role: string }).role).toBe("forge");
+  });
+});
+
+async function ask_serving_ticket(
+  rig: TestRig,
+  forge: { machine_id: string; keys: MachineKeys },
+  request: { machineId?: string },
+) {
+  const path = "/v1/relay/ticket";
+  const body = JSON.stringify(request);
+  return api(rig.app, "POST", path, {
+    headers: await machine_headers(forge.machine_id, forge.keys, "POST", path, body),
+    raw_body: body,
+  });
+}
+
 async function ask_peer(rig: TestRig, forge: { machine_id: string; keys: MachineKeys }, cnf_pub_x: string) {
   const path = "/v1/relay/peer";
   const body = JSON.stringify({ cnfPubX: cnf_pub_x });
