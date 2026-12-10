@@ -4,7 +4,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "artisan.st \u2014 landing page, account sign-in and dashboard.",
+  "description": "artisan.st — landing page, account sign-in and dashboard.",
   "portless": {
     "name": "artisan",
     "appPort": 5101
@@ -23,6 +23,7 @@
     "@sveltejs/kit": "3.1.0",
     "bits-ui": "2.20.2",
     "effect": "4.0.6",
+    "marked": "18.4.1",
     "svelte": "5.57.2",
     "svelte-effect-runtime": "5.0.1",
     "uqr": "0.1.3"
