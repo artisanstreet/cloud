@@ -47,7 +47,7 @@ export const R = {
   enroll_claim: reg({ method: "POST", path: "/v1/machines/enrollments/claim", summary: "Claim enrollment into account", tags: ["machines"], auth: "session", request_schema: C.EnrollmentClaimReq, response_schema: C.EnrollmentClaimResp }),
   enroll_status: reg({ method: "GET", path: "/v1/machines/enrollments/:id/status", summary: "Poll enrollment", tags: ["machines"], auth: "machine", response_schema: C.EnrollmentStatusResp }),
   enroll_confirm: reg({ method: "POST", path: "/v1/machines/enrollments/confirm", summary: "Confirm enrollment", tags: ["machines"], auth: "machine", request_schema: C.EnrollmentConfirmReq, response_schema: C.EnrollmentConfirmResp }),
-  machine_list: reg({ method: "GET", path: "/v1/machines", summary: "List account machines", tags: ["machines"], auth: "session", response_schema: C.MachineListResp }),
+  machine_list: reg({ method: "GET", path: "/v1/machines", summary: "List account machines", tags: ["machines"], auth: "either", response_schema: C.MachineListResp }),
   machine_revoke: reg({ method: "POST", path: "/v1/machines/:id/revoke", summary: "Revoke machine", tags: ["machines"], auth: "session", response_schema: Schema.Struct({ revoked: Schema.Boolean }) }),
   relay_ticket: reg({ method: "POST", path: "/v1/relay/ticket", summary: "Issue opaque one-time relay admission ticket", tags: ["relay"], auth: "either", request_schema: C.RelayTicketReq, response_schema: C.RelayTicketResp }),
   relay_peer: reg({ method: "POST", path: "/v1/relay/peer", summary: "Confirm a relay client's channel key for the calling machine", tags: ["relay"], auth: "machine", request_schema: C.RelayPeerReq, response_schema: C.RelayPeerResp }),

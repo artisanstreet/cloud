@@ -4,7 +4,7 @@ import { register_route } from "../http/register.ts";
 import * as C from "../contracts/v1.ts";
 import { R } from "../contracts/registry.ts";
 import * as Machines from "../services/machines.ts";
-import { client_ip, decode_request, parse_json_text, proof_for_enrollment, read_json_body, require_json_content_type, session_for_mutation, session_of } from "../http/request.ts";
+import { client_ip, decode_request, parse_json_text, proof_for_enrollment, proof_for_machine, read_json_body, require_json_content_type, session_for_mutation, session_of } from "../http/request.ts";
 import { encode_ok } from "../http/response.ts";
 import { CoreError, unauthorized } from "../errors.ts";
 
@@ -45,8 +45,11 @@ const enroll_confirm_handler = Effect.gen(function* () {
   return encode_ok(C.EnrollmentConfirmResp, data, 201);
 });
 const machine_list_handler = Effect.gen(function* () {
-  const { principal: s } = yield* session_of;
-  const data = yield* Machines.list_machines(s.account_id);
+  const account_id = yield* session_of.pipe(
+    Effect.map(({ principal }) => principal.account_id),
+    Effect.orElse(() => proof_for_machine.pipe(Effect.map(({ principal }) => principal.account_id))),
+  );
+  const data = yield* Machines.list_machines(account_id);
   return encode_ok(C.MachineListResp, data);
 });
 const machine_revoke_handler = Effect.gen(function* () {
