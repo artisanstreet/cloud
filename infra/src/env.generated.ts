@@ -7,6 +7,7 @@ export const config = Config.all({
   AST_SITE_ORIGIN: Config.String("AST_SITE_ORIGIN"),
   AST_CORE_ORIGIN: Config.String("AST_CORE_ORIGIN"),
   AST_RELAY_ORIGIN: Config.String("AST_RELAY_ORIGIN"),
+  AST_EDITOR_ORIGIN: Config.String("AST_EDITOR_ORIGIN"),
   AST_CORE_DATABASE_URL: redacted("AST_CORE_DATABASE_URL"),
   CORE_MASTER_KEY: redacted("CORE_MASTER_KEY"),
   CORE_ADMIN_TOKEN: redacted("CORE_ADMIN_TOKEN"),

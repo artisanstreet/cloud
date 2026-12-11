@@ -12,5 +12,5 @@ tag = "v1"
 new_classes = ["MachineRoom"]
 
 [vars]
-RELAY_PORTAL_ORIGIN = "https://artisan.st"
+RELAY_BROWSER_ORIGINS = "https://artisan.st https://editor.artisan.st"
 CORE_ORIGIN = "http://127.0.0.1:8787"

@@ -1,6 +1,7 @@
 <script lang="ts" effect>
   import { Effect, Option } from "effect";
   import { page } from "$app/state";
+  import { VITE_EDITOR_ORIGIN } from "$app/env/public";
   import "@artisanstreet/ui/secondary-button.css";
   import FeedbackLabel from "../../lib/auth/feedback/feedback.svelte";
   import AuthCard from "../../lib/auth/shell/auth-card.svelte";
@@ -34,7 +35,10 @@
     type Provider,
   } from "../../lib/auth/sign-in/view.ts";
 
-  const destination = dashboard_url(page.url.origin, page.url.searchParams.get("return_to"));
+  const destination = dashboard_url(
+    { site: page.url.origin, editor: VITE_EDITOR_ORIGIN },
+    page.url.searchParams.get("return_to"),
+  );
 
   let value = $state("");
   let code = $state("");

@@ -108,6 +108,30 @@ describe("browser auth: AUTH_PUBLIC_BASE_URL approve + CORS + CSRF allowlist", (
     expect(via_dash.status).toBe(200);
   });
 
+  it("the browser Editor reads and writes the account with the shared session cookie", async () => {
+    const rig = await setup_rig({
+      vars: {
+        AUTH_PUBLIC_BASE_URL: "https://auth.example.invalid",
+        EDITOR_PUBLIC_BASE_URL: "https://editor.example.invalid" } });
+    const acct = await signup(rig, "editor-browser@example.com");
+
+    const me = await api(rig.app, "GET", "/v1/me", {
+      headers: { cookie: acct.cookie, origin: "https://editor.example.invalid" } });
+    expect(me.status).toBe(200);
+    expect(me.headers.get("access-control-allow-origin")).toBe("https://editor.example.invalid");
+    expect(me.headers.get("access-control-allow-credentials")).toBe("true");
+
+    const revoke = await api(rig.app, "POST", "/v1/sessions/revoke-all", {
+      headers: { cookie: acct.cookie, origin: "https://editor.example.invalid" } });
+    expect(revoke.status).toBe(200);
+
+    const unconfigured = await setup_rig({ vars: { AUTH_PUBLIC_BASE_URL: "https://auth.example.invalid" } });
+    const stranger = await signup(unconfigured, "editor-unconfigured@example.com");
+    const refused = await api(unconfigured.app, "POST", "/v1/sessions/revoke-all", {
+      headers: { cookie: stranger.cookie, origin: "https://editor.example.invalid" } });
+    expect(refused.status).toBe(403);
+  });
+
   it("bundle ETag conditional reads work cross-origin with exposed validators", async () => {
     const rig = await setup_rig({
       vars: {

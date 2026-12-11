@@ -1,6 +1,7 @@
 <script lang="ts" effect>
   import { Effect, Option } from "effect";
   import { page } from "$app/state";
+  import { VITE_EDITOR_ORIGIN } from "$app/env/public";
   import { replaceState } from "$app/navigation";
   import { Approval, approve, without_token } from "../../../lib/auth/sign-in/approve.ts";
   import { complete, Flow } from "../../../lib/auth/sign-in/flow.ts";
@@ -20,7 +21,10 @@
   const token = Option.fromNullishOr(page.url.searchParams.get("token")).pipe(
     Option.filter((value) => value.length > 0),
   );
-  const destination = dashboard_url(page.url.origin, page.url.searchParams.get("return_to"));
+  const destination = dashboard_url(
+    { site: page.url.origin, editor: VITE_EDITOR_ORIGIN },
+    page.url.searchParams.get("return_to"),
+  );
 
   let approval: Approval = $state(Approval.Ready());
   let finish: Flow = $state(Flow.Idle());

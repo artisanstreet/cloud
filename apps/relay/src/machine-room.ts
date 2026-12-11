@@ -21,7 +21,7 @@ export interface RelayWorkerEnv {
   readonly CORE?: CoreFetcher;
   readonly CORE_ORIGIN?: string;
   readonly RELAY_INTERNAL_TOKEN?: string;
-  readonly RELAY_PORTAL_ORIGIN?: string;
+  readonly RELAY_BROWSER_ORIGINS?: string;
 }
 
 interface SocketAttachment {

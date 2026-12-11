@@ -10,11 +10,14 @@ const room_stub = (env: RelayWorkerEnv, account: string, machine: string) => {
   return env.MACHINE_ROOM.get(id);
 };
 
-const with_cors = (request: Request, response: Response, portal_origin: string | undefined): Response => {
+const browser_origins_of = (raw: string | undefined): ReadonlySet<string> =>
+  new Set((raw ?? "").split(/[\s,]+/).filter((origin) => origin.length > 0));
+
+const with_cors = (request: Request, response: Response, allowed: ReadonlySet<string>): Response => {
   const origin = request.headers.get("origin");
-  if (!origin || !portal_origin || origin !== portal_origin) return response;
+  if (!origin || !allowed.has(origin)) return response;
   const headers = new Headers(response.headers);
-  headers.set("access-control-allow-origin", portal_origin);
+  headers.set("access-control-allow-origin", origin);
   headers.set("access-control-allow-credentials", "true");
   headers.set("vary", "Origin");
   return new Response(response.body, { status: response.status, headers });
@@ -23,6 +26,7 @@ const with_cors = (request: Request, response: Response, portal_origin: string |
 export default {
   async fetch(request: Request, env: RelayWorkerEnv): Promise<Response> {
     const url = new URL(request.url);
+    const browser_origins = browser_origins_of(env.RELAY_BROWSER_ORIGINS);
     const parts = url.pathname.split("/").filter(Boolean);
 
     if (request.method === "OPTIONS") {
@@ -33,7 +37,7 @@ export default {
           "access-control-allow-headers": "content-type",
         },
       });
-      return with_cors(request, res, env.RELAY_PORTAL_ORIGIN);
+      return with_cors(request, res, browser_origins);
     }
 
     if (request.method === "GET" && url.pathname === "/v1/health") {
@@ -47,7 +51,7 @@ export default {
         return Response.json({ error: "invalid route" }, { status: 400 });
       }
       const origin = request.headers.get("origin");
-      if (origin && env.RELAY_PORTAL_ORIGIN && origin !== env.RELAY_PORTAL_ORIGIN) {
+      if (origin && !browser_origins.has(origin)) {
         return Response.json({ error: "forbidden origin" }, { status: 403 });
       }
       const stub = room_stub(env, account, machine);
@@ -66,7 +70,7 @@ export default {
       }
       const stub = room_stub(env, account, machine);
       const res = await stub.fetch("https://room.internal/internal/presence");
-      return with_cors(request, res, env.RELAY_PORTAL_ORIGIN);
+      return with_cors(request, res, browser_origins);
     }
 
     if (request.method === "DELETE" && parts.length === 4 && parts[0] === "internal" && parts[1] === "kick") {

@@ -8,6 +8,7 @@ export const STACK_NAME = "ast-cloud" as const;
 export const SITE_PROD_ORIGIN = "https://artisan.st" as const;
 export const CORE_PROD_ORIGIN = "https://api.artisan.st" as const;
 export const RELAY_PROD_ORIGIN = "https://relay.editor.artisan.st" as const;
+export const EDITOR_PROD_ORIGIN = "https://editor.artisan.st" as const;
 
 export const MAIL_ZONE_ID = "6320d0c37a89c14abb9ae3d7b9d17339" as const;
 export const MAIL_SENDING_SUBDOMAIN = "mail.artisan.st" as const;
@@ -16,6 +17,8 @@ export const MAIL_SENDER_NAME = "Artisan Street" as const;
 
 export const CORE_COMPATIBILITY_DATE = "2026-10-01" as const;
 export const RELAY_COMPATIBILITY_DATE = "2026-10-26" as const;
+export const EDITOR_COMPATIBILITY_DATE = "2026-12-01" as const;
+export const EDITOR_MIRROR_SCHEDULE = "*/5 * * * *" as const;
 export const HYPERDRIVE_CACHING = { disabled: true } as const;
 
 export class InvalidDeployment extends Data.TaggedError("InvalidDeployment")<{
@@ -53,29 +56,42 @@ export const normalize_origin = (raw: string | undefined, name: string) =>
     return url.origin;
   });
 
-export const validate_origins = (
-  stage: string,
-  site_origin: string,
-  core_origin: string,
-  relay_origin: string,
-) =>
+export interface Origins {
+  readonly site: string;
+  readonly core: string;
+  readonly relay: string;
+  readonly editor: string;
+}
+
+export const PROD_ORIGINS: Origins = {
+  site: SITE_PROD_ORIGIN,
+  core: CORE_PROD_ORIGIN,
+  relay: RELAY_PROD_ORIGIN,
+  editor: EDITOR_PROD_ORIGIN,
+};
+
+const origin_list = (origins: Origins) => [origins.site, origins.core, origins.relay, origins.editor];
+
+export const validate_origins = (stage: string, origins: Origins) =>
   Effect.gen(function* () {
     yield* validate_stage(stage);
-    const hosts = [site_origin, core_origin, relay_origin].map((o) => new URL(o).hostname.toLowerCase());
-    if (new Set(hosts).size !== 3) {
+    const hosts = origin_list(origins).map((o) => new URL(o).hostname.toLowerCase());
+    if (new Set(hosts).size !== hosts.length) {
       return yield* Effect.fail(
-        new InvalidDeployment({ reason: "site, core, and relay must have distinct hostnames" }),
+        new InvalidDeployment({ reason: "site, core, relay, and editor must have distinct hostnames" }),
       );
     }
+    const prod = origin_list(PROD_ORIGINS);
+    const matches_prod = origin_list(origins).map((origin, index) => origin === prod[index]);
     if (stage === "prod") {
-      if (site_origin !== SITE_PROD_ORIGIN || core_origin !== CORE_PROD_ORIGIN || relay_origin !== RELAY_PROD_ORIGIN) {
+      if (!matches_prod.every(Boolean)) {
         return yield* Effect.fail(
           new InvalidDeployment({ reason: "prod stage must use canonical artisan.st origins" }),
         );
       }
       return;
     }
-    if (site_origin === SITE_PROD_ORIGIN || core_origin === CORE_PROD_ORIGIN || relay_origin === RELAY_PROD_ORIGIN) {
+    if (matches_prod.some(Boolean)) {
       return yield* Effect.fail(
         new InvalidDeployment({ reason: "non-prod stages must not reuse prod origins" }),
       );
@@ -132,3 +148,5 @@ export const bucket_name = (stage: string) => (stage === "prod" ? "ast-core-conf
 export const hyperdrive_name = (stage: string) => (stage === "prod" ? "ast-core-pg" : `ast-core-pg-${stage}`);
 export const core_worker_name = (stage: string) => (stage === "prod" ? "ast-core" : `ast-core-${stage}`);
 export const relay_worker_name = (stage: string) => (stage === "prod" ? "artisan-relay" : `artisan-relay-${stage}`);
+export const editor_bucket_name = (stage: string) => (stage === "prod" ? "ast-editor-builds" : `ast-editor-builds-${stage}`);
+export const editor_worker_name = (stage: string) => (stage === "prod" ? "ast-editor" : `ast-editor-${stage}`);

@@ -1,6 +1,7 @@
 <script lang="ts" effect>
   import { Effect, Option } from "effect";
   import { page } from "$app/state";
+  import { VITE_EDITOR_ORIGIN } from "$app/env/public";
   import { dashboard_url } from "../../../lib/auth/return-to.ts";
   import { friendly_error } from "../../../lib/auth/sign-in/messages.ts";
   import { account_of, link_provider, LinkView, provider_names, provider_of } from "../../../lib/auth/sign-in/oauth.ts";
@@ -10,7 +11,10 @@
   import Heading from "../../../lib/auth/shell/heading.svelte";
   import Well from "../../../lib/auth/shell/well.svelte";
 
-  const destination = dashboard_url(page.url.origin, page.url.searchParams.get("return_to"));
+  const destination = dashboard_url(
+    { site: page.url.origin, editor: VITE_EDITOR_ORIGIN },
+    page.url.searchParams.get("return_to"),
+  );
 
   const requested = provider_of(page.url);
   const unsupported = LinkView.Failed({ message: "That sign-in method isn't one we support." });

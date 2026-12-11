@@ -118,8 +118,8 @@ Core/Rust confirm the embedded-only source value.
    renders. `img-src 'self' data: blob:` covers transcript image blob: URLs
    (revoked on replace/error/route disposal). Dev parity via
    `VITE_DEV_CSP_RELAY_ORIGIN` in `web/vite.config.ts` (same shape).
-3. **DONE (relay/src/index.ts + src/cors.ts):** `RELAY_PORTAL_ORIGIN`
-   (exact portal origin) gates cross-origin browser access. Presence/health
+3. **DONE (relay/src/index.ts + src/cors.ts):** `RELAY_BROWSER_ORIGINS`
+   (exact site and Editor origins) gates cross-origin browser access. Presence/health
    answer CORS preflights and reflect the origin (`Access-Control-Allow-
    Origin` exact echo + `Vary: Origin`; allow-list `GET` + `Authorization`);
    disallowed origins get no ACAO (browser blocks). WS upgrades with a
