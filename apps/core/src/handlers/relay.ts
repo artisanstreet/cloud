@@ -18,7 +18,7 @@ import {
   session_of,
 } from "../http/request.ts";
 import { encode_ok } from "../http/response.ts";
-import { CoreError, not_found } from "../errors.ts";
+import { CoreError, forbidden, not_found } from "../errors.ts";
 import { constant_time_equal } from "../crypto.ts";
 
 const get_header = (req: HttpServerRequest.HttpServerRequest, name: string): string | undefined => {
@@ -44,9 +44,12 @@ const relay_ticket_handler = Effect.gen(function* () {
     yield* require_json_content_type;
     const parsed = yield* parse_json_text(raw_body);
     const input = yield* decode_request(C.RelayTicketReq, parsed);
+    if (input.machineId !== undefined && input.machineId !== principal.machine_id) {
+      return yield* Effect.fail(forbidden("a machine serves only its own relay channel"));
+    }
     const issued = yield* Relay.issue_relay_ticket({
       account_id: principal.account_id,
-      machine_id: input.machineId ?? principal.machine_id,
+      machine_id: principal.machine_id,
       role: "forge",
       cnf_pub_x: public_key_x,
     });
