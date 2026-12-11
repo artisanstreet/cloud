@@ -18,6 +18,7 @@ export const MAIL_SENDER_NAME = "Artisan Street" as const;
 export const CORE_COMPATIBILITY_DATE = "2026-10-01" as const;
 export const RELAY_COMPATIBILITY_DATE = "2026-10-26" as const;
 export const EDITOR_COMPATIBILITY_DATE = "2026-12-01" as const;
+export const EDITOR_MIRROR_SCHEDULE = "*/5 * * * *" as const;
 export const HYPERDRIVE_CACHING = { disabled: true } as const;
 
 export class InvalidDeployment extends Data.TaggedError("InvalidDeployment")<{

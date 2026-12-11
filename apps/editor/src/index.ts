@@ -1,4 +1,5 @@
 import { Data, Effect, Match, Option } from "effect";
+import { mirror, MirrorOutcome, type MirrorError, type Store } from "./mirror.ts";
 import { route_of, served_headers, type Served } from "./route.ts";
 
 export interface EditorEnv {
@@ -102,7 +103,37 @@ const serve = (request: Request, env: EditorEnv, ctx: ExecutionContext) =>
     ),
   );
 
+const store_of = (bucket: R2Bucket): Store => ({
+  read_text: (key) => bucket.get(key).then((found) => (found === null ? null : found.text())),
+  exists: (key) => bucket.head(key).then((found) => found !== null),
+  write: (key, body, sha256) => bucket.put(key, body, sha256 === undefined ? {} : { sha256 }).then(() => undefined),
+});
+
+const github_fetch = (url: string) =>
+  fetch(url, { headers: { "user-agent": "artisan-editor-host", accept: "application/octet-stream" } });
+
+const report_mirror = (failure: MirrorError) =>
+  Effect.sync(() => console.error("EditorMirrorFailed", failure._tag, JSON.stringify(failure)));
+
+const log_outcome = (outcome: MirrorOutcome) =>
+  Effect.sync(() =>
+    MirrorOutcome.$match(outcome, {
+      Unchanged: ({ channels }) => console.log("EditorMirrorUnchanged", JSON.stringify(channels)),
+      Moved: ({ channels, served }) => console.log("EditorMirrorMoved", served, JSON.stringify(channels)),
+      NothingPublished: () => console.log("EditorMirrorNothingPublished"),
+    }),
+  );
+
 export default {
+  scheduled: (_event, env, ctx) =>
+    ctx.waitUntil(
+      Effect.runPromise(
+        mirror({ store: store_of(env.EDITOR_BUCKET), fetch: github_fetch }).pipe(
+          Effect.flatMap(log_outcome),
+          Effect.catchAll(report_mirror),
+        ),
+      ),
+    ),
   fetch: (request, env, ctx) =>
     Effect.runPromise(
       serve(request, env, ctx).pipe(

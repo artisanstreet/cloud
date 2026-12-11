@@ -11,6 +11,7 @@ import {
   CORE_COMPATIBILITY_DATE,
   core_worker_name,
   EDITOR_COMPATIBILITY_DATE,
+  EDITOR_MIRROR_SCHEDULE,
   editor_bucket_name,
   editor_worker_name,
   HYPERDRIVE_CACHING,
@@ -159,6 +160,7 @@ const stack_program = Effect.gen(function* () {
     compatibility: { date: EDITOR_COMPATIBILITY_DATE },
     domain: new URL(editor_origin).hostname,
     workersDev: false as const,
+    crons: [EDITOR_MIRROR_SCHEDULE],
     env: {
       EDITOR_BUCKET: editor_builds,
     },
