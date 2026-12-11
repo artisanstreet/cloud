@@ -13,18 +13,7 @@ permissions:
   contents: read
 jobs:
   check:
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:18-alpine
-        env:
-          POSTGRES_USER: core
-          POSTGRES_PASSWORD: core
-          POSTGRES_DB: core
-        ports: ["55432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U core"
-          --health-interval 5s --health-timeout 3s --health-retries 10
+    runs-on: ${{ fromJSON(vars.LINUX_RUNNER || '"ubuntu-latest"') }}
     env:
       AST_CORE_ORIGIN: https://api-ci.example.invalid
       AST_RELAY_ORIGIN: https://relay-ci.example.invalid
@@ -37,7 +26,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24.18
-          cache: pnpm
+          cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
+      - name: Start Postgres
+        id: postgres
+        run: |
+          initdb --pgdata "$RUNNER_TEMP/pg" --username core --auth trust --no-sync
+          pg_ctl --pgdata "$RUNNER_TEMP/pg" --options "-p 55432 -k $RUNNER_TEMP -c listen_addresses=127.0.0.1 -c fsync=off" --log "$RUNNER_TEMP/pg.log" --wait start
+          createdb --host 127.0.0.1 --port 55432 --username core core
       - run: pnpm install --frozen-lockfile
       - run: cp apps/core/.env.example apps/core/.env
         if: hashFiles('apps/core/.env') == ''
@@ -46,27 +41,19 @@ jobs:
       - run: pnpm run test
       - run: pnpm run build
       - run: pnpm run infra:check
+      - name: Stop Postgres
+        if: always() && steps.postgres.outcome == 'success'
+        run: pg_ctl --pgdata "$RUNNER_TEMP/pg" --mode fast stop
   deploy:
     needs: check
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/master'
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.LINUX_RUNNER || '"ubuntu-latest"') }}
     environment:
       name: production
       url: https://artisan.st
     concurrency:
       group: production
       cancel-in-progress: false
-    services:
-      postgres:
-        image: postgres:18-alpine
-        env:
-          POSTGRES_USER: core
-          POSTGRES_PASSWORD: core
-          POSTGRES_DB: core
-        ports: ["55432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U core"
-          --health-interval 5s --health-timeout 3s --health-retries 10
     env:
       AST_SITE_ORIGIN: https://artisan.st
       AST_CORE_ORIGIN: https://api.artisan.st
@@ -81,7 +68,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24.18
-          cache: pnpm
+          cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
+      - name: Start Postgres
+        id: postgres
+        run: |
+          initdb --pgdata "$RUNNER_TEMP/pg" --username core --auth trust --no-sync
+          pg_ctl --pgdata "$RUNNER_TEMP/pg" --options "-p 55432 -k $RUNNER_TEMP -c listen_addresses=127.0.0.1 -c fsync=off" --log "$RUNNER_TEMP/pg.log" --wait start
+          createdb --host 127.0.0.1 --port 55432 --username core core
       - run: pnpm install --frozen-lockfile
       - run: cp apps/core/.env.example apps/core/.env
       - run: pnpm run db:setup
@@ -104,3 +97,6 @@ jobs:
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           GITHUB_CLIENT_ID: ${{ vars.AST_GITHUB_CLIENT_ID }}
           GITHUB_CLIENT_SECRET: ${{ secrets.AST_GITHUB_CLIENT_SECRET }}
+      - name: Stop Postgres
+        if: always() && steps.postgres.outcome == 'success'
+        run: pg_ctl --pgdata "$RUNNER_TEMP/pg" --mode fast stop
