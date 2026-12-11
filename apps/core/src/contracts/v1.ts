@@ -203,6 +203,24 @@ export const EnrollmentConfirmResp = Schema.Struct({
   account_id: AccountId,
 });
 
+const ipv4_literal = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
+const ipv6_literal = /^[0-9a-f:]{2,39}$/i;
+
+export const is_ip_literal = (text: string) =>
+  ipv4_literal.test(text) || (ipv6_literal.test(text) && text.includes(":") && (text.match(/::/g) ?? []).length <= 1);
+
+export const MachineEndpoint = Schema.Struct({
+  kind: Schema.Literal("lan", "overlay", "public"),
+  address: Schema.String.pipe(Schema.filter(is_ip_literal, { message: () => "an IPv4 or IPv6 address literal" })),
+  port: Schema.Int.pipe(Schema.between(1, 65535)),
+});
+export type MachineEndpoint = typeof MachineEndpoint.Type;
+export const MAX_MACHINE_ENDPOINTS = 16;
+export const MachineEndpointsReq = Schema.Struct({
+  endpoints: Schema.Array(MachineEndpoint).pipe(Schema.maxItems(MAX_MACHINE_ENDPOINTS)),
+});
+export const MachineEndpointsResp = Schema.Struct({ endpoints_at: Rfc3339 });
+
 export const MachineInfo = Schema.Struct({
   id: MachineId,
   public_key: JwkOkp,
@@ -210,6 +228,8 @@ export const MachineInfo = Schema.Struct({
   created_at: Rfc3339,
   revoked_at: Schema.NullOr(Rfc3339),
   last_seen_at: Schema.NullOr(Rfc3339),
+  endpoints: Schema.Array(MachineEndpoint),
+  endpoints_at: Schema.NullOr(Rfc3339),
 });
 export const MachineListResp = Schema.Struct({ machines: Schema.Array(MachineInfo) });
 

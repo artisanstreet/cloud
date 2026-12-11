@@ -4805,6 +4805,13 @@
               "application/json": {
                 "schema": {
                   "$schema": "http://json-schema.org/draft-07/schema#",
+                  "$defs": {
+                    "Int": {
+                      "type": "integer",
+                      "description": "an integer",
+                      "title": "int"
+                    }
+                  },
                   "type": "object",
                   "required": [
                     "machines"
@@ -4820,7 +4827,9 @@
                           "label",
                           "created_at",
                           "revoked_at",
-                          "last_seen_at"
+                          "last_seen_at",
+                          "endpoints",
+                          "endpoints_at"
                         ],
                         "properties": {
                           "id": {
@@ -4873,6 +4882,48 @@
                             ]
                           },
                           "last_seen_at": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "endpoints": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "required": [
+                                "kind",
+                                "address",
+                                "port"
+                              ],
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "lan",
+                                    "overlay",
+                                    "public"
+                                  ]
+                                },
+                                "address": {
+                                  "type": "string"
+                                },
+                                "port": {
+                                  "$ref": "#/$defs/Int",
+                                  "description": "a number between 1 and 65535",
+                                  "title": "between(1, 65535)",
+                                  "minimum": 1,
+                                  "maximum": 65535
+                                }
+                              },
+                              "additionalProperties": false
+                            }
+                          },
+                          "endpoints_at": {
                             "anyOf": [
                               {
                                 "type": "string"
@@ -5000,6 +5051,206 @@
                   },
                   "additionalProperties": false
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/machines/self/endpoints": {
+      "post": {
+        "summary": "Publish the addresses this machine is directly reachable on",
+        "tags": [
+          "machines"
+        ],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "endpoints_at"
+                  ],
+                  "properties": {
+                    "endpoints_at": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "$defs": {
+                  "Int": {
+                    "type": "integer",
+                    "description": "an integer",
+                    "title": "int"
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "endpoints"
+                ],
+                "properties": {
+                  "endpoints": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "kind",
+                        "address",
+                        "port"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "lan",
+                            "overlay",
+                            "public"
+                          ]
+                        },
+                        "address": {
+                          "type": "string"
+                        },
+                        "port": {
+                          "$ref": "#/$defs/Int",
+                          "description": "a number between 1 and 65535",
+                          "title": "between(1, 65535)",
+                          "minimum": 1,
+                          "maximum": 65535
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "description": "an array of at most 16 item(s)",
+                    "title": "maxItems(16)",
+                    "maxItems": 16
+                  }
+                },
+                "additionalProperties": false
               }
             }
           }
