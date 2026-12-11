@@ -220,8 +220,8 @@
               {/each}
               <div class="legal">
                 <Well>
-                  By using Artisan Street services, you agree to our
-                  <a href="/terms">Terms of Service</a> and
+                  By continuing, you agree to our
+                  <a href="/terms">Terms of Service</a> and confirm you have read our
                   <a href="/privacy">Privacy Policy</a>. Click
                   <a href="/recover">here</a> to recover accounts.
                 </Well>
