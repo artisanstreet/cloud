@@ -1,4 +1,5 @@
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
+import { MachineEndpoint } from "../contracts/v1.ts";
 import { base64url_decode, base64url_encode, random_bytes, sha256_bytes, sha256_hex } from "../crypto.ts";
 import { ENROLLMENT_TTL_SECONDS, LOGIN_CODE_ALPHABET, RATE_WINDOW_SECONDS } from "../constants.ts";
 import { bad_request, forbidden, unauthorized } from "../errors.ts";
@@ -18,6 +19,7 @@ import get_machine_by_id from "../db/queries/machines/get-machine-by-id.sql"
 import list_machines_by_account from "../db/queries/machines/list-machines-by-account.sql"
 import revoke_machine from "../db/queries/machines/revoke-machine.sql"
 import touch_machine_last_seen from "../db/queries/machines/touch-machine-last-seen.sql"
+import set_machine_endpoints from "../db/queries/machines/set-machine-endpoints.sql"
 import insert_nonce from "../db/queries/nonces/insert-nonce.sql"
 
 export interface MachinePrincipal {
@@ -273,18 +275,40 @@ export const require_machine = (machine_id: string) =>
     return { principal, public_key_x: row.public_key_x };
   });
 
+const decode_stored_endpoints = Schema.decodeUnknown(Schema.parseJson(Schema.Array(MachineEndpoint)));
+
 export const list_machines = (account_id: string) =>
   Effect.gen(function* () {
     const { db } = yield* DbTag;
     const rows = yield* db_run(() => list_machines_by_account.run(db, { account_id: account_id }));
-    return {
-      machines: rows.map((r) => ({
-        id: r.id,
-        public_key: { kty: "OKP" as const, crv: "Ed25519" as const, x: r.public_key_x },
-        label: r.label,
-        created_at: r.created_at,
-        revoked_at: r.revoked_at,
-        last_seen_at: r.last_seen_at })) };
+    const machines = yield* Effect.forEach(rows, (r) =>
+      decode_stored_endpoints(r.endpoints).pipe(
+        Effect.orDieWith((error) => new Error(`invariant: machine ${r.id} stores endpoints Core validated: ${error.message}`)),
+        Effect.map((endpoints) => ({
+          id: r.id,
+          public_key: { kty: "OKP" as const, crv: "Ed25519" as const, x: r.public_key_x },
+          label: r.label,
+          created_at: r.created_at,
+          revoked_at: r.revoked_at,
+          last_seen_at: r.last_seen_at,
+          endpoints,
+          endpoints_at: r.endpoints_at })),
+      ),
+    );
+    return { machines };
+  });
+
+export const publish_endpoints = (machine_id: string, endpoints: ReadonlyArray<MachineEndpoint>) =>
+  Effect.gen(function* () {
+    const { db } = yield* DbTag;
+    const row = yield* db_run(() =>
+      set_machine_endpoints.run(db, { id: machine_id, endpoints }),
+    );
+    if (!row) return yield* Effect.fail(unauthorized("unknown or revoked machine"));
+    const endpoints_at = yield* Effect.fromNullable(row.endpoints_at).pipe(
+      Effect.orDieWith(() => new Error(`invariant: machine ${machine_id} has endpoints_at right after publishing`)),
+    );
+    return { endpoints_at };
   });
 
 export const revoke_machine_by_id = (account_id: string, machine_id: string) =>

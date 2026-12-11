@@ -137,7 +137,9 @@ create table if not exists machines (
   label text not null default '',
   created_at timestamptz not null default now(),
   revoked_at timestamptz,
-  last_seen_at timestamptz
+  last_seen_at timestamptz,
+  endpoints jsonb not null default '[]'::jsonb,
+  endpoints_at timestamptz
 );
 create index if not exists machines_account_idx on machines (account_id);
 create unique index if not exists machines_account_key_idx on machines (account_id, public_key_x);
