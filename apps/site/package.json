@@ -4,7 +4,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "artisan.st — landing page, account sign-in and dashboard.",
+  "description": "artisan.st — landing page and account sign-in.",
   "portless": {
     "name": "artisan",
     "appPort": 5101

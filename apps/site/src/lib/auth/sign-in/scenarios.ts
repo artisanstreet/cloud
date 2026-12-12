@@ -161,7 +161,7 @@ export const scenarios: ReadonlyArray<Scenario> = [
     factor_view(FactorKind.Recovery(), FactorStep.Rejected({ code: "k7f2-9xqm-41ab", message: rejected_message(FactorKind.Recovery()) })),
   ),
   sign_in(request_group, "finishing", "Finishing sign-in", SignInView.Finishing({ email })),
-  sign_in(request_group, "signed-in", "Signed in, redirecting", SignInView.SignedIn({ destination: "https://artisan.st/dashboard" })),
+  sign_in(request_group, "signed-in", "Signed in, redirecting", SignInView.SignedIn({ destination: "https://artisan.st/auth/account" })),
   sign_in(request_group, "expired", "Link expired", view_of(Flow.Expired(), EmailField.Empty())),
   sign_in(failure_group, "rate-limited", "Too many attempts", failed(api_failure(429, "rate limited"))),
   sign_in(failure_group, "server-error", "Account service error", failed(api_failure(503, "unavailable"))),
@@ -229,6 +229,6 @@ export const scenarios: ReadonlyArray<Scenario> = [
     "signed-in",
     "Signed in, redirecting",
     Approval.SameBrowser({ login: login(false) }),
-    { finish: Flow.SignedIn({ destination: "https://artisan.st/dashboard" }) },
+    { finish: Flow.SignedIn({ destination: "https://artisan.st/auth/account" }) },
   ),
 ];
