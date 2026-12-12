@@ -60,6 +60,8 @@
   main {
     --hero-gradient: linear-gradient(var(--sky-blue), var(--sky-dusk) 68%, var(--sky-light));
     --panel-gap: clamp(28px, 5svh, 64px);
+    container-type: size;
+    align-content: start;
     display: grid;
     grid-template-columns: clamp(17rem, 36%, 25rem) minmax(0, 1fr);
     gap: clamp(36px, 5vw, 100px);
@@ -67,7 +69,6 @@
   }
 
   .showcase {
-    container-type: size;
     display: grid;
     place-items: start end;
     grid-template-columns: minmax(0, 1fr);
@@ -100,8 +101,6 @@
     container-type: size;
     align-self: stretch;
     flex: 1;
-    max-height: 320px;
-    margin-block: auto;
   }
 
   @container (height >= 120px) {
@@ -109,7 +108,7 @@
       content: "";
       display: block;
       height: 100%;
-      background: url("../lib/assets/carving.webp") left center / auto 80% no-repeat;
+      background: url("../lib/assets/carving.webp") left bottom / auto min(100cqw, 100cqh - 24px) no-repeat;
     }
   }
 
@@ -170,6 +169,7 @@
 
   @media (max-width: 850px) and (min-height: 501px), (max-width: 600px) {
     .landing {width: 90%;}
+    .showcase {container-type: size;}
     main {
       grid-template-columns: 1fr;
       grid-template-rows: auto minmax(0, 1fr);
