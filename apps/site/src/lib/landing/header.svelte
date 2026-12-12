@@ -225,7 +225,7 @@
     min-height: clamp(44px, 3.1vw, 56px);
     border-radius: 11.4px;
     background: oklch(from var(--gray-100) calc(l - 0.012) c h);
-    font-size: clamp(16px, 1vw, 20px);
+    font-size: 0.875rem;
     letter-spacing: -0.02em;
     font-weight: 500;
   }
@@ -295,18 +295,18 @@
   section a, p {display: block; margin: 1.15em 0 0; line-height: 1.35;}
   section a {color: var(--link);}
   section a:hover {text-decoration: underline; text-underline-offset: 3px;}
-  section span {display: block; color: var(--gray-600); font-weight: 400; margin-top: 0.25em; font-size: 0.95em;}
+  section span {display: block; color: var(--gray-600); font-weight: 400; margin-top: 0.25em; font-size: 0.8125rem;}
 
   @media (max-width: 720px) {
     .columns {grid-template-columns: 1fr;}
     section {padding: 16px;}
     section a, p {margin-top: 12px;}
-    .row {gap: 14px; font-size: 15px; padding-inline: 4px;}
+    .row {gap: 14px; padding-inline: 4px;}
     .social a {width: 36px;}
   }
 
   @media (max-width: 410px) {
-    .row {gap: 9px; font-size: 14px; padding-inline: 2px;}
+    .row {gap: 9px; padding-inline: 2px;}
     button {gap: 3px;}
     button svg {width: 9px;}
     .social a {width: 29px;}
