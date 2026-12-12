@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Effect } from "effect";
   import { onMount } from "svelte";
+  import editor_mac from "../lib/assets/editor-mac.webp";
   import { editor_download, windows_x64 } from "../lib/landing/download.ts";
   import Header from "../lib/landing/header.svelte";
 
@@ -31,7 +32,15 @@
       </a>
       <div class="carving" aria-hidden="true"></div>
     </div>
-    <div class="showcase" aria-hidden="true"></div>
+    <div class="showcase">
+      <img
+        src={editor_mac}
+        alt="Artisan Editor on macOS showing a conversation about fuzzy file search and a Rust code sample"
+        width="2480"
+        height="1920"
+        fetchpriority="high"
+      />
+    </div>
   </main>
 </div>
 
@@ -56,7 +65,6 @@
   .showcase {
     align-self: start;
     width: 100%;
-    aspect-ratio: 3 / 2;
     border-radius: 15.4px;
     background: var(--white);
     box-shadow:
@@ -66,11 +74,11 @@
     padding: 4px;
   }
 
-  .showcase::before {
+  .showcase img {
     box-sizing: border-box;
-    content: "";
     display: block;
-    height: 100%;
+    width: 100%;
+    height: auto;
     border-radius: 11.4px;
     border: 1px solid var(--line);
   }
