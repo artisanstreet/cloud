@@ -29,6 +29,7 @@
         </svg>
         Download for Windows
       </a>
+      <div class="carving" aria-hidden="true"></div>
     </div>
     <div class="showcase" aria-hidden="true"></div>
   </main>
@@ -75,8 +76,28 @@
   }
 
   .intro {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
     margin-top: calc(clamp(64px, 13svh, 160px) - var(--panel-gap));
     max-width: 25rem;
+  }
+
+  .carving {
+    container-type: size;
+    align-self: stretch;
+    flex: 1;
+    max-height: 320px;
+    margin-block: auto;
+  }
+
+  @container (height >= 120px) {
+    .carving::after {
+      content: "";
+      display: block;
+      height: 100%;
+      background: url("../lib/assets/carving.webp") left center / auto 80% no-repeat;
+    }
   }
 
   h1 {
