@@ -36,8 +36,8 @@
       <img
         src={editor_mac}
         alt="Artisan Editor on macOS showing a conversation about fuzzy file search and a Rust code sample"
-        width="2480"
-        height="1920"
+        width="2700"
+        height="1800"
         fetchpriority="high"
       />
     </div>
@@ -50,7 +50,11 @@
     background: var(--frame);
     width: min(81%, 2080px);
     margin-inline: auto;
-    padding-block: clamp(28px, 3.5vw, 88px) 5vw;
+    box-sizing: border-box;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100dvh;
+    padding-block: min(3.5vw, 7dvh, 88px) min(4dvh, 56px);
   }
 
   main {
@@ -63,8 +67,16 @@
   }
 
   .showcase {
-    align-self: start;
-    width: 100%;
+    container-type: size;
+    display: grid;
+    place-items: start end;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .showcase img {
+    box-sizing: border-box;
+    width: min(100%, 150cqh - 4px);
+    height: auto;
     border-radius: 15.4px;
     background: var(--white);
     box-shadow:
@@ -72,15 +84,8 @@
       0 2px 5px -1px oklch(from var(--black) l c h / 0.05),
       0 8px 20px -4px oklch(from var(--black) l c h / 0.07);
     padding: 4px;
-  }
-
-  .showcase img {
-    box-sizing: border-box;
-    display: block;
-    width: 100%;
-    height: auto;
-    border-radius: 11.4px;
-    border: 1px solid var(--line);
+    outline: 1px solid var(--line);
+    outline-offset: -5px;
   }
 
   .intro {
@@ -163,15 +168,26 @@
   .download:active {background: linear-gradient(var(--sky-indigo), var(--sky-dusk));}
   .download:focus-visible {outline: 2px solid var(--focus); outline-offset: 3px;}
 
-  @media (max-width: 600px) {
+  @media (max-width: 850px) and (min-height: 501px), (max-width: 600px) {
+    .landing {width: 90%;}
     main {
-    --hero-gradient: linear-gradient(var(--sky-blue), var(--sky-dusk) 68%, var(--sky-light));margin-top: 64px;}
+      grid-template-columns: 1fr;
+      grid-template-rows: auto minmax(0, 1fr);
+      margin-top: min(7dvh, 64px);
+      gap: min(5dvh, 36px);
+    }
+    .intro {margin-top: 0;}
+    .showcase {justify-items: center;}
+  }
+
+  @media (max-width: 600px) {
     h1 {font-size: 2.125rem;}
   }
 
-  @media (max-width: 850px) {
-    .landing {width: 90%;}
-    main {grid-template-columns: 1fr; margin-top: 64px;}
+  @media (max-height: 500px) {
+    main {margin-top: 12px; gap: 16px;}
     .intro {margin-top: 0;}
+    h1 {font-size: 1.75rem;}
+    p, .download {margin-top: 10px;}
   }
 </style>
