@@ -1,34 +1,36 @@
 <script lang="ts">
+  import { Spring, prefersReducedMotion } from "svelte/motion";
+  import { silhouette } from "./silhouette.ts";
   import github from "../assets/github.svg";
 
   const id = $props.id();
   const organization = "https://github.com/artisanstreet";
   const editor = organization + "/editor";
   const aqua = organization + "/aqua";
+  const ser = organization + "/svelte-effect-runtime";
   const menus = {
     Products: [
-      { heading: "Coding agents", links: [
+      { heading: "Products", links: [
         ["Artisan Editor", "Work with Claude Code, Codex and OpenCode in one app.", editor],
-        ["Forge", "Run agents on your own computers.", editor + "/blob/master/docs/operations.md"],
+        ["Artisan Passwords", "Coming soon"],
+        ["Artisan Mail", "Coming soon"],
       ] },
       { heading: "Developer tools", links: [
         ["Aqua", "Build native interfaces in Rust with GPU rendering.", aqua],
-        ["Example apps", "Explore complete interfaces built with Aqua.", aqua + "/tree/master/crates/aqua/examples"],
-      ] },
-      { heading: "Downloads", links: [
-        ["Editor releases", "Get the latest Windows build and Forge installers.", editor + "/releases"],
+        ["SER", "Svelte Effect Runtime brings Effect to Svelte applications.", ser],
       ] },
     ],
     Docs: [
       { heading: "Artisan Editor", links: [
         ["Overview", "Learn how engines, projects and machines work together.", editor + "#readme"],
-        ["Operations", "Manage Forge, the Editor and the ae command line.", editor + "/blob/master/docs/operations.md"],
+        ["Operations", "Manage the Editor and the ae command line.", editor + "/blob/master/docs/operations.md"],
       ] },
       { heading: "Aqua", links: [
         ["Getting started", "Build a counter with signals and native controls.", aqua + "#readme"],
         ["Multiple windows", "See how to open and manage app windows.", aqua + "/blob/master/crates/aqua/examples/multi_window.rs"],
       ] },
       { heading: "Development", links: [
+        ["Editor releases", "Download the latest builds.", editor + "/releases"],
         ["Build the Editor", "Set up a development environment and run the tests.", editor + "/blob/master/docs/development.md"],
       ] },
     ],
@@ -50,6 +52,27 @@
   let active = $state<Menu | null>(null);
   let pinned = $state(false);
 
+  let width = $state(0);
+  let bar = $state(52);
+  let heights = $state({ Products: 0, Docs: 0, Pricing: 0 });
+  let origin = $state(0.16);
+  const target = $derived(active ? heights[active] : 0);
+  const front = Spring.of(() => target, { stiffness: 0.11, damping: 0.57 });
+  const tail = Spring.of(() => target, { stiffness: 0.052, damping: 0.49 });
+  const anchor = Spring.of(() => origin, { stiffness: 0.1, damping: 0.54 });
+  const reduced = $derived(prefersReducedMotion.current);
+  const depth = $derived(reduced ? target : Math.max(0, front.current));
+  const trailing = $derived(reduced ? target : tail.current);
+  const crest = $derived(reduced ? origin : anchor.current);
+  const reveal = $derived(Math.max(depth * 0.35, Math.min(depth, trailing)));
+  const path = (inset: number) => silhouette(width, bar, depth, trailing, crest, inset);
+
+  function select(name: Menu) {
+    const trigger = navigation.querySelector<HTMLButtonElement>(`[aria-controls="${id}-${name}"]`)!;
+    origin = Math.min(0.5, (trigger.offsetLeft + trigger.offsetWidth / 2) / width);
+    active = name;
+  }
+
   function close() {
     active = null;
     pinned = false;
@@ -68,14 +91,14 @@
 
   function preview(event: PointerEvent, name: Menu) {
     if (event.pointerType === "mouse" && active !== name) {
-      active = name;
+      select(name);
       pinned = false;
     }
   }
 
   function toggle(name: Menu) {
     if (active === name && pinned) return close();
-    active = name;
+    select(name);
     pinned = true;
   }
 </script>
@@ -98,7 +121,7 @@
 
 <svelte:window onpointerdown={dismiss} onfocusin={dismiss} onkeydown={escape} />
 
-<nav aria-label="Main" bind:this={navigation} onpointerleave={(event) => { if (event.pointerType === "mouse" && !pinned) close(); }}>
+<nav aria-label="Main" bind:this={navigation} bind:clientWidth={width} bind:clientHeight={bar} onpointerleave={(event) => { if (event.pointerType === "mouse" && !pinned) close(); }}>
   <svg width="0" height="0" aria-hidden="true" focusable="false">
     <defs>
       <linearGradient id="{id}-rim" x2="0" y2="1">
@@ -111,7 +134,13 @@
       </linearGradient>
     </defs>
   </svg>
-  {@render outline(15.4)}
+  {#if width}
+    <svg class="shell" width={width} height={bar + depth + 36} aria-hidden="true">
+      <path fill="var(--bg)" d={path(0)} />
+      <path fill="none" stroke="url(#{id}-rim)" d={path(0.5)} />
+      <path fill="none" stroke="url(#{id}-glint)" d={path(1.5)} />
+    </svg>
+  {/if}
   <div class="row">
     {@render outline(11.4)}
     {#each names as name (name)}
@@ -123,8 +152,9 @@
           <path d="m1.5 4 4.5 4.5L10.5 4" />
         </svg>
       </button>
-      <div class="dropdown" id="{id}-{name}" hidden={active !== name}>
-        <div class="columns">
+      <div class="dropdown" id="{id}-{name}" inert={active !== name} class:open={active === name}
+        bind:offsetHeight={heights[name]}>
+        <div class="columns" style:--reveal="{reveal}px">
           {#each menus[name] as group (group.heading)}
             <section>
               <h2>{group.heading}</h2>
@@ -161,9 +191,15 @@
     z-index: 1;
     padding: 4px;
     border-radius: 15.4px;
-    background: var(--white);
-    box-shadow: 0 2px 5px -1px oklch(from var(--black) l c h / 0.05),
-      0 8px 20px -4px oklch(from var(--black) l c h / 0.07);
+  }
+
+  .shell {
+    inset: 0 auto auto 0;
+    z-index: -1;
+    pointer-events: none;
+    overflow: visible;
+    filter: drop-shadow(0 2px 2px oklch(from var(--black) l c h / 0.05))
+      drop-shadow(0 8px 8px oklch(from var(--black) l c h / 0.07));
   }
 
   nav > svg {
@@ -218,23 +254,38 @@
   .dropdown {
     position: absolute;
     inset: 100% 0 auto;
-    padding-top: 6px;
+    padding-inline: 12px;
+    visibility: hidden;
+    opacity: 0;
+  }
+
+  .dropdown.open {
+    visibility: visible;
+    opacity: 1;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .dropdown {
+      transition: opacity 100ms, visibility 100ms;
+    }
+    .dropdown.open {
+      transition: opacity 180ms 55ms;
+    }
+    .dropdown:not(.open) .columns {transform: translateY(-12px);}
+    .columns {transition: transform 320ms var(--ease-smooth-out);}
   }
 
   .columns {
+    clip-path: inset(0 0 max(0px, calc(100% - var(--reveal))));
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    background: var(--bg);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-overlay);
+    grid-template-columns: repeat(auto-fit, minmax(30%, 1fr));
     overflow: auto;
-    max-height: 75dvh;
+    max-height: min(75dvh, calc(100dvh - 140px));
     overscroll-behavior: contain;
   }
 
   section {padding: clamp(20px, 2vw, 40px);}
-  section:last-child {background: var(--panel);}
+
   h2 {
     margin: 0;
     font: inherit;
