@@ -8,13 +8,13 @@
   const menus = {
     Products: [
       { heading: "Products", links: [
-        ["Artisan Editor", "Work with Claude Code, Codex and OpenCode in one app.", editor],
+        ["Artisan Editor", "One place for all your robot friends", editor],
         ["Artisan Passwords", "Coming soon"],
         ["Artisan Mail", "Coming soon"],
       ] },
       { heading: "Developer tools", links: [
-        ["Aqua", "Build native interfaces in Rust with GPU rendering.", aqua],
-        ["SER", "Svelte Effect Runtime brings Effect to Svelte applications.", ser],
+        ["Aqua", "Performant GUI framework for both the computer and the web", aqua],
+        ["SER", "Effect Runtime for Svelte", ser],
       ] },
     ],
     Docs: [
@@ -144,7 +144,7 @@
               {#each group.links as link (link[0])}
                 {@const [title, description, href] = link}
                 {#if href}
-                  <a href={href} onclick={close}>{title}<span>{description}</span></a>
+                  <a href={href} onclick={close}><span class="title">{title}</span><span>{description}</span></a>
                 {:else}
                   <p>{title}<span>{description}</span></p>
                 {/if}
@@ -294,14 +294,20 @@
   h2 {
     margin: 0;
     font: inherit;
-    padding-bottom: 0.7em;
-    border-bottom: 1px solid var(--line);
   }
 
   section a, p {display: block; margin: 1.15em 0 0; line-height: 1.35;}
-  section a {color: var(--link);}
-  section a:hover {text-decoration: underline; text-underline-offset: 3px;}
-  section span {display: block; color: var(--gray-600); font-weight: 400; margin-top: 0.25em; font-size: 0.8125rem;}
+  section a {color: var(--sky-accent);}
+
+  @media (forced-colors: none) {
+    .title {
+      background: var(--sky-link-gradient);
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+  }
+  section a:hover .title {text-decoration: underline; text-underline-offset: 3px;}
+  section span:last-child {display: block; color: var(--gray-600); font-weight: 400; margin-top: 0.25em; font-size: 0.8125rem;}
 
   @media (max-width: 720px) {
     .columns {grid-template-columns: 1fr;}
