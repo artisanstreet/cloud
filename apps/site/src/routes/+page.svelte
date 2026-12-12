@@ -1,6 +1,5 @@
 <script lang="ts">
-  import "@artisanstreet/ui/secondary-button.css";
-  import github from "../lib/assets/github.svg";
+  import Header from "../lib/landing/header.svelte";
 
   const windows = [
     { file: "request", title: "Trace a network request" },
@@ -18,14 +17,7 @@
 </svelte:head>
 
 <div class="landing">
-  <header>
-    <nav aria-label="Main">
-      <a href="https://github.com/artisanstreet/editor">Editor</a>
-      <a href="https://github.com/artisanstreet/aqua">Aqua</a>
-      <a href="https://github.com/artisanstreet"><img src={github} width="17" height="17" alt="" />GitHub</a>
-      <a class="secondary-button" href="/auth">Sign in</a>
-    </nav>
-  </header>
+  <header><Header /></header>
   <main>
     <div class="intro">
       <span class="wordmark" aria-hidden="true"></span>
@@ -53,35 +45,12 @@
     padding-block: clamp(28px, 3.5vw, 88px) 5vw;
   }
 
-  nav, nav a, .intro, .preview {
+  .intro, .preview {
     display: flex;
     align-items: center;
   }
 
-  nav {
-    justify-content: flex-end;
-    gap: clamp(24px, 2.6vw, 58px);
-    font-size: clamp(15px, 0.95vw, 21px);
-    font-weight: 500;
-    letter-spacing: -0.02em;
-  }
-
-  nav a {
-    min-height: 44px;
-    gap: 0.5em;
-    text-decoration: none;
-    color: inherit;
-  }
-
-  nav a:not(.secondary-button):hover {text-decoration: underline; text-underline-offset: 4px;}
   a:focus-visible {outline: 3px solid var(--focus); outline-offset: 5px;}
-
-  nav .secondary-button {
-    --secondary-button-height: 44px;
-    font-size: inherit;
-    padding: 0.72em 1.15em;
-    border-radius: var(--radius-md);
-  }
 
   .intro {
     gap: clamp(26px, 2.6vw, 64px);
@@ -142,7 +111,6 @@
 
   @media (max-width: 850px) {
     .landing {width: 90%;}
-    nav {justify-content: space-between; gap: 8px; font-size: 14px;}
     .intro {margin: 60px 0;}
   }
 
