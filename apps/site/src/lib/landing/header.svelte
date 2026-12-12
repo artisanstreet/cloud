@@ -12,7 +12,7 @@
         ["Artisan Passwords", "Coming soon"],
         ["Artisan Mail", "Coming soon"],
       ] },
-      { heading: "Developer tools", links: [
+      { heading: "For developers", links: [
         ["Aqua", "Performant GUI framework for both the computer and the web", aqua],
         ["SER", "Effect Runtime for Svelte", ser],
       ] },
