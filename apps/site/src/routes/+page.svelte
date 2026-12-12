@@ -41,6 +41,7 @@
   }
 
   main {
+    --hero-gradient: linear-gradient(var(--sky-blue), var(--sky-dusk) 68%, var(--sky-light));
     margin-top: clamp(64px, 13svh, 160px);
     max-width: 25rem;
   }
@@ -52,6 +53,16 @@
     line-height: 1.08;
     font-weight: 500;
     letter-spacing: -0.045em;
+  }
+
+  @supports (background-clip: text) and (height: 1lh) {
+    @media (forced-colors: none) {
+      h1 {
+        background: var(--hero-gradient) 0 0 / 100% 1lh;
+        background-clip: text;
+        color: transparent;
+      }
+    }
   }
 
   p {
@@ -72,7 +83,7 @@
     min-height: 42px;
     border: 1px solid var(--sky-indigo);
     border-radius: 9px;
-    background: linear-gradient(var(--sky-blue), var(--sky-dusk) 68%, var(--sky-light));
+    background: var(--hero-gradient);
     box-shadow:
       inset 0 0 0 1px oklch(from var(--white) l c h / 0.5),
       inset 0 2px 4px oklch(from var(--white) l c h / 0.24),
@@ -91,7 +102,8 @@
   .download:focus-visible {outline: 2px solid var(--focus); outline-offset: 3px;}
 
   @media (max-width: 600px) {
-    main {margin-top: 64px;}
+    main {
+    --hero-gradient: linear-gradient(var(--sky-blue), var(--sky-dusk) 68%, var(--sky-light));margin-top: 64px;}
     h1 {font-size: 2.125rem;}
   }
 
