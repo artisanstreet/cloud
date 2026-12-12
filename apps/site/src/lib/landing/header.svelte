@@ -3,6 +3,81 @@
 
   const id = $props.id();
   const organization = "https://github.com/artisanstreet";
+  const editor = organization + "/editor";
+  const aqua = organization + "/aqua";
+  const menus = {
+    Products: [
+      { heading: "Coding agents", links: [
+        ["Artisan Editor", "Work with Claude Code, Codex and OpenCode in one app.", editor],
+        ["Forge", "Run agents on your own computers.", editor + "/blob/master/docs/operations.md"],
+      ] },
+      { heading: "Developer tools", links: [
+        ["Aqua", "Build native interfaces in Rust with GPU rendering.", aqua],
+        ["Example apps", "Explore complete interfaces built with Aqua.", aqua + "/tree/master/crates/aqua/examples"],
+      ] },
+      { heading: "Downloads", links: [
+        ["Editor releases", "Get the latest Windows build and Forge installers.", editor + "/releases"],
+      ] },
+    ],
+    Docs: [
+      { heading: "Artisan Editor", links: [
+        ["Overview", "Learn how engines, projects and machines work together.", editor + "#readme"],
+        ["Operations", "Manage Forge, the Editor and the ae command line.", editor + "/blob/master/docs/operations.md"],
+      ] },
+      { heading: "Aqua", links: [
+        ["Getting started", "Build a counter with signals and native controls.", aqua + "#readme"],
+        ["Multiple windows", "See how to open and manage app windows.", aqua + "/blob/master/crates/aqua/examples/multi_window.rs"],
+      ] },
+      { heading: "Development", links: [
+        ["Build the Editor", "Set up a development environment and run the tests.", editor + "/blob/master/docs/development.md"],
+      ] },
+    ],
+    Pricing: [
+      { heading: "Artisan Street", links: [
+        ["Free plan", "Includes 10 GiB of relay traffic each month for connections to your machines."],
+      ] },
+      { heading: "Coding agents", links: [
+        ["Your subscriptions", "Use your existing plans. Your providers bill you directly for their services."],
+      ] },
+      { heading: "Aqua", links: [
+        ["Open source", "Use Aqua under the BSD 3-Clause license.", aqua + "/blob/master/LICENSE"],
+      ] },
+    ],
+  } as const;
+  type Menu = keyof typeof menus;
+  const names = Object.keys(menus) as Menu[];
+  let navigation: HTMLElement;
+  let active = $state<Menu | null>(null);
+  let pinned = $state(false);
+
+  function close() {
+    active = null;
+    pinned = false;
+  }
+
+  function dismiss(event: Event) {
+    if (!event.composedPath().includes(navigation)) close();
+  }
+
+  function escape(event: KeyboardEvent) {
+    if (active && event.key === "Escape") {
+      navigation.querySelector<HTMLButtonElement>('[aria-expanded="true"]')?.focus();
+      close();
+    }
+  }
+
+  function preview(event: PointerEvent, name: Menu) {
+    if (event.pointerType === "mouse" && active !== name) {
+      active = name;
+      pinned = false;
+    }
+  }
+
+  function toggle(name: Menu) {
+    if (active === name && pinned) return close();
+    active = name;
+    pinned = true;
+  }
 </script>
 
 {#snippet outline(radius: number)}
@@ -21,7 +96,9 @@
   </svg>
 {/snippet}
 
-<nav aria-label="Main">
+<svelte:window onpointerdown={dismiss} onfocusin={dismiss} onkeydown={escape} />
+
+<nav aria-label="Main" bind:this={navigation} onpointerleave={(event) => { if (event.pointerType === "mouse" && !pinned) close(); }}>
   <svg width="0" height="0" aria-hidden="true" focusable="false">
     <defs>
       <linearGradient id="{id}-rim" x2="0" y2="1">
@@ -37,24 +114,51 @@
   {@render outline(15.4)}
   <div class="row">
     {@render outline(11.4)}
-    <a href="{organization}/editor">Editor</a>
-    <a href="{organization}/aqua">Aqua</a>
-    <a href="{organization}/editor/releases">Releases</a>
-    <a class="github" href={organization} aria-label="Artisan Street on GitHub">
-      <img src={github} width="18" height="18" alt="" />
-      <span>GitHub</span>
-      <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M3 13 13 3M4 3h9v9" />
-      </svg>
-    </a>
+    {#each names as name (name)}
+      <button type="button" aria-expanded={active === name} aria-controls="{id}-{name}"
+        onfocus={() => { if (active !== name) close(); }}
+        onpointerenter={(event) => preview(event, name)} onclick={() => toggle(name)}>
+        {name}
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <path d="m1.5 4 4.5 4.5L10.5 4" />
+        </svg>
+      </button>
+      <div class="dropdown" id="{id}-{name}" hidden={active !== name}>
+        <div class="columns">
+          {#each menus[name] as group (group.heading)}
+            <section>
+              <h2>{group.heading}</h2>
+              {#each group.links as link (link[0])}
+                {@const [title, description, href] = link}
+                {#if href}
+                  <a href={href} onclick={close}>{title}<span>{description}</span></a>
+                {:else}
+                  <p>{title}<span>{description}</span></p>
+                {/if}
+              {/each}
+            </section>
+          {/each}
+        </div>
+      </div>
+    {/each}
+    <div class="social" role="group" aria-label="Social links" onpointerenter={close}>
+      <a onfocus={close} href="https://x.com/artisan_street" aria-label="Artisan Street on X">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M18.9 2H22l-7.8 8.9L23.4 22h-7.2l-5.7-7.45L4 22H.9l8.17-9.34L.25 2h7.38l5.15 6.8L18.9 2Zm-1.1 18h1.74L6.69 3.9H4.83L17.8 20Z" />
+        </svg>
+      </a>
+      <a onfocus={close} href={organization} aria-label="Artisan Street on GitHub">
+        <img src={github} width="20" height="20" alt="" />
+      </a>
+    </div>
   </div>
 </nav>
+
 
 <style>
   nav {
     position: relative;
-    width: min(100%, clamp(450px, 42vw, 850px));
-    margin-left: auto;
+    z-index: 1;
     padding: 4px;
     border-radius: 15.4px;
     background: var(--white);
@@ -76,45 +180,85 @@
   }
 
   .row {
-    position: relative;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    min-height: clamp(64px, 4.5vw, 84px);
-    padding-inline: clamp(16px, 2.2vw, 48px);
+    gap: clamp(16px, 2.2vw, 48px);
+    padding-inline: clamp(16px, 1.6vw, 36px) 10px;
+    min-height: clamp(44px, 3.1vw, 56px);
     border-radius: 11.4px;
     background: oklch(from var(--gray-100) calc(l - 0.012) c h);
-    font-size: clamp(16px, 1vw, 21px);
+    font-size: clamp(16px, 1vw, 20px);
     letter-spacing: -0.02em;
     font-weight: 500;
   }
 
-  a {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5em;
+  .row > .outline {inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px);}
+  .social, .social a, button {display: flex; align-items: center; justify-content: center;}
+  .social {margin-left: auto;}
+  .social a {width: 44px; height: 44px; color: var(--ink);}
+
+  button {
+    gap: 0.45em;
     min-height: 44px;
-    min-width: 44px;
-    color: var(--ink);
-    text-decoration: none;
+    font: inherit;
+    letter-spacing: inherit;
+    color: var(--gray-600);
+    cursor: pointer;
+    background: none;
+    padding: 0;
+    border: 0;
   }
 
-  a:hover {text-decoration: underline; text-underline-offset: 4px;}
-  a:focus-visible {outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm);}
+  button:hover, button[aria-expanded="true"] {color: var(--ink);}
+  button[aria-expanded="true"] svg {transform: rotate(180deg);}
+  a {text-decoration: none;}
+  a:hover {color: var(--link);}
+  :is(a, button):focus-visible {outline: 2px solid var(--focus); outline-offset: 1px; border-radius: var(--radius-sm);}
 
-  .github::before {
-    content: "";
-    height: 1.35em;
-    width: 1px;
-    background: var(--line-soft);
-    margin-right: clamp(8px, 1.5vw, 32px);
+  .dropdown {
+    position: absolute;
+    inset: 100% 0 auto;
+    padding-top: 6px;
   }
 
-  .github svg {color: var(--gray-600);}
+  .columns {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-overlay);
+    overflow: auto;
+    max-height: 75dvh;
+    overscroll-behavior: contain;
+  }
 
-  @media (max-width: 500px) {
-    .row {font-size: 15px; padding-inline: 14px; min-height: 56px;}
-    .github span, .github svg {display: none;}
+  section {padding: clamp(20px, 2vw, 40px);}
+  section:last-child {background: var(--panel);}
+  h2 {
+    margin: 0;
+    font: inherit;
+    padding-bottom: 0.7em;
+    border-bottom: 1px solid var(--line);
+  }
+
+  section a, p {display: block; margin: 1.15em 0 0; line-height: 1.35;}
+  section a {color: var(--link);}
+  section a:hover {text-decoration: underline; text-underline-offset: 3px;}
+  section span {display: block; color: var(--gray-600); font-weight: 400; margin-top: 0.25em; font-size: 0.95em;}
+
+  @media (max-width: 720px) {
+    .columns {grid-template-columns: 1fr;}
+    section {padding: 16px;}
+    section a, p {margin-top: 12px;}
+    .row {gap: 14px; font-size: 15px; padding-inline: 12px 4px;}
+    .social a {width: 36px;}
+  }
+
+  @media (max-width: 410px) {
+    .row {gap: 9px; font-size: 14px; padding-inline: 8px 2px;}
+    button {gap: 3px;}
+    button svg {width: 9px;}
+    .social a {width: 29px;}
   }
 </style>
