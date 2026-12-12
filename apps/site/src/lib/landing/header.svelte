@@ -1,6 +1,4 @@
 <script lang="ts">
-  import { Spring, prefersReducedMotion } from "svelte/motion";
-  import { silhouette } from "./silhouette.ts";
   import github from "../assets/github.svg";
 
   const id = $props.id();
@@ -52,28 +50,19 @@
   let active = $state<Menu | null>(null);
   let pinned = $state(false);
 
-  let width = $state(0);
-  let bar = $state(52);
+  let previous = $state<Menu | null>(null);
   let heights = $state({ Products: 0, Docs: 0, Pricing: 0 });
-  let origin = $state(0.16);
-  const target = $derived(active ? heights[active] : 0);
-  const front = Spring.of(() => target, { stiffness: 0.11, damping: 0.57 });
-  const tail = Spring.of(() => target, { stiffness: 0.052, damping: 0.49 });
-  const anchor = Spring.of(() => origin, { stiffness: 0.1, damping: 0.54 });
-  const reduced = $derived(prefersReducedMotion.current);
-  const depth = $derived(reduced ? target : Math.max(0, front.current));
-  const trailing = $derived(reduced ? target : tail.current);
-  const crest = $derived(reduced ? origin : anchor.current);
-  const reveal = $derived(Math.max(depth * 0.35, Math.min(depth, trailing)));
-  const path = (inset: number) => silhouette(width, bar, depth, trailing, crest, inset);
+  const depth = $derived(active ? Math.max(...Object.values(heights)) : 0);
 
   function select(name: Menu) {
-    const trigger = navigation.querySelector<HTMLButtonElement>(`[aria-controls="${id}-${name}"]`)!;
-    origin = Math.min(0.5, (trigger.offsetLeft + trigger.offsetWidth / 2) / width);
+    if (active === name) return;
+    previous = active;
     active = name;
   }
 
   function close() {
+    if (!active) return;
+    previous = active;
     active = null;
     pinned = false;
   }
@@ -121,7 +110,7 @@
 
 <svelte:window onpointerdown={dismiss} onfocusin={dismiss} onkeydown={escape} />
 
-<nav aria-label="Main" bind:this={navigation} bind:clientWidth={width} bind:clientHeight={bar} onpointerleave={(event) => { if (event.pointerType === "mouse" && !pinned) close(); }}>
+<nav aria-label="Main" bind:this={navigation} style:--depth="{depth}px" class:swiping={active !== null && previous !== null} onpointerleave={(event) => { if (event.pointerType === "mouse" && !pinned) close(); }}>
   <svg width="0" height="0" aria-hidden="true" focusable="false">
     <defs>
       <linearGradient id="{id}-rim" x2="0" y2="1">
@@ -134,16 +123,10 @@
       </linearGradient>
     </defs>
   </svg>
-  {#if width}
-    <svg class="shell" width={width} height={bar + depth + 36} aria-hidden="true">
-      <path fill="var(--bg)" d={path(0)} />
-      <path fill="none" stroke="url(#{id}-rim)" d={path(0.5)} />
-      <path fill="none" stroke="url(#{id}-glint)" d={path(1.5)} />
-    </svg>
-  {/if}
+  <div class="shell">{@render outline(15.4)}</div>
   <div class="row">
     {@render outline(11.4)}
-    {#each names as name (name)}
+    {#each names as name, index (name)}
       <button type="button" aria-expanded={active === name} aria-controls="{id}-{name}"
         onfocus={() => { if (active !== name) close(); }}
         onpointerenter={(event) => preview(event, name)} onclick={() => toggle(name)}>
@@ -153,8 +136,8 @@
         </svg>
       </button>
       <div class="dropdown" id="{id}-{name}" inert={active !== name} class:open={active === name}
-        bind:offsetHeight={heights[name]}>
-        <div class="columns" style:--reveal="{reveal}px">
+        class:leaving={previous === name} class:left={active !== null && index < names.indexOf(active)}>
+        <div class="columns" bind:offsetHeight={heights[name]}>
           {#each menus[name] as group (group.heading)}
             <section>
               <h2>{group.heading}</h2>
@@ -194,12 +177,14 @@
   }
 
   .shell {
-    inset: 0 auto auto 0;
+    position: absolute;
+    inset: 0 0 auto;
+    height: calc(100% + var(--depth));
+    border-radius: inherit;
+    background: var(--bg);
     z-index: -1;
-    pointer-events: none;
-    overflow: visible;
-    filter: drop-shadow(0 2px 2px oklch(from var(--black) l c h / 0.05))
-      drop-shadow(0 8px 8px oklch(from var(--black) l c h / 0.07));
+    box-shadow: 0 2px 5px -1px oklch(from var(--black) l c h / 0.05),
+      0 8px 20px -4px oklch(from var(--black) l c h / 0.07);
   }
 
   nav > svg {
@@ -254,29 +239,26 @@
   .dropdown {
     position: absolute;
     inset: 100% 0 auto;
-    padding-inline: 12px;
+    height: var(--depth);
+    overflow: clip;
     visibility: hidden;
-    opacity: 0;
   }
 
-  .dropdown.open {
-    visibility: visible;
-    opacity: 1;
-  }
+  .dropdown.open {visibility: visible;}
 
   @media (prefers-reduced-motion: no-preference) {
-    .dropdown {
-      transition: opacity 100ms, visibility 100ms;
+    .shell, .dropdown {transition: height var(--page-slide-dur) var(--ease-smooth-out);}
+    .dropdown.leaving {transition-property: height, visibility;}
+    .dropdown.left .columns {translate: -100% 0;}
+    .dropdown:not(.open, .left) .columns {translate: 100% 0;}
+    nav:not(.swiping) .leaving .columns {translate: 0;}
+    .swiping :is(.open, .leaving) .columns {
+      transition: translate var(--page-slide-dur) var(--ease-smooth-out);
     }
-    .dropdown.open {
-      transition: opacity 180ms 55ms;
-    }
-    .dropdown:not(.open) .columns {transform: translateY(-12px);}
-    .columns {transition: transform 320ms var(--ease-smooth-out);}
   }
 
   .columns {
-    clip-path: inset(0 0 max(0px, calc(100% - var(--reveal))));
+    padding-inline: 12px;
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(30%, 1fr));
     overflow: auto;
