@@ -225,6 +225,8 @@ export const Callback = Data.taggedEnum<Callback>();
 export const provider_names: Record<Provider, string> = { google: "Google", github: "GitHub" };
 
 export type LinkView = Data.TaggedEnum<{
+  Returned: {};
+  SignIn: {};
   Working: { readonly provider: Provider };
   Failed: { readonly message: string };
 }>;

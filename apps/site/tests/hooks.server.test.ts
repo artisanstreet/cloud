@@ -16,26 +16,15 @@ const request = (path: string, cookie?: string, origin = "http://artisan.localho
   return { response, resolve };
 };
 
-describe("dashboard session boundary", () => {
-  it("redirects a direct unauthenticated visit before resolving the page", async () => {
-    const { response, resolve } = request("/dashboard");
-    const result = await response;
-    expect(result.status).toBe(303);
-    expect(result.headers.get("location")).toBe("/auth?return_to=%2Fdashboard");
-    expect(resolve).not.toHaveBeenCalled();
-  });
-
-  it("preserves a nested destination and its search without downgrading HTTPS behind the proxy", async () => {
-    const { response } = request("/dashboard/settings?tab=profile");
-    const destination = new URL((await response).headers.get("location")!, "https://artisan.localhost");
-    expect(destination.origin).toBe("https://artisan.localhost");
-    expect(destination.searchParams.get("return_to")).toBe("/dashboard/settings?tab=profile");
-  });
-
-  it("allows a cookie through for client session validation", async () => {
-    const { response, resolve } = request("/dashboard", "session-token");
-    expect((await response).status).toBe(200);
-    expect(resolve).toHaveBeenCalledOnce();
+describe("retired dashboard", () => {
+  it.each([undefined, "session-token"])("directs visitors to the Editor without forwarding old queries", async (cookie) => {
+    for (const path of ["/dashboard", "/dashboard/settings?tab=profile"]) {
+      const { response, resolve } = request(path, cookie);
+      const result = await response;
+      expect(result.status).toBe(303);
+      expect(result.headers.get("location")).toBe("/auth/account");
+      expect(resolve).not.toHaveBeenCalled();
+    }
   });
 
   it("leaves public routes and similarly named paths accessible", async () => {

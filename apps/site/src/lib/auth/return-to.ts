@@ -13,13 +13,13 @@ const same_origin_path = (origin: string) => (candidate: string) =>
   );
 
 export const parse_return_to =
-  (dashboard_origin: string) =>
+  (site_origin: string) =>
   (raw: string | null | undefined): Option.Option<string> =>
     Option.fromNullishOr(raw).pipe(
       Option.map((value) => value.trim()),
       Option.filter((value) => value.length > 0 && value.length <= 512),
       Option.flatMap((value) =>
-        /^https?:\/\//i.test(value) ? same_origin_path(dashboard_origin)(value) : Option.some(value),
+        /^https?:\/\//i.test(value) ? same_origin_path(site_origin)(value) : Option.some(value),
       ),
       Option.filter(is_safe_path),
     );
@@ -39,7 +39,12 @@ const editor_return = (editor_origin: string) => (raw: string | null | undefined
     Option.map((url) => url.href),
   );
 
-export const dashboard_url = (origins: ReturnOrigins, return_to: string | null | undefined): string =>
+export const retired = (path: string) => /^\/dashboard(?:\/|$)/.test(path_of(path));
+
+export const return_url = (origins: ReturnOrigins, return_to: string | null | undefined): string =>
   Option.getOrElse(editor_return(origins.editor)(return_to), () =>
-    `${origins.site.replace(/\/+$/, "")}${Option.getOrElse(parse_return_to(origins.site)(return_to), () => "/dashboard")}`,
+    Option.match(parse_return_to(origins.site)(return_to), {
+      onNone: () => new URL("/auth/account", origins.site).href,
+      onSome: (path) => new URL(retired(path) ? "/auth/account" : path, origins.site).href,
+    }),
   );
