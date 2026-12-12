@@ -30,7 +30,6 @@
         </svg>
         Download for Windows
       </a>
-      <div class="carving" aria-hidden="true"></div>
     </div>
     <div class="showcase">
       <img
@@ -60,8 +59,6 @@
   main {
     --hero-gradient: linear-gradient(var(--sky-blue), var(--sky-dusk) 68%, var(--sky-light));
     --panel-gap: clamp(28px, 5svh, 64px);
-    container-type: size;
-    align-content: start;
     display: grid;
     grid-template-columns: clamp(17rem, 36%, 25rem) minmax(0, 1fr);
     gap: clamp(36px, 5vw, 100px);
@@ -69,6 +66,7 @@
   }
 
   .showcase {
+    container-type: size;
     display: grid;
     place-items: start end;
     grid-template-columns: minmax(0, 1fr);
@@ -90,26 +88,8 @@
   }
 
   .intro {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
     margin-top: calc(clamp(64px, 13svh, 160px) - var(--panel-gap));
     max-width: 25rem;
-  }
-
-  .carving {
-    container-type: size;
-    align-self: stretch;
-    flex: 1;
-  }
-
-  @container (height >= 120px) {
-    .carving::after {
-      content: "";
-      display: block;
-      height: 100%;
-      background: url("../lib/assets/carving.webp") left bottom / auto min(100cqw, 100cqh - 24px) no-repeat;
-    }
   }
 
   h1 {
@@ -169,7 +149,6 @@
 
   @media (max-width: 850px) and (min-height: 501px), (max-width: 600px) {
     .landing {width: 90%;}
-    .showcase {container-type: size;}
     main {
       grid-template-columns: 1fr;
       grid-template-rows: auto minmax(0, 1fr);
