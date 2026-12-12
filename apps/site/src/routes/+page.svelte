@@ -1,5 +1,14 @@
 <script lang="ts">
+  import { Effect } from "effect";
+  import { onMount } from "svelte";
+  import { editor_download, windows_x64 } from "../lib/landing/download.ts";
   import Header from "../lib/landing/header.svelte";
+
+  let download = $state(windows_x64);
+
+  onMount(() => {
+    void Effect.runPromise(editor_download(navigator)).then((url) => { download = url; });
+  });
 </script>
 
 <svelte:head>
@@ -13,6 +22,12 @@
   <main>
     <h1>Introducing<br />Artisan Editor</h1>
     <p>Our first flagship release makes it fast and easy to build with coding agents. Now generally available.</p>
+    <a class="download" href={download}>
+      <svg width="14" height="14" viewBox="0 0 21 21" fill="currentColor" aria-hidden="true">
+        <path d="M0 0h10v10H0zM11 0h10v10H11zM0 11h10v10H0zM11 11h10v10H11z" />
+      </svg>
+      Download for Windows
+    </a>
   </main>
 </div>
 
@@ -47,6 +62,33 @@
     letter-spacing: -0.015em;
     text-wrap: pretty;
   }
+
+  .download {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.625rem;
+    margin-top: 1.5rem;
+    padding: 0.625rem 1rem;
+    min-height: 42px;
+    border: 1px solid var(--sky-indigo);
+    border-radius: 9px;
+    background: linear-gradient(var(--sky-blue), var(--sky-dusk) 68%, var(--sky-light));
+    box-shadow:
+      inset 0 0 0 1px oklch(from var(--white) l c h / 0.5),
+      inset 0 2px 4px oklch(from var(--white) l c h / 0.24),
+      inset 0 -2px 5px oklch(from var(--sky-night) l c h / 0.25),
+      var(--shadow-rest);
+    color: var(--white);
+    font-size: 0.875rem;
+    font-weight: 500;
+    letter-spacing: -0.015em;
+    text-decoration: none;
+    text-shadow: 0 1px 2px var(--sky-blue);
+  }
+
+  .download:hover {background: linear-gradient(var(--sky-blue), var(--sky-control) 68%, var(--sky-horizon));}
+  .download:active {background: linear-gradient(var(--sky-indigo), var(--sky-dusk));}
+  .download:focus-visible {outline: 2px solid var(--focus); outline-offset: 3px;}
 
   @media (max-width: 600px) {
     main {margin-top: 64px;}
