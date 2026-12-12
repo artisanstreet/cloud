@@ -1,5 +1,4 @@
 <script lang="ts">
-  import github from "../assets/github.svg";
 
   const id = $props.id();
   const organization = "https://github.com/artisanstreet";
@@ -157,12 +156,12 @@
     {/each}
     <div class="social" role="group" aria-label="Social links" onpointerenter={close}>
       <a onfocus={close} href="https://x.com/artisan_street" aria-label="Artisan Street on X">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <path d="M18.9 2H22l-7.8 8.9L23.4 22h-7.2l-5.7-7.45L4 22H.9l8.17-9.34L.25 2h7.38l5.15 6.8L18.9 2Zm-1.1 18h1.74L6.69 3.9H4.83L17.8 20Z" />
         </svg>
       </a>
       <a onfocus={close} href={organization} aria-label="Artisan Street on GitHub">
-        <img src={github} width="20" height="20" alt="" />
+        <span class="github" aria-hidden="true"></span>
       </a>
     </div>
   </div>
@@ -233,7 +232,14 @@
   .row > .outline {inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px);}
   .social, .social a, button {display: flex; align-items: center; justify-content: center;}
   .social {justify-self: end;}
-  .social a {width: 44px; height: 44px; color: var(--ink);}
+  .social a {width: 44px; height: 44px; color: var(--gray-600);}
+  .social a:hover {color: var(--ink);}
+  .github {
+    width: 16px;
+    height: 16px;
+    background: currentColor;
+    mask: url("../assets/github.svg") center / contain no-repeat;
+  }
 
   button {
     gap: 0.45em;
