@@ -20,14 +20,17 @@
 <div class="landing">
   <header><Header /></header>
   <main>
-    <h1>Introducing<br />Artisan Editor</h1>
-    <p>Our first flagship release makes it fast and easy to build with coding agents. Now generally available.</p>
-    <a class="download" href={download}>
-      <svg width="14" height="14" viewBox="0 0 21 21" fill="currentColor" aria-hidden="true">
-        <path d="M0 0h10v10H0zM11 0h10v10H11zM0 11h10v10H0zM11 11h10v10H11z" />
-      </svg>
-      Download for Windows
-    </a>
+    <div class="intro">
+      <h1>Introducing<br />Artisan Editor</h1>
+      <p>Our first flagship release makes it fast and easy to build with coding agents. Now generally available.</p>
+      <a class="download" href={download}>
+        <svg width="14" height="14" viewBox="0 0 21 21" fill="currentColor" aria-hidden="true">
+          <path d="M0 0h10v10H0zM11 0h10v10H11zM0 11h10v10H0zM11 11h10v10H11z" />
+        </svg>
+        Download for Windows
+      </a>
+    </div>
+    <div class="showcase" aria-hidden="true"></div>
   </main>
 </div>
 
@@ -42,7 +45,37 @@
 
   main {
     --hero-gradient: linear-gradient(var(--sky-blue), var(--sky-dusk) 68%, var(--sky-light));
-    margin-top: clamp(64px, 13svh, 160px);
+    --panel-gap: clamp(28px, 5svh, 64px);
+    display: grid;
+    grid-template-columns: clamp(17rem, 36%, 25rem) minmax(0, 1fr);
+    gap: clamp(36px, 5vw, 100px);
+    margin-top: var(--panel-gap);
+  }
+
+  .showcase {
+    align-self: start;
+    width: 100%;
+    aspect-ratio: 3 / 2;
+    border-radius: 15.4px;
+    background: var(--white);
+    box-shadow:
+      inset 0 0 0 1px oklch(from var(--gray-900) l c h / 0.10),
+      0 2px 5px -1px oklch(from var(--black) l c h / 0.05),
+      0 8px 20px -4px oklch(from var(--black) l c h / 0.07);
+    padding: 4px;
+  }
+
+  .showcase::before {
+    box-sizing: border-box;
+    content: "";
+    display: block;
+    height: 100%;
+    border-radius: 11.4px;
+    border: 1px solid var(--line);
+  }
+
+  .intro {
+    margin-top: calc(clamp(64px, 13svh, 160px) - var(--panel-gap));
     max-width: 25rem;
   }
 
@@ -109,5 +142,7 @@
 
   @media (max-width: 850px) {
     .landing {width: 90%;}
+    main {grid-template-columns: 1fr; margin-top: 64px;}
+    .intro {margin-top: 0;}
   }
 </style>
