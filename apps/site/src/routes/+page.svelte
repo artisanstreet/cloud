@@ -43,6 +43,7 @@
 
 <style>
   .landing {
+    --focus: var(--gray-600);
     width: min(81%, 2080px);
     margin-inline: auto;
     padding-block: clamp(28px, 3.5vw, 88px) 6vw;
