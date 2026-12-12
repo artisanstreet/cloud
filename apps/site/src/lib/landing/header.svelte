@@ -126,6 +126,7 @@
   <div class="shell">{@render outline(15.4)}</div>
   <div class="row">
     {@render outline(11.4)}
+    <a class="wordmark" href="/" aria-label="Artisan Street home" onfocus={close} onpointerenter={close}></a>
     {#each names as name, index (name)}
       <button type="button" aria-expanded={active === name} aria-controls="{id}-{name}"
         onfocus={() => { if (active !== name) close(); }}
@@ -200,11 +201,27 @@
     fill: none;
   }
 
+  .wordmark {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+  }
+
+  .wordmark::before {
+    content: "";
+    height: clamp(32px, 2.3vw, 42px);
+    aspect-ratio: 311 / 512;
+    background: var(--ink);
+    mask: url("../assets/wordmark.svg") center / contain no-repeat;
+  }
+
   .row {
-    display: flex;
+    display: grid;
+    grid-template-columns: 1fr repeat(3, auto) 1fr;
     align-items: center;
     gap: clamp(16px, 2.2vw, 48px);
-    padding-inline: clamp(16px, 1.6vw, 36px) 10px;
+    padding-inline: 10px;
     min-height: clamp(44px, 3.1vw, 56px);
     border-radius: 11.4px;
     background: oklch(from var(--gray-100) calc(l - 0.012) c h);
@@ -215,7 +232,7 @@
 
   .row > .outline {inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px);}
   .social, .social a, button {display: flex; align-items: center; justify-content: center;}
-  .social {margin-left: auto;}
+  .social {justify-self: end;}
   .social a {width: 44px; height: 44px; color: var(--ink);}
 
   button {
@@ -284,14 +301,25 @@
     .columns {grid-template-columns: 1fr;}
     section {padding: 16px;}
     section a, p {margin-top: 12px;}
-    .row {gap: 14px; font-size: 15px; padding-inline: 12px 4px;}
+    .row {gap: 14px; font-size: 15px; padding-inline: 4px;}
     .social a {width: 36px;}
   }
 
   @media (max-width: 410px) {
-    .row {gap: 9px; font-size: 14px; padding-inline: 8px 2px;}
+    .row {gap: 9px; font-size: 14px; padding-inline: 2px;}
     button {gap: 3px;}
     button svg {width: 9px;}
     .social a {width: 29px;}
+  }
+
+  @media (max-width: 460px) {
+    .row {column-gap: 8px;}
+    .wordmark {width: 32px;}
+    .social a {width: 28px;}
+  }
+
+  @media (max-width: 380px) {
+    button svg {display: none;}
+    .social a {width: 25px;}
   }
 </style>

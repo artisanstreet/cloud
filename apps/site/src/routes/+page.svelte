@@ -19,13 +19,6 @@
 <div class="landing">
   <header><Header /></header>
   <main>
-    <div class="intro">
-      <span class="wordmark" aria-hidden="true"></span>
-      <div>
-        <h1>Artisan Street</h1>
-        <p>We build Artisan Editor, a workspace for coding agents, and Aqua, the native UI framework behind it.</p>
-      </div>
-    </div>
     <section class="preview" aria-label="Explore Artisan Editor">
       {#each windows as item (item.file)}
         <a href="/images/editor/{item.file}.png" aria-label="View screenshot — {item.title}">
@@ -45,45 +38,12 @@
     padding-block: clamp(28px, 3.5vw, 88px) 5vw;
   }
 
-  .intro, .preview {
-    display: flex;
-    align-items: center;
-  }
-
   a:focus-visible {outline: 3px solid var(--focus); outline-offset: 5px;}
 
-  .intro {
-    gap: clamp(26px, 2.6vw, 64px);
-    margin: clamp(40px, 2.2vw, 56px) 1vw clamp(64px, 6.3vw, 160px);
-  }
-
-  .wordmark {
-    flex: none;
-    width: clamp(68px, 4.65vw, 120px);
-    aspect-ratio: 311 / 512;
-    background: var(--ink);
-    mask: url("../lib/assets/wordmark.svg") center / contain no-repeat;
-  }
-
-  h1 {
-    font-size: clamp(40px, 3.1vw, 78px);
-    font-weight: 550;
-    letter-spacing: -0.05em;
-    line-height: 1.06;
-    margin: 0 0 0.28em;
-  }
-
-  p {
-    margin: 0;
-    max-width: 49ch;
-    color: var(--gray-600);
-    font-size: clamp(18px, 1.19vw, 30px);
-    letter-spacing: -0.02em;
-    line-height: 1.36;
-    text-wrap: balance;
-  }
-
   .preview {
+    display: flex;
+    align-items: center;
+    margin-top: clamp(24px, 3vw, 64px);
     background: var(--bg);
     border: 1px solid var(--line);
     border-radius: calc(2 * var(--radius-lg));
@@ -111,14 +71,9 @@
 
   @media (max-width: 850px) {
     .landing {width: 90%;}
-    .intro {margin: 60px 0;}
   }
 
   @media (max-width: 600px) {
-    .intro {margin: 52px 0 42px; gap: 20px; align-items: flex-start;}
-    .wordmark {width: 16%;}
-    h1 {font-size: clamp(28px, 7.5vw, 40px);}
-    p {font-size: 16px; text-wrap: pretty;}
     .preview {flex-wrap: wrap; padding: 12% 0; border-radius: var(--radius-lg);}
     .preview a {flex-basis: 39%; border-radius: var(--radius-sm);}
     .preview a + a {margin-left: -13%;}
