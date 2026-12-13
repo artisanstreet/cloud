@@ -2,7 +2,6 @@ package st.artisan.passwords
 
 import android.annotation.SuppressLint
 import android.content.ClipData
-import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.Color
@@ -25,6 +24,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.net.toUri
 import androidx.fragment.app.FragmentActivity
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewCompat
@@ -118,7 +118,7 @@ open class Passwords : FragmentActivity() {
             }
             "copy" -> {
                 val clip = ClipData.newPlainText("Passwords", input.getString("value"))
-                clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
+                clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
                 getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
                 done(true)
             }
@@ -130,13 +130,13 @@ open class Passwords : FragmentActivity() {
                 save_file.launch(name)
             }
             "link" -> {
-                val url = Uri.parse(input.getString("url"))
+                val url = input.getString("url").toUri()
                 require(url.scheme == "https" && url.host != null && url.userInfo == null)
                 startActivity(Intent(Intent.ACTION_VIEW, url).addCategory(Intent.CATEGORY_BROWSABLE))
                 done(true)
             }
             "autofill" -> {
-                startActivity(Intent(Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, Uri.parse("package:$packageName")))
+                startActivity(Intent(Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, "package:$packageName".toUri()))
                 done(true)
             }
             "fill" -> { fill(input); done(true) }
@@ -188,14 +188,18 @@ open class Passwords : FragmentActivity() {
                 return true
             }
         }
-        check(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            finish()
+            return
+        }
         WebViewCompat.addWebMessageListener(browser,"ArtisanPasswords",setOf(local)) { _, message, origin, main, reply ->
             if (!main || origin.toString() != local) return@addWebMessageListener
             val json = runCatching { JSONObject(message.data ?: "") }.getOrNull() ?: return@addWebMessageListener
             val id = json.optString("id")
             if (!id.matches(Regex("[a-f0-9-]{36}"))) return@addWebMessageListener
             val done: (Any?) -> Unit = { value ->
-                if (!isDestroyed) reply.postMessage(JSONObject().put("id",id).put("result",value ?: JSONObject.NULL).toString())
+                if (!isDestroyed && WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))
+                    reply.postMessage(JSONObject().put("id",id).put("result",value ?: JSONObject.NULL).toString())
             }
             runCatching { handle(json.getString("action"), json.getJSONObject("payload"), done) }.onFailure { done(null) }
         }
