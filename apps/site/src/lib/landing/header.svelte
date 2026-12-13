@@ -1,5 +1,6 @@
 <script lang="ts">
 
+  let { dark, toggle_theme }: { dark: boolean; toggle_theme: () => void } = $props();
   const id = $props.id();
   const organization = "https://github.com/artisanstreet";
   const editor = organization + "/editor";
@@ -98,7 +99,7 @@
 
 <svelte:window onpointerdown={dismiss} onfocusin={dismiss} onkeydown={escape} />
 
-<nav aria-label="Main" bind:this={navigation} style:--depth="{depth}px" class:swiping={active !== null && previous !== null} onpointerleave={(event) => { if (event.pointerType === "mouse" && !pinned) close(); }}>
+<nav class:dark aria-label="Main" bind:this={navigation} style:--depth="{depth}px" class:swiping={active !== null && previous !== null} onpointerleave={(event) => { if (event.pointerType === "mouse" && !pinned) close(); }}>
   <svg width="0" height="0" aria-hidden="true" focusable="false">
     <defs>
       <linearGradient id="{id}-rim" x2="0" y2="1">
@@ -143,7 +144,18 @@
         </div>
       </div>
     {/each}
-    <div class="social" role="group" aria-label="Social links" onpointerenter={close}>
+    <div class="social" role="group" aria-label="Theme and social links" onpointerenter={close}>
+      <button type="button" aria-label={dark ? "Switch to light mode" : "Switch to dark mode"} onfocus={close} onclick={toggle_theme}>
+        <span class="t-icon-swap" data-state={dark ? "b" : "a"} aria-hidden="true">
+          <svg class="t-icon" data-icon="a" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M20.8 14.1A9.3 9.3 0 0 1 9.9 3.2a9.2 9.2 0 1 0 10.9 10.9Z" />
+          </svg>
+          <svg class="t-icon" data-icon="b" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+            <circle cx="12" cy="12" r="5" />
+            <path d="M12 1.5V4m0 16v2.5M1.5 12H4m16 0h2.5M4.6 4.6l1.8 1.8m11.2 11.2 1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg>
+        </span>
+      </button>
       <a onfocus={close} href="https://x.com/artisan_street" aria-label="Artisan Street on X">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <path d="M18.9 2H22l-7.8 8.9L23.4 22h-7.2l-5.7-7.45L4 22H.9l8.17-9.34L.25 2h7.38l5.15 6.8L18.9 2Zm-1.1 18h1.74L6.69 3.9H4.83L17.8 20Z" />
@@ -164,6 +176,9 @@
     padding: 4px;
     border-radius: 15.4px;
   }
+
+  .dark .row {background: var(--bg-raised);}
+  .dark .outline {opacity: 0.15;}
 
   .shell {
     position: absolute;
@@ -221,8 +236,8 @@
   .row > .outline {inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px);}
   .social, .social a, button {display: flex; align-items: center; justify-content: center;}
   .social {justify-self: end;}
-  .social a {width: 44px; height: 44px; color: var(--gray-600);}
-  .social a:hover {color: var(--ink);}
+  .social > :is(a, button) {width: 44px; height: 44px; color: var(--secondary);}
+  .social > :is(a, button):hover {color: var(--ink);}
   .github {
     width: 16px;
     height: 16px;
@@ -235,7 +250,7 @@
     min-height: 44px;
     font: inherit;
     letter-spacing: inherit;
-    color: var(--gray-600);
+    color: var(--secondary);
     cursor: pointer;
     background: none;
     padding: 0;
@@ -304,31 +319,59 @@
     }
   }
   section a:hover .title {text-decoration: underline; text-underline-offset: 3px;}
-  section span:last-child {display: block; color: var(--gray-600); font-weight: 400; margin-top: 0.25em; font-size: 0.8125rem;}
+  section span:last-child {display: block; color: var(--secondary); font-weight: 400; margin-top: 0.25em; font-size: 0.8125rem;}
 
   @media (max-width: 720px) {
     .columns {grid-template-columns: 1fr;}
     section {padding: 16px;}
     section a, p {margin-top: 12px;}
     .row {gap: 14px; padding-inline: 4px;}
-    .social a {width: 36px;}
+    .social > :is(a, button) {width: 36px;}
   }
 
   @media (max-width: 410px) {
     .row {gap: 9px; padding-inline: 2px;}
     button {gap: 3px;}
-    button svg {width: 9px;}
-    .social a {width: 29px;}
+    .row > button svg {width: 9px;}
   }
 
   @media (max-width: 460px) {
     .row {column-gap: 8px;}
     .wordmark {width: 32px;}
-    .social a {width: 28px;}
+    .social > :is(a, button) {width: 28px;}
   }
 
   @media (max-width: 380px) {
-    button svg {display: none;}
-    .social a {width: 25px;}
+    .row > button svg {display: none;}
+    .social > :is(a, button) {width: 25px;}
+  }
+
+  .t-icon-swap {
+    position: relative;
+    display: inline-grid;
+  }
+  .t-icon-swap .t-icon {
+    grid-area: 1 / 1;
+    transition:
+      opacity   var(--icon-swap-dur) var(--icon-swap-ease),
+      filter    var(--icon-swap-dur) var(--icon-swap-ease),
+      transform var(--icon-swap-dur) var(--icon-swap-ease);
+    will-change: opacity, filter, transform;
+  }
+  .t-icon-swap[data-state="a"] .t-icon[data-icon="a"],
+  .t-icon-swap[data-state="b"] .t-icon[data-icon="b"] {
+    opacity: 1;
+    filter: blur(0);
+    transform: scale(1);
+  }
+  .t-icon-swap[data-state="a"] .t-icon[data-icon="b"],
+  .t-icon-swap[data-state="b"] .t-icon[data-icon="a"] {
+    opacity: 0;
+    filter: blur(var(--icon-swap-blur));
+    transform: scale(var(--icon-swap-start-scale));
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .t-icon-swap .t-icon { transition: none !important; }
   }
 </style>

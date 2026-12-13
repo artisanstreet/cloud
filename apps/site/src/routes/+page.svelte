@@ -4,6 +4,17 @@
   import editor_mac from "../lib/assets/editor-mac.webp";
   import { editor_download, windows_x64 } from "../lib/landing/download.ts";
   import Header from "../lib/landing/header.svelte";
+  import type { PageProps } from "./$types";
+
+  let { data }: PageProps = $props();
+  let dark = $derived(data.dark);
+
+  function toggle_theme() {
+    dark = !dark;
+    Effect.runSync(Effect.ignore(Effect.try(() => {
+      document.cookie = `landing_theme=${dark ? "dark" : "light"}; Path=/; Max-Age=31536000; SameSite=Lax`;
+    })));
+  }
 
   let download = $state(windows_x64);
 
@@ -14,12 +25,12 @@
 
 <svelte:head>
   <title>Artisan Street</title>
-  <meta name="color-scheme" content="only light" />
+  <meta name="color-scheme" content={dark ? "dark" : "only light"} />
   <meta name="description" content="Artisan Street builds Artisan Editor, a workspace for coding agents, and Aqua, the native UI framework behind it." />
 </svelte:head>
 
-<div class="landing">
-  <header><Header /></header>
+<div class="landing" class:dark>
+  <header><Header {dark} {toggle_theme} /></header>
   <main>
     <div class="intro">
       <h1>Introducing<br />Artisan Editor</h1>
@@ -45,7 +56,8 @@
 
 <style>
   .landing {
-    --focus: var(--gray-600);
+    --secondary: var(--gray-600);
+    --focus: var(--secondary);
     background: var(--frame);
     width: min(81%, 2080px);
     margin-inline: auto;
@@ -55,6 +67,9 @@
     height: 100dvh;
     padding-block: min(3.5vw, 7dvh, 88px) min(4dvh, 56px);
   }
+
+  .dark {--secondary: var(--ink-dim);}
+  .dark h1 {--hero-gradient: var(--sky-link-gradient);}
 
   main {
     --hero-gradient: linear-gradient(var(--sky-blue), var(--sky-dusk) 68%, var(--sky-light));
@@ -77,7 +92,7 @@
     width: min(100%, 150cqh - 4px);
     height: auto;
     border-radius: 15.4px;
-    background: var(--white);
+    background: var(--bg);
     box-shadow:
       inset 0 0 0 1px oklch(from var(--gray-900) l c h / 0.10),
       0 2px 5px -1px oklch(from var(--black) l c h / 0.05),
@@ -113,7 +128,7 @@
 
   p {
     margin: 1.125rem 0 0;
-    color: var(--gray-600);
+    color: var(--secondary);
     font-size: 1rem;
     line-height: 1.5;
     letter-spacing: -0.015em;
