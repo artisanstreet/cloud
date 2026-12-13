@@ -3,6 +3,8 @@
   import { onMount } from "svelte";
   import editor_mac from "../lib/assets/editor-mac.webp";
   import { editor_download, windows_x64 } from "../lib/landing/download.ts";
+  import "../lib/landing/editor.css";
+  import Outline from "../lib/landing/outline.svelte";
   import Header from "../lib/landing/header.svelte";
   import type { PageProps } from "./$types";
 
@@ -40,24 +42,26 @@
           <path d="M0 0h10v10H0zM11 0h10v10H11zM0 11h10v10H0zM11 11h10v10H11z" />
         </svg>
         Download for Windows
+        <Outline radius={6.4} />
       </a>
     </div>
     <div class="showcase">
-      <img
-        src={editor_mac}
-        alt="Artisan Editor on macOS showing a conversation about fuzzy file search and a Rust code sample"
-        width="2700"
-        height="1800"
-        fetchpriority="high"
-      />
+      <div class="preview">
+        <img
+          src={editor_mac}
+          alt="Artisan Editor on macOS showing a conversation about fuzzy file search and a Rust code sample"
+          width="2700"
+          height="1800"
+          fetchpriority="high"
+        />
+        <Outline radius={18.4} />
+      </div>
     </div>
   </main>
 </div>
 
 <style>
   .landing {
-    --secondary: var(--gray-600);
-    --focus: var(--secondary);
     background: var(--frame);
     width: min(81%, 2080px);
     margin-inline: auto;
@@ -68,11 +72,7 @@
     padding-block: min(3.5vw, 7dvh, 88px) min(4dvh, 56px);
   }
 
-  .dark {--secondary: var(--ink-dim);}
-  .dark h1 {--hero-gradient: var(--sky-link-gradient);}
-
   main {
-    --hero-gradient: linear-gradient(var(--sky-blue), var(--sky-dusk) 68%, var(--sky-light));
     --panel-gap: clamp(28px, 5svh, 64px);
     display: grid;
     grid-template-columns: clamp(17rem, 36%, 25rem) minmax(0, 1fr);
@@ -87,19 +87,20 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .showcase img {
-    box-sizing: border-box;
+  .preview {
+    position: relative;
     width: min(100%, 150cqh - 4px);
-    height: auto;
-    border-radius: 15.4px;
-    background: var(--bg);
-    box-shadow:
-      inset 0 0 0 1px oklch(from var(--gray-900) l c h / 0.10),
-      0 2px 5px -1px oklch(from var(--black) l c h / 0.05),
-      0 8px 20px -4px oklch(from var(--black) l c h / 0.07);
     padding: 4px;
-    outline: 1px solid var(--line);
-    outline-offset: -5px;
+    border-radius: 18.4px;
+    background: var(--bg);
+    box-shadow: var(--cast-float);
+  }
+
+  .preview img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 14.4px;
   }
 
   .intro {
@@ -119,7 +120,7 @@
   @supports (background-clip: text) and (height: 1lh) {
     @media (forced-colors: none) {
       h1 {
-        background: var(--hero-gradient) 0 0 / 100% 1lh;
+        background: var(--sky-link-gradient) 0 0 / 100% 1lh;
         background-clip: text;
         color: transparent;
       }
@@ -142,25 +143,20 @@
     margin-top: 1.5rem;
     padding: 0.625rem 1rem;
     min-height: 42px;
-    border: 1px solid var(--sky-indigo);
-    border-radius: 9px;
-    background: var(--hero-gradient);
-    box-shadow:
-      inset 0 0 0 1px oklch(from var(--white) l c h / 0.5),
-      inset 0 2px 4px oklch(from var(--white) l c h / 0.24),
-      inset 0 -2px 5px oklch(from var(--sky-night) l c h / 0.25),
-      var(--shadow-rest);
+    position: relative;
+    border-radius: 6.4px;
+    background: var(--polar-face);
+    box-shadow: var(--cast-press);
     color: var(--white);
     font-size: 0.875rem;
     font-weight: 500;
     letter-spacing: -0.015em;
     text-decoration: none;
-    text-shadow: 0 1px 2px var(--sky-blue);
   }
 
-  .download:hover {background: linear-gradient(var(--sky-blue), var(--sky-control) 68%, var(--sky-horizon));}
-  .download:active {background: linear-gradient(var(--sky-indigo), var(--sky-dusk));}
-  .download:focus-visible {outline: 2px solid var(--focus); outline-offset: 3px;}
+  .download:hover {box-shadow: var(--cast-lift);}
+  .download:active {box-shadow: var(--cast-press);}
+  .download:focus-visible {outline: 2px solid var(--focus); outline-offset: 2px;}
 
   @media (max-width: 850px) and (min-height: 501px), (max-width: 600px) {
     .landing {width: 90%;}

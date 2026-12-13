@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Outline from "./outline.svelte";
 
   let { dark, toggle_theme }: { dark: boolean; toggle_theme: () => void } = $props();
   const id = $props.id();
@@ -81,40 +82,12 @@
   }
 </script>
 
-{#snippet outline(radius: number)}
-  <svg class="outline" aria-hidden="true" focusable="false">
-    {#each ["rim", "glint"] as layer, index (layer)}
-      {@const inset = index + 0.5}
-      <rect
-        x={inset}
-        y={inset}
-        width="calc(100% - {2 * inset}px)"
-        height="calc(100% - {2 * inset}px)"
-        rx={radius - inset}
-        stroke="url(#{id}-{layer})"
-      />
-    {/each}
-  </svg>
-{/snippet}
-
 <svelte:window onpointerdown={dismiss} onfocusin={dismiss} onkeydown={escape} />
 
-<nav class:dark aria-label="Main" bind:this={navigation} style:--depth="{depth}px" class:swiping={active !== null && previous !== null} onpointerleave={(event) => { if (event.pointerType === "mouse" && !pinned) close(); }}>
-  <svg width="0" height="0" aria-hidden="true" focusable="false">
-    <defs>
-      <linearGradient id="{id}-rim" x2="0" y2="1">
-        <stop stop-color="var(--gray-900)" stop-opacity="0.10" />
-        <stop offset="1" stop-color="var(--gray-900)" stop-opacity="0.16" />
-      </linearGradient>
-      <linearGradient id="{id}-glint" x2="0" y2="1">
-        <stop stop-color="var(--white)" stop-opacity="0.92" />
-        <stop offset="1" stop-color="var(--white)" stop-opacity="0.35" />
-      </linearGradient>
-    </defs>
-  </svg>
-  <div class="shell">{@render outline(15.4)}</div>
+<nav aria-label="Main" bind:this={navigation} style:--depth="{depth}px" class:swiping={active !== null && previous !== null} onpointerleave={(event) => { if (event.pointerType === "mouse" && !pinned) close(); }}>
+  <div class="shell"><Outline radius={18.4} /></div>
   <div class="row">
-    {@render outline(11.4)}
+    <Outline radius={14.4} inset={4} />
     <a class="wordmark" href="/" aria-label="Artisan Street home" onfocus={close} onpointerenter={close}></a>
     {#each names as name, index (name)}
       <button type="button" aria-expanded={active === name} aria-controls="{id}-{name}"
@@ -169,11 +142,8 @@
     position: relative;
     z-index: 1;
     padding: 4px;
-    border-radius: 15.4px;
+    border-radius: 18.4px;
   }
-
-  .dark .row {background: var(--bg-raised);}
-  .dark .outline {opacity: 0.15;}
 
   .shell {
     position: absolute;
@@ -182,21 +152,7 @@
     border-radius: inherit;
     background: var(--bg);
     z-index: -1;
-    box-shadow: 0 2px 5px -1px oklch(from var(--black) l c h / 0.05),
-      0 8px 20px -4px oklch(from var(--black) l c h / 0.07);
-  }
-
-  nav > svg {
-    position: absolute;
-  }
-
-  .outline {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
-    fill: none;
+    box-shadow: var(--cast-float);
   }
 
   .wordmark {
@@ -221,14 +177,13 @@
     gap: clamp(16px, 2.2vw, 48px);
     padding-inline: 10px;
     min-height: clamp(44px, 3.1vw, 56px);
-    border-radius: 11.4px;
-    background: oklch(from var(--gray-100) calc(l - 0.012) c h);
+    border-radius: 14.4px;
+    background: var(--inner);
     font-size: 0.875rem;
     letter-spacing: -0.02em;
     font-weight: 500;
   }
 
-  .row > .outline {inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px);}
   .social, .social a, button {display: flex; align-items: center; justify-content: center;}
   .social {justify-self: end;}
   .social > :is(a, button) {width: 44px; height: 44px; color: var(--secondary);}
@@ -256,7 +211,7 @@
   button[aria-expanded="true"] svg {transform: rotate(180deg);}
   a {text-decoration: none;}
   a:hover {color: var(--link);}
-  :is(a, button):focus-visible {outline: 2px solid var(--focus); outline-offset: 1px; border-radius: var(--radius-sm);}
+  :is(a, button):focus-visible {outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px;}
 
   .dropdown {
     position: absolute;
