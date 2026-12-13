@@ -473,6 +473,7 @@ export class Desk {
           failure._tag === "Disconnected"
             ? Effect.asVoid(this.disconnect(local))
             : Effect.sync(() => {
+                if (this.current !== local) return;
                 this.offline = true;
                 this.conflict = failure._tag === "Conflict";
               }),
@@ -497,15 +498,17 @@ export class Desk {
 
   save = (session: Session) =>
     Effect.gen({ self: this }, function* () {
+      const generation = this.generation;
       yield* this.persist(session);
       yield* this.refresh().pipe(
         Effect.catch((failure) =>
           Effect.sync(() => {
-            this.error = "Saved on this device. " + failure.message;
+            if (this.generation === generation)
+              this.error = "Saved on this device. " + failure.message;
           }),
         ),
       );
-    });
+    }).pipe(Effect.uninterruptible);
 
   enter = (session: Session) =>
     Effect.gen({ self: this }, function* () {
