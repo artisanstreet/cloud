@@ -31,17 +31,6 @@
         ["Build the Editor", "Set up a development environment and run the tests.", editor + "/blob/master/docs/development.md"],
       ] },
     ],
-    Pricing: [
-      { heading: "Artisan Street", links: [
-        ["Free plan", "Includes 10 GiB of relay traffic each month for connections to your machines."],
-      ] },
-      { heading: "Coding agents", links: [
-        ["Your subscriptions", "Use your existing plans. Your providers bill you directly for their services."],
-      ] },
-      { heading: "Aqua", links: [
-        ["Open source", "Use Aqua under the BSD 3-Clause license.", aqua + "/blob/master/LICENSE"],
-      ] },
-    ],
   } as const;
   type Menu = keyof typeof menus;
   const names = Object.keys(menus) as Menu[];
@@ -50,7 +39,7 @@
   let pinned = $state(false);
 
   let previous = $state<Menu | null>(null);
-  let heights = $state({ Products: 0, Docs: 0, Pricing: 0 });
+  let heights = $state({ Products: 0, Docs: 0 });
   const depth = $derived(active ? Math.max(...Object.values(heights)) : 0);
 
   function select(name: Menu) {
@@ -217,7 +206,7 @@
 
   .row {
     display: grid;
-    grid-template-columns: 1fr repeat(3, auto) 1fr;
+    grid-template-columns: 1fr repeat(2, auto) 1fr;
     align-items: center;
     gap: clamp(16px, 2.2vw, 48px);
     padding-inline: 10px;
