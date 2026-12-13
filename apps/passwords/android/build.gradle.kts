@@ -23,6 +23,12 @@ android {
     }
 
     buildTypes {
+        create("preview") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".preview"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
         debug {
             applicationIdSuffix = ".debug"
             if (providers.gradleProperty("testDevice").orNull == "true") {

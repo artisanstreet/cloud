@@ -7,6 +7,8 @@
   "scripts": {
     "build": "vp build && vp build --mode extension",
     "android": "vp build && gradle -p android assembleDebug",
+    "android:preview": "vp build && gradle -p android assemblePreview",
+    "android:bundle": "vp build && gradle -p android bundleRelease",
     "dev": "vp dev",
     "typecheck": "tsrs --noEmit",
     "test": "vp test run"
