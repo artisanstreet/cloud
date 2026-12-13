@@ -13,7 +13,9 @@
     "test": "vp test run"
   },
   "dependencies": {
+    "@levischuck/tiny-cbor": "0.4.2",
     "@noble/ciphers": "2.4.0",
+    "@noble/curves": "2.5.0",
     "@noble/hashes": "2.5.0",
     "@noble/post-quantum": "0.8.0",
     "@scure/base": "2.4.0",
@@ -22,6 +24,7 @@
     "fflate": "0.8.3"
   },
   "devDependencies": {
+    "@simplewebauthn/server": "14.2.0",
     "@types/node": "^24.0.0",
     "tsrs": "0.20.0-ts7.1.0-beta",
     "typescript": "7.1.0-beta",
