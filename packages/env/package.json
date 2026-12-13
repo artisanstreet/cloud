@@ -1,0 +1,40 @@
+{
+  "name": "@artisanstreet/env",
+  "version": "0.1.0",
+  "description": "Typed project secrets and the Artisan Passwords CLI",
+  "license": "BSD-3-Clause",
+  "bin": {
+    "artisan-passwords": "./dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "vp build && tsrs --project tsconfig.library.json",
+    "typecheck": "tsrs --noEmit",
+    "test": "vp test run"
+  },
+  "dependencies": {
+    "effect": "4.0.6"
+  },
+  "devDependencies": {
+    "@artisanstreet/passwords": "workspace:*",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@types/node": "^24.0.0",
+    "tsrs": "0.20.0-ts7.1.0-beta",
+    "typescript": "7.1.0-beta",
+    "vite-plus": "1.4.0",
+    "vitest": "5.0.5",
+    "zod": "^4.6.7"
+  },
+  "engines": {
+    "node": "^24.11.0 || >=26"
+  }
+}

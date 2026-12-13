@@ -1,0 +1,92 @@
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { Effect } from "effect";
+import { z } from "zod";
+import { type Failure, Unavailable } from "@artisanstreet/passwords";
+import { arguments_of } from "./arguments.ts";
+import { workspace } from "./workspace.ts";
+
+const project = {
+  project: z.string().max(120).optional(),
+  environment: z.string().max(120).optional(),
+};
+const tools = {
+  setup_passwords: {
+    description:
+      "Set up Artisan Passwords in the current project. Securely stage .env for user approval, write a value-free project manifest and generate env types. Leave the source file in place.",
+    inputSchema: {
+      ...project,
+      file: z
+        .string()
+        .regex(/^\.env(?:\.[a-zA-Z0-9_-]+)*$/)
+        .optional(),
+    },
+  },
+  refresh_password_types: {
+    description:
+      "Update the current project's typed env declarations from approved variables without printing their values.",
+    inputSchema: project,
+  },
+  passwords_status: {
+    description:
+      "Check which project and environment are selected and whether a local grant exists.",
+    inputSchema: project,
+  },
+};
+
+const run = (task: Effect.Effect<string, Failure>, signal: AbortSignal) =>
+  Effect.runPromise(
+    task.pipe(
+      Effect.match({
+        onSuccess: (text) => ({ content: [{ type: "text" as const, text }] }),
+        onFailure: (error) => ({
+          content: [{ type: "text" as const, text: error.message }],
+          isError: true,
+        }),
+      }),
+    ),
+    { signal },
+  );
+
+const command = (
+  verb: "init" | "types" | "status",
+  input: {
+    project?: string | undefined;
+    environment?: string | undefined;
+    file?: string | undefined;
+  },
+) =>
+  Effect.gen(function* () {
+    const argv: string[] = [verb, "--agent=Artisan MCP"];
+    if (input.project) argv.push("--project=" + input.project);
+    if (input.environment) argv.push("--environment=" + input.environment);
+    if (input.file) argv.push("--file=" + input.file);
+    const args = yield* arguments_of(argv);
+    const messages: string[] = [];
+    yield* workspace(args, (message) => {
+      if (message.includes("#request=")) process.stderr.write(message + "\n");
+      else messages.push(message);
+    });
+    if (verb === "init")
+      messages.push(
+        "Use artisan-passwords run -- <command> to start the project. Import env from @artisanstreet/env for typed variables.",
+      );
+    return messages.join("\n");
+  });
+
+export const serve = Effect.gen(function* () {
+  const server = new McpServer({ name: "artisan-passwords", version: "0.1.0" });
+  server.registerTool("setup_passwords", tools.setup_passwords, (input, extra) =>
+    run(command("init", input), extra.signal),
+  );
+  server.registerTool("refresh_password_types", tools.refresh_password_types, (input, extra) =>
+    run(command("types", input), extra.signal),
+  );
+  server.registerTool("passwords_status", tools.passwords_status, (input, extra) =>
+    run(command("status", input), extra.signal),
+  );
+  yield* Effect.tryPromise({
+    try: () => server.connect(new StdioServerTransport()),
+    catch: () => new Unavailable({ message: "Unable to start the Passwords MCP server." }),
+  });
+});
