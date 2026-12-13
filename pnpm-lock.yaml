@@ -265,6 +265,9 @@ importers:
         specifier: 0.1.3
         version: 0.1.3
     devDependencies:
+      '@artisanstreet/env':
+        specifier: workspace:*
+        version: link:../../packages/env
       '@artisanstreet/passwords-app':
         specifier: workspace:*
         version: link:../passwords

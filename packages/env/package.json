@@ -17,7 +17,7 @@
     }
   },
   "scripts": {
-    "build": "vp build && tsrs --project tsconfig.library.json",
+    "build": "vp build && tsrs --project tsconfig.library.json && pnpm pack --out ../../apps/site/static/downloads/artisanstreet-env-%v.tgz",
     "typecheck": "tsrs --noEmit",
     "test": "vp test run"
   },
