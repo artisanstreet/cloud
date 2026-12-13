@@ -93,6 +93,7 @@ export const MagicStatusResp = Schema.Struct({
   request_id: LoginRequestId,
   status: LoginStatus,
   totp_required: Schema.Boolean,
+  phone: Schema.optionalKey(Schema.Boolean),
   email: Email,
   expires_at: Rfc3339,
 });
@@ -106,17 +107,36 @@ export const MagicConsumeResp = Schema.Struct({
   request_id: LoginRequestId,
   status: LoginStatus,
   totp_required: Schema.Boolean,
+  phone: Schema.optionalKey(Schema.Boolean),
 });
 
 export const MagicConfirmResp = Schema.Struct({
   status: Schema.Literal("confirmation_required"),
 });
 
+export const PhoneLogin = Schema.Struct({
+  id: Schema.Union([LoginRequestId, OauthFlowId]),
+  secret: Base64url32,
+});
+export const PhoneLoginResult = Schema.Struct({
+  active: Schema.NullOr(
+    Schema.Struct({
+      id: Base64url32,
+      label: Schema.String,
+      totp_enabled: Schema.Boolean,
+      state: Schema.Literals(["pending", "declined", "approved", "expired", "consumed"]),
+      expires_at: Rfc3339,
+    }),
+  ),
+});
+export type PhoneLoginResult = typeof PhoneLoginResult.Type;
+
 export const MagicFinalizeReq = Schema.Struct({
   requestId: LoginRequestId,
   requestSecret: Schema.String,
   totpCode: Schema.optionalKey(Schema.String),
   recoveryCode: Schema.optionalKey(Schema.String),
+  phoneApproval: Schema.optionalKey(Base64url32),
 });
 
 export const MagicFinalizeResp = Schema.Struct({
@@ -544,7 +564,10 @@ export const OauthCallbackResp = Schema.Union([
     expires_at: Rfc3339,
     totp_verified: Schema.Boolean,
   }),
-  Schema.Struct({ outcome: Schema.Literal("second_factor_required") }),
+  Schema.Struct({
+    outcome: Schema.Literal("second_factor_required"),
+    phone: Schema.optionalKey(Schema.Boolean),
+  }),
   Schema.Struct({
     outcome: Schema.Literal("signup_required"),
     email: Email,
@@ -562,6 +585,7 @@ export const OauthSecondFactorReq = Schema.Struct({
   flowSecret: Base64url,
   totpCode: Schema.optionalKey(Schema.String),
   recoveryCode: Schema.optionalKey(Schema.String),
+  phoneApproval: Schema.optionalKey(Base64url32),
 });
 
 export const OauthSignupReq = Schema.Struct({

@@ -10,11 +10,13 @@ import account from "../../db/queries/passwords/account.sql";
 import profile from "../../db/queries/passwords/profile.sql";
 import register from "../../db/queries/passwords/register.sql";
 import enroll from "../../db/queries/passwords/enroll.sql";
+import authenticate_phone from "../../db/queries/phone/authenticate.sql";
 import authenticate from "../../db/queries/passwords/authenticate.sql";
 import devices from "../../db/queries/passwords/devices.sql";
 import usage from "../../db/queries/passwords/usage.sql";
 import heads from "../../db/queries/passwords/heads.sql";
 import claim from "../../db/queries/passwords/claim.sql";
+import lock_device from "../../db/queries/passwords/lock-device.sql";
 import revoke from "../../db/queries/passwords/revoke.sql";
 
 export const load_account = (id: string) =>
@@ -78,25 +80,30 @@ export const register_identity = (owner: string, input: typeof C.Enroll.Type, ap
           return yield* Effect.fail(forbidden("use an approved device or recovery kit"));
         if (!existing.profile_id) {
           const added = yield* db_run(() => register.run(db, { ...profile, account: owner }));
-          if (added?.id !== profile.id) return yield* Effect.fail(conflict("identity already registered"));
+          if (added?.id !== profile.id)
+            return yield* Effect.fail(conflict("identity already registered"));
         }
         return yield* enroll_device(profile.id, device, label, credential_hash);
       }),
     );
   });
 
-export const device = Effect.gen(function* () {
-  const req = yield* HttpServerRequest.HttpServerRequest;
-  const header = Option.getOrElse(Headers.get(req.headers, "authorization"), () => "");
-  const token = /^Passwords ([A-Za-z0-9_-]{43})$/.exec(header)?.[1];
-  if (!token) return yield* Effect.fail(unauthorized("device authorization required"));
-  const { db } = yield* DbTag;
-  const [principal] = yield* db_run(() => authenticate.run(db, { credential_hash: digest(token) }));
-  if (!principal) return yield* Effect.fail(unauthorized("device authorization expired"));
-  const cfg = yield* AppConfigTag;
-  yield* check_budget("passwords:device:" + principal.id, 60, 240, cfg.now());
-  return principal;
-});
+const authorize = (query: typeof authenticate | typeof authenticate_phone) =>
+  Effect.gen(function* () {
+    const req = yield* HttpServerRequest.HttpServerRequest;
+    const header = Option.getOrElse(Headers.get(req.headers, "authorization"), () => "");
+    const token = /^Passwords ([A-Za-z0-9_-]{43})$/.exec(header)?.[1];
+    if (!token) return yield* Effect.fail(unauthorized("device authorization required"));
+    const { db } = yield* DbTag;
+    const [principal] = yield* db_run(() => query.run(db, { credential_hash: digest(token) }));
+    if (!principal) return yield* Effect.fail(unauthorized("device authorization expired"));
+    const cfg = yield* AppConfigTag;
+    yield* check_budget("passwords:device:" + principal.id, 60, 240, cfg.now());
+    return principal;
+  });
+
+export const device = authorize(authenticate);
+export const phone = authorize(authenticate_phone);
 
 export const status = Effect.gen(function* () {
   const current = yield* device;
@@ -125,8 +132,15 @@ export const status = Effect.gen(function* () {
 
 export const revoke_device = (profile_id: string, id: string) =>
   Effect.gen(function* () {
-    const { db } = yield* DbTag;
-    const result = yield* db_run(() => revoke.run(db, { profile_id, id }));
-    if (!result) return yield* Effect.fail(not_found("device not found"));
-    return { id };
+    const tx = yield* TxTag;
+    return yield* tx.transaction(
+      Effect.gen(function* () {
+        const { db } = yield* DbTag;
+        const locked = yield* db_run(() => lock_device.run(db, { profile_id, id }));
+        if (locked?.id !== id) return yield* Effect.fail(not_found("device unavailable"));
+        const result = yield* db_run(() => revoke.run(db, { profile_id, id }));
+        if (result?.id !== id) return yield* Effect.fail(not_found("device used for sign-in"));
+        return { id };
+      }),
+    );
   });

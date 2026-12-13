@@ -10,6 +10,34 @@ export const suite = "artisan-passwords-v1";
 export const digest = (value: string) => base64.encode(sha256(utf8(value)));
 export const identity_id = ({ kem, signer }: Omit<Public, "id">) =>
   digest([suite, kem, signer].join(":"));
+export type PhoneChallenge = {
+  readonly id: string;
+  readonly device_id: string;
+  readonly action: "enable" | "disable" | "email" | "google" | "github";
+  readonly email: string;
+  readonly country: string | null;
+  readonly requester: string;
+  readonly expires_at: string;
+  readonly factor_id: string | null;
+  readonly recovery_hash: string | null;
+};
+export const phone_message = (challenge: PhoneChallenge) =>
+  JSON.stringify([
+    suite,
+    "phone",
+    challenge.id,
+    challenge.device_id,
+    challenge.action,
+    challenge.email,
+    challenge.country,
+    challenge.requester,
+    challenge.expires_at,
+    challenge.factor_id,
+    challenge.recovery_hash,
+  ]);
+export const phone_recovery_hash = (code: string) =>
+  digest(JSON.stringify([suite, "phone-recovery", code.trim()]));
+
 export const context = (purpose: string) => utf8(suite + "/" + purpose);
 export const describe_access = (access: Access) =>
   JSON.stringify([

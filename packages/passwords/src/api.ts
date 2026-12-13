@@ -73,6 +73,31 @@ export const Status = Schema.Struct({
   vaults: Schema.Array(Head),
 });
 export type Status = typeof Status.Type;
+const State = Schema.Literals(["pending", "declined", "approved", "expired", "consumed"]);
+export const Progress = Schema.Struct({ id: fingerprint, state: State, expires_at: Schema.String });
+export type Progress = typeof Progress.Type;
+export const Challenge = Schema.Struct({
+  id: fingerprint,
+  device_id: uuid,
+  action: Schema.Literals(["enable", "disable", "email", "google", "github"]),
+  email: Schema.String,
+  requester: Schema.String,
+  country: Schema.NullOr(Schema.String),
+  expires_at: Schema.String,
+  factor_id: Schema.NullOr(fingerprint),
+  recovery_hash: Schema.NullOr(fingerprint),
+});
+export type Challenge = typeof Challenge.Type;
+export const Phone = Schema.Struct({
+  device: Schema.NullOr(uuid),
+  challenge: Schema.NullOr(Challenge),
+});
+export type Phone = typeof Phone.Type;
+export const PhoneAction = Schema.Union([
+  Schema.Struct({ action: Schema.Literal("enable"), device: uuid, recovery_hash: fingerprint }),
+  Schema.Struct({ action: Schema.Literal("disable"), device: uuid }),
+]);
+export type PhoneAction = typeof PhoneAction.Type;
 export const Connection = Schema.Struct({
   credential: fingerprint,
   device: uuid,
@@ -182,6 +207,15 @@ export const api = (origin: string, transport: Transport, selected_account?: str
     });
 
   return {
+    phone: (connection: Connection) => send("phone", Phone, connection),
+    phone_setup: (action: PhoneAction) => send("phone-setup", Progress, "session", action),
+    phone_progress: (id: string) => send("phone-progress", Progress, "session", { id }),
+    phone_answer: (
+      connection: Connection,
+      id: string,
+      signature: string | null,
+      key: Public | null,
+    ) => send("phone-answer", Reference, connection, { id, signature, key }),
     account: send("account", Account, "session"),
     enroll: (user: Identity, account: Account, label: string) => register(user, account, label),
     authorize: (request: Authorization) => send("authorize", Reference, "session", request),

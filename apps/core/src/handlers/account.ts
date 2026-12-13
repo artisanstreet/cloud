@@ -4,6 +4,7 @@ import { register_route } from "../http/register.ts";
 import * as HttpServerRequest from "@effect/platform/HttpServerRequest";
 import * as C from "../contracts/v1.ts";
 import { R } from "../contracts/registry.ts";
+import { forbidden } from "../errors.ts";
 import * as Activity from "../services/activity.ts";
 import * as Deletion from "../services/deletion.ts";
 import * as Auth from "../services/auth.ts";
@@ -22,6 +23,8 @@ const deletion_request_handler = Effect.gen(function* () {
   const s = yield* session_for_mutation;
   const { json } = yield* read_json_body;
   const input = yield* decode_request(C.DeletionRequestReq, json);
+  if (s.phone_enrolled && !s.totp_verified_at)
+    return yield* Effect.fail(forbidden("sign in again with your phone"));
   if (s.totp_enrolled) {
     yield* Auth.assert_second_factor(s.account_id, { totp_code: input.totpCode });
   }

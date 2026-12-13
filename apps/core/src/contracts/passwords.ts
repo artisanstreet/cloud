@@ -1,5 +1,11 @@
 import { Schema } from "effect";
-import { AccountId, Base64url32 as fingerprint, Rfc3339 } from "./v1.ts";
+import {
+  LoginRequestId,
+  OauthFlowId,
+  AccountId,
+  Base64url32 as fingerprint,
+  Rfc3339,
+} from "./v1.ts";
 
 const encoded = (min: number, max: number) =>
   Schema.String.pipe(
@@ -26,6 +32,44 @@ export const Account = Schema.Struct({
   email: Schema.String,
   profile_id: Schema.NullOr(fingerprint),
 });
+const action = Schema.Literal("enable", "disable", "email", "google", "github");
+export const Challenge = Schema.Struct({
+  id: fingerprint,
+  device_id: uuid,
+  action,
+  email: Schema.String,
+  requester: label,
+  country: Schema.NullOr(Schema.String),
+  expires_at: Rfc3339,
+  factor_id: Schema.NullOr(fingerprint),
+  recovery_hash: Schema.NullOr(fingerprint),
+});
+export const Phone = Schema.Struct({
+  device: Schema.NullOr(uuid),
+  challenge: Schema.NullOr(Challenge),
+});
+export const PhoneSetup = Schema.Union(
+  Schema.Struct({ action: Schema.Literal("enable"), device: uuid, recovery_hash: fingerprint }),
+  Schema.Struct({ action: Schema.Literal("disable"), device: uuid }),
+);
+export const PhoneAnswer = Schema.Struct({
+  id: fingerprint,
+  signature: Schema.NullOr(signature),
+  key: Schema.NullOr(Profile),
+});
+export const Progress = Schema.Struct({
+  id: fingerprint,
+  state: Schema.Literal("pending", "declined", "approved", "expired", "consumed"),
+  expires_at: Rfc3339,
+});
+export const PhoneLogin = Schema.Struct({
+  id: Schema.Union(LoginRequestId, OauthFlowId),
+  secret: fingerprint,
+});
+export const PhoneLoginResult = Schema.Struct({
+  active: Schema.NullOr(Schema.Struct({ ...Progress.fields, label, totp_enabled: Schema.Boolean })),
+});
+
 export const Enroll = Schema.Struct({
   profile: Profile,
   device: uuid,
