@@ -2,7 +2,7 @@
   import { Effect, Schema } from "effect"
   import { encode } from "uqr"
   import { Crypto, decode, invalid } from "@artisanstreet/passwords"
-  import { restore, Snapshot } from "@artisanstreet/passwords/session"
+  import { detached, restore, Snapshot } from "@artisanstreet/passwords/session"
   import type { Desk } from "./desk.svelte.ts"
   import { read_file } from "./storage.ts"
   import Outline from "../landing/outline.svelte"
@@ -46,8 +46,8 @@
       const snapshot = yield* decode(Schema.fromJsonString(Snapshot), new TextDecoder().decode(bytes), "Choose a valid Passwords backup.")
       if (code) yield* check(password, confirm)
       const user = code ? yield* Crypto.recover(code) : yield* Crypto.unlock(snapshot.lock, password)
-      const restored = yield* restore(user, snapshot)
-      const session = { ...restored, lock: code ? yield* Crypto.lock(user, password) : restored.lock, preferences: { ...restored.preferences, connection: null } }
+      const restored = detached(yield* restore(user, snapshot))
+      const session = { ...restored, lock: code ? yield* Crypto.lock(user, password) : restored.lock }
       yield* desk.persist(session,false)
       yield* desk.enter(session)
       return

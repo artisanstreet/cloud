@@ -11,6 +11,7 @@ import {
 } from "@artisanstreet/passwords/exchange";
 import {
   add_vault,
+  backup,
   remove_vault,
   sync,
   snapshot,
@@ -38,6 +39,9 @@ it("enrolls an identity, pairs a browser, syncs offline changes and preserves co
       const original = yield* add_vault(initial_session(user, lock, connection), "Personal", 1);
       const first = yield* sync(original, client);
       const stored = yield* snapshot(first);
+      const recovered_backup = yield* restore(user, yield* backup(first));
+      expect(recovered_backup.preferences.connection).toBeNull();
+      expect(recovered_backup.vaults).toEqual(first.vaults);
       const raw = JSON.stringify(stored);
       for (const secret of [connection.credential, "Personal", Crypto.recovery_code(user)])
         expect(raw).not.toContain(secret);

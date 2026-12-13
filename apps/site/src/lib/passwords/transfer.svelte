@@ -3,6 +3,7 @@
   import { Effect } from "effect"
   import { type Fields, Change, member_role, invalid } from "@artisanstreet/passwords"
   import { import_items, export_vault } from "@artisanstreet/passwords/import"
+  import { backup } from "@artisanstreet/passwords/session"
   import { dotenv } from "@artisanstreet/passwords/project"
   import type { Desk } from "./desk.svelte.ts"
   import { read_file } from "./storage.ts"
@@ -34,6 +35,15 @@
     yield* desk.update(Change.Add({ fields: preview.added }))
     desk.list(format === "passwords" ? "All items" : "Project secrets")
     desk.notify("Imported " + count + (count === 1 ? " item" : " items"))
+  })
+  const save_backup = Effect.gen(function* () {
+    const session=desk.current
+    if(!session)return
+    const data=yield* backup(session)
+    if(desk.current!==session)return
+    const file=new Blob([JSON.stringify(data)],{type:"application/json"})
+    if(file.size>128000000)return yield* invalid("This backup exceeds 128 MB. Export large vaults separately.")
+    yield* desk.download("Passwords.artisan",file)
   })
   const save = (name: string, value: string) => desk.handle(desk.download(name, new Blob([value],{type:"application/json"})))
 </script>
@@ -73,7 +83,7 @@
 <Section title="Export">
   <Row title="Encrypted backup" detail="All vaults on this device, protected by your passphrase and recovery key.">
     {#snippet action()}
-      <Button icon="download" onclick={yield* save("Passwords.artisan",JSON.stringify(desk.saved))}>Back up</Button>
+      <Button icon="download" disabled={desk.busy} onclick={yield* desk.handle(save_backup)}>Back up</Button>
     {/snippet}
   </Row>
   {#if local}

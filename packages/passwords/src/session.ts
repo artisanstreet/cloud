@@ -125,6 +125,13 @@ export const snapshot = (session: Session) =>
     });
   });
 
+export const detached = (session: Session): Session => ({
+  ...session,
+  status: null,
+  preferences: { ...session.preferences, connection: null, applications: [] },
+});
+export const backup = (session: Session) => snapshot(detached(session));
+
 export const preferences_of = (user: Identity, stored: Snapshot) =>
   Effect.gen(function* () {
     const { version, lock, vaults } = stored;
