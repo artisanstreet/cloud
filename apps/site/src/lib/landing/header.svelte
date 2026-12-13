@@ -282,7 +282,10 @@
 
   h2 {
     margin: 0;
-    font: inherit;
+    font-size: 1.25rem;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.035em;
   }
 
   section a, p {display: block; margin: 1.15em 0 0; line-height: 1.35;}
