@@ -145,7 +145,22 @@ const stack_program = Effect.gen(function* () {
       VITE_EDITOR_ORIGIN: editor_origin,
     },
     memo: {
-      include: ["**/*", "../../packages/ui/src/**/*", "../../packages/core-client/src/**/*"],
+      include: [
+        "**/*",
+        "../../packages/ui/src/**/*",
+        "../../packages/core-client/src/**/*",
+        "../../packages/passwords/src/**/*",
+        "../../packages/passwords/package.json",
+        "../../packages/env/src/**/*",
+        "../../packages/env/package.json",
+        "../../packages/env/vite.config.ts",
+        "../../packages/env/tsconfig.library.json",
+        "../passwords/extension/**/*",
+        "../passwords/src/**/*",
+        "../passwords/index.html",
+        "../passwords/package.json",
+        "../passwords/vite.config.ts",
+      ],
       lockfile: true as const,
     },
   });
