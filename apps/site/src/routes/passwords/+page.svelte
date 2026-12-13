@@ -2,6 +2,7 @@
   import { goto } from "$app/navigation"
   import { Effect, Option } from "effect"
   import { VITE_CORE_API_URL } from "$app/env/public"
+  import { prepare_offline } from "../../lib/passwords/offline.ts"
   import { api } from "@artisanstreet/passwords/api"
   import { active_account } from "../../lib/account/active.ts"
   import {version} from "../../../../../packages/env/package.json"
@@ -9,6 +10,8 @@
 
   const archive = Object.values(import.meta.glob<string>("../../../../passwords/dist/artisan-passwords-chrome.zip", { eager:true,query:"?url",import:"default" }))[0]
   const account = yield* active_account
+  yield* prepare_offline
+  const top_level=window.self===window.top
   const platform = {
     api: api(import.meta.env.DEV ? location.origin : VITE_CORE_API_URL, fetch.bind(window), Option.getOrUndefined(account)),
     account: true,
@@ -24,7 +27,9 @@
 
 <svelte:head>
   <title>Artisan Passwords</title>
+  <link rel="manifest" href="/passwords.webmanifest" />
+  <link rel="icon" href="/passwords.svg" />
   <meta name="robots" content="noindex" />
 </svelte:head>
 
-<App {platform} />
+{#if top_level}<App {platform} />{/if}
