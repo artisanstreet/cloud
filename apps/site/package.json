@@ -17,20 +17,21 @@
     "test": "vp test run"
   },
   "dependencies": {
-    "@artisanstreet/passwords": "workspace:*",
-    "idb-keyval": "6.3.0",
     "@artisanstreet/core-client": "workspace:*",
+    "@artisanstreet/passwords": "workspace:*",
     "@artisanstreet/ui": "workspace:*",
     "@internationalized/date": "3.12.4",
     "@sveltejs/kit": "3.1.0",
     "bits-ui": "2.20.2",
     "effect": "4.0.6",
+    "idb-keyval": "6.3.0",
     "marked": "18.4.1",
     "svelte": "5.57.2",
     "svelte-effect-runtime": "5.0.1",
     "uqr": "0.1.3"
   },
   "devDependencies": {
+    "@artisanstreet/passwords-app": "workspace:*",
     "@sveltejs/vite-plugin-svelte": "7.3.1",
     "@types/node": "^24.0.0",
     "happy-dom": "^21.0.4",

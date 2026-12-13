@@ -1,4 +1,5 @@
-import type { Operation, Entry } from "@artisanstreet/passwords";
+import type { Session } from "@artisanstreet/passwords/session";
+import type { Crypto, Operation, Entry } from "@artisanstreet/passwords";
 import type { Api } from "@artisanstreet/passwords/api";
 
 export interface Browser {
@@ -15,12 +16,29 @@ export interface Biometric {
   readonly remove: Operation<void>;
 }
 
+export interface Memory {
+  readonly open: (lock: Crypto.Lock) => Operation<Crypto.Identity | null>;
+  readonly retain: (session: Session, last_input: number) => Operation<void>;
+  readonly clear: () => void;
+  readonly observe: (close: () => void, activity: (time: number) => void) => () => void;
+}
+
+export interface Passkeys {
+  readonly start: (site: string) => Operation<void>;
+  readonly request: (id: number) => Operation<import("@artisanstreet/passwords/passkey").Ceremony>;
+  readonly finish: (id: number, response: string | null) => Operation<void>;
+  readonly cancel: Operation<void>;
+}
+
 export interface Platform {
+  readonly passkeys?: Passkeys;
+  readonly memory?: Memory;
   readonly api: Api;
   readonly site: string;
   readonly clear_request: () => void;
   readonly label: string;
   readonly account: boolean;
+  readonly archive?: string;
   readonly popup?: Browser;
   readonly biometric?: Biometric;
   readonly link: (url: string) => Operation<void>;

@@ -37,6 +37,10 @@ export class Desk {
   readonly platform: Platform;
   readonly selected = $state({ id: "" });
   current = $state.raw<Session | null>(null);
+  ceremony = $state.raw<{
+    id: number;
+    request: import("@artisanstreet/passwords/passkey").Ceremony;
+  } | null>(null);
   saved = $state.raw<Snapshot | null>(null);
   pending = $state.raw<Pending | null>(null);
   account = $state.raw<Account | null>(null);
@@ -57,6 +61,7 @@ export class Desk {
   enrolled = $state(false);
   last_input = Date.now();
   last_sync = 0;
+  retained = 0;
   notice_until = 0;
   generation = 0;
   started = 0;
@@ -158,7 +163,11 @@ export class Desk {
     yield* this.handle(
       Effect.gen({ self: this }, function* () {
         this.saved = yield* read;
-        this.ready = true;
+        const ceremony = new URLSearchParams(location.search).get("passkey");
+        if (this.platform.passkeys && ceremony !== null) {
+          const id = Number(ceremony);
+          this.ceremony = { id, request: yield* this.platform.passkeys.request(id) };
+        }
         if (this.platform.popup) {
           this.website = yield* this.platform.popup.page;
           this.category = "This website";
@@ -167,6 +176,13 @@ export class Desk {
           this.biometrics = yield* this.platform.biometric.supported;
           this.enrolled = yield* this.platform.biometric.enrolled;
         }
+        if (this.platform.memory && this.saved) {
+          const user = yield* this.platform.memory
+            .open(this.saved.lock)
+            .pipe(Effect.orElseSucceed(() => null));
+          if (user) yield* this.enter(yield* restore(user, this.saved));
+        }
+        this.ready = true;
         if (this.platform.account)
           this.account = yield* this.platform.api.account.pipe(Effect.orElseSucceed(() => null));
       }),
@@ -174,6 +190,11 @@ export class Desk {
   });
 
   lock = () => {
+    this.platform.memory?.clear();
+    this.close();
+  };
+
+  close = () => {
     this.generation++;
     if (this.current) Crypto.forget_identity(this.current.user);
     this.current = null;
@@ -183,6 +204,23 @@ export class Desk {
     this.offline = false;
     this.list(this.platform.popup ? "This website" : "All items");
   };
+
+  observe = () =>
+    this.platform.memory?.observe(
+      () => {
+        if (this.current) this.close();
+      },
+      (time) => {
+        this.last_input = Math.max(this.last_input, time);
+      },
+    );
+
+  retain = Effect.gen({ self: this }, function* () {
+    const current = this.current;
+    if (!current || !this.platform.memory || this.last_input === this.retained) return;
+    this.retained = this.last_input;
+    yield* this.platform.memory.retain(current, this.last_input).pipe(Effect.ignore);
+  });
 
   open_request = () => {
     const reference = reference_from(window.location.hash);
@@ -227,7 +265,10 @@ export class Desk {
       yield* store(next, version);
       this.saved = next;
       if (generation !== this.generation) return yield* denied("Passwords locked.");
-      if (activate) this.current = session;
+      if (activate) {
+        this.current = session;
+        yield* this.retain;
+      }
     });
 
   refresh = (keep_both = false) =>
@@ -306,6 +347,8 @@ export class Desk {
       else if (!latest.preferences.connection && !latest.vaults.length)
         this.go(Page.Section({ name: "Settings" }));
       this.current = latest;
+      this.retained = 0;
+      yield* this.retain;
     });
 
   unlock = (password: string, biometric = false) =>

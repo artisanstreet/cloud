@@ -1,0 +1,13 @@
+html.popup,
+html.popup body {
+  width: 390px;
+  height: 560px;
+}
+
+html.popup .passwords {
+  min-height: 560px;
+}
+
+html.popup .passwords .shell {
+  height: 560px;
+}

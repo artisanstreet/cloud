@@ -6,10 +6,12 @@
   import { active_account } from "../../lib/account/active.ts"
   import App from "../../lib/passwords/app.svelte"
 
+  const archive = Object.values(import.meta.glob<string>("../../../../passwords/dist/artisan-passwords-chrome.zip", { eager:true,query:"?url",import:"default" }))[0]
   const account = yield* active_account
   const platform = {
     api: api(import.meta.env.DEV ? location.origin : VITE_CORE_API_URL, fetch.bind(window), Option.getOrUndefined(account)),
     account: true,
+    ...(archive ? {archive} : {}),
     site: location.origin,
     clear_request: () => { void goto(location.pathname + location.search, { shallow: true, replace: true }) },
     label: "Web browser",

@@ -101,6 +101,10 @@
   </div>
   {#if !desk.ready}
     <p>{desk.error || "Opening Passwords…"}</p>
+  {:else if step === "start" && !desk.saved && desk.platform.popup}
+    <Section>
+      <Row title="Set up Passwords" detail="Open the full window to link this browser or create a vault." icon="key" onclick={yield* desk.handle(desk.platform.popup.expand)} />
+    </Section>
   {:else if step === "start" && !desk.saved}
     <Section>
       {#if !existing}

@@ -3,6 +3,7 @@
   import type { Platform } from "./platform.ts"
   import { Desk } from "./desk.svelte.ts"
   import Gate from "./gate.svelte"
+  import Passkey from "./passkey.svelte"
   import Workspace from "./workspace.svelte"
   import "../landing/editor.css"
   import "./editor.css"
@@ -11,19 +12,23 @@
   const desk = new Desk(untrack(() => platform))
   yield* desk.start
   onMount(() => {
+    const dispose = desk.observe()
     const timer = setInterval(desk.tick, 1000)
     return () => {
       clearInterval(timer)
-      desk.lock()
+      dispose?.()
+      desk.close()
     }
   })
 </script>
 
-<svelte:window onpointerdown={desk.touch} onkeydown={desk.touch} onfocus={desk.tick} onhashchange={desk.open_request} onpagehide={desk.lock} />
+<svelte:window onpointerdown={desk.touch} onkeydown={desk.touch} onfocus={desk.tick} onhashchange={desk.open_request} onpagehide={desk.close} />
 <svelte:document onvisibilitychange={desk.tick} />
 
 <div class="landing passwords" class:dark={desk.dark}>
-  {#if desk.current}
+  {#if desk.current && desk.ceremony && platform.passkeys}
+    <Passkey {desk} transaction={desk.ceremony} service={platform.passkeys} />
+  {:else if desk.current}
     <Workspace {desk} session={desk.current} />
   {:else}
     <Gate {desk} />

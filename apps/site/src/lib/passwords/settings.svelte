@@ -119,6 +119,13 @@
   </Section>
 {/if}
 
+{#if desk.platform.archive}
+  <Section title="Chrome extension">
+    <Row title="Artisan Passwords for Chrome" icon="world" detail="Extract the ZIP. In chrome://extensions enable Developer mode, choose Load unpacked and select the extracted folder.">
+      {#snippet action()}<a href={desk.platform.archive} download="artisan-passwords-chrome.zip">Download ZIP</a>{/snippet}
+    </Row>
+  </Section>
+{/if}
 <Section title="This device">
   <Row title="Appearance" icon={desk.dark ? "moon" : "sun"}>
     {#snippet action()}<Button onclick={yield* desk.theme}>{desk.dark ? "Use light mode" : "Use dark mode"}</Button>{/snippet}

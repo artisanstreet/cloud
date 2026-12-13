@@ -46,6 +46,7 @@
   }
   yield* Effect.forever(Effect.gen(function* () {
     yield* Effect.sleep(5000)
+    yield* desk.retain
     yield* refresh(Date.now())
   }))
 </script>

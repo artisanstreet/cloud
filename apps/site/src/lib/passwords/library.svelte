@@ -13,6 +13,13 @@
   const write = $derived(member_role(local.packet.access, desk.current!.user.profile.id) !== "Viewer")
   const kind = $derived(filter[desk.category])
   const popup = $derived(desk.platform.popup)
+  let armed = $state(false)
+  const passkeys = $derived(desk.platform.passkeys)
+  const start = Effect.gen(function* () {
+    if (!passkeys || !desk.website) return
+    yield* passkeys.start(desk.website)
+    armed = true
+  })
   const entries = $derived.by(() => {
     const all = local.vault.entries
     if (desk.category === "This website") return search(matching(all, desk.website ?? ""), desk.query)
@@ -97,6 +104,17 @@
     <Row title="No items in this view" />
   {/if}
 </Section>
+{#if desk.category === "This website" && desk.website && passkeys}
+  <Section title="Passkeys">
+    {#if armed}
+      <Row title="Continue on the website" detail="Start sign-in or registration within a minute. Passwords will ask you to confirm.">
+        {#snippet action()}<Button onclick={yield* desk.handle(Effect.tap(passkeys.cancel, () => Effect.sync(() => { armed = false })))}>Cancel</Button>{/snippet}
+      </Row>
+    {:else}
+      <Row title="Use a passkey" detail="Handle the next passkey prompt on this site for one minute. Chrome’s other providers pause until then." icon="shield-lock" onclick={yield* desk.handle(start)} />
+    {/if}
+  </Section>
+{/if}
 {#if desk.category === "All items" && !desk.current?.preferences.connection}
   <Section title="Sync">
     <Row title="Only on this device" detail="Connect your Artisan account to sync encrypted vaults, or save a backup.">

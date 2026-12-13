@@ -15,6 +15,7 @@
     "@artisanstreet/ui": "workspace:*",
     "@sveltejs/kit": "3.1.0",
     "effect": "4.0.6",
+    "fflate": "0.8.3",
     "svelte": "5.57.2",
     "svelte-effect-runtime": "5.0.1"
   },
