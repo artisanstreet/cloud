@@ -40,16 +40,27 @@ export const Access = Schema.Struct({
 });
 export type Access = typeof Access.Type;
 
+const timing = {
+  digits: Schema.Literals([6, 7, 8]),
+  period: Schema.Int.check(Schema.isBetween({ minimum: 5, maximum: 300 })),
+};
+export const Authenticator = Schema.Struct({ id: uuid, owner: fingerprint, ...timing });
+export type Authenticator = typeof Authenticator.Type;
 export const Otp = Schema.Struct({
   seed: short,
   algorithm: Schema.Literals(["SHA1", "SHA256", "SHA512"]),
-  digits: Schema.Literals([6, 7, 8]),
-  period: Schema.Int.check(Schema.isBetween({ minimum: 5, maximum: 300 })),
+  ...timing,
 });
 export type Otp = typeof Otp.Type;
 
 export const Content = Schema.TaggedUnion({
-  Login: { website: short, username: short, password: text, otp: Schema.NullOr(Otp) },
+  Login: {
+    website: short,
+    username: short,
+    password: text,
+    otp: Schema.NullOr(Otp),
+    authenticator: Schema.optionalKey(Authenticator),
+  },
   Note: {},
   Card: { holder: short, number: short, expiry: short, code: short },
   Identity: {

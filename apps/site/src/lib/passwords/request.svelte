@@ -8,6 +8,7 @@
   import { prepare, private_project, staging, preview } from "@artisanstreet/passwords/provision"
   import { environment_secrets } from "@artisanstreet/passwords/project"
   import type { Local, Session } from "@artisanstreet/passwords/session"
+  import { retrieve } from "./code.ts"
   import { Page } from "./navigation.ts"
   import type { Desk } from "./desk.svelte.ts"
   import Field from "./ui/field.svelte"
@@ -43,7 +44,8 @@
   })
   const chosen = $derived(accounts.find(value=>value.id===account) ?? (accounts.length===1 ? accounts[0] : undefined))
   let uploaded = $state.raw<readonly Secret[]>([])
-  const direct=$derived(!!desk.platform.popup && request?.intent._tag==="Website" && request.intent.action==="login" && !request.intent.proof && !remember && !codes)
+  const phone_code=$derived(request?.intent._tag==="Website" && request.intent.action==="factor" && chosen?.entry.fields.content._tag==="Login" && chosen.entry.fields.content.authenticator?.owner===session.user.profile.id)
+  const direct=$derived(!!desk.platform.popup && (phone_code || (request?.intent._tag==="Website" && request.intent.action==="login" && !request.intent.proof && !remember && !codes)))
   let proposed=$state.raw<Local|null>(null)
   const isolated=$derived(!!proposed && proposed.packet.access.vault===selected)
   const local = $derived(isolated ? proposed:desk.vaults.find(vault => vault.packet.access.vault === selected))
@@ -54,6 +56,7 @@
     if (!connection) return yield* denied("Connect to Artisan Street to review this request.")
     const next = yield* lookup(desk.platform.api,connection,text)
     const intent = next.intent
+    if (intent._tag==="Code") return yield* denied("Review this verification request directly on your phone.")
     if (desk.platform.popup && (intent._tag!=="Website" || desk.website!==intent.site))
       return yield* denied("Review only website requests for this tab. Open Passwords in a full window for other requests.")
     if (intent._tag==="Website" && desk.platform.agents){
@@ -104,6 +107,7 @@
     password = ""
     yield* desk.refresh()
     if (desk.current?.preferences.connection?.device !== link.device || request !== pending || desk.page._tag !== "Request") return
+    if(intent._tag==="Code")return yield* denied("Review this verification request on your phone.")
     if(intent._tag==="Unlock"){
       const latest=desk.current
       if(!biometric||!latest?.status||!desk.platform.device)return yield* denied("Use biometric verification on your phone.")
@@ -123,11 +127,19 @@
       if (!desk.platform.agents || !chosen || !identity || chosen.vault.packet.signature !== identity.vault.packet.signature ||
           chosen.id !== identity.id) return yield* denied("Review the selected login again.")
       const agents=desk.platform.agents
+      const login=chosen.entry.fields.content
+      let phone
+      if(intent.action==="factor" && login._tag==="Login" && login.authenticator){
+        const previous=desk.tickets.find(ticket=>chosen && follows(ticket,pending,{...chosen.scope,tab:ticket.tab},Date.now()))
+        if(!previous)return yield* denied("Start a new login in this tab.")
+        phone=yield* retrieve(desk,chosen.scope.access.vault,chosen.entry,previous.grant.id)
+        if(!chosen || chosen.id!==identity.id || chosen.vault.packet.signature!==identity.vault.packet.signature) return yield* denied("The login changed. Try again.")
+      }
       const choice=chosen
       const current=desk.current
       const confirmed=yield* lookup(remote,link,exchange.id)
       if(desk.current!==current || confirmed.exchange.id!==pending.exchange.id)return yield* denied("The request changed. Review it again.")
-      const {ticket,prior}=yield* agents.fill(pending,choice.scope,{credentials:consent.credentials && choice.policy==="Always",factors:consent.factors && choice.code==="Always"})
+      const {ticket,prior}=yield* agents.fill(pending,choice.scope,{credentials:consent.credentials && choice.policy==="Always",factors:consent.factors && choice.code==="Always"},phone)
       if(desk.current!==current)return
       desk.selected.id = choice.scope.access.vault
       yield* desk.update(activity(pending,choice.entry,prior,ticket))
@@ -230,11 +242,11 @@
         {#if direct}
           <div class="actions">
             <Button disabled={desk.busy} onclick={yield* decide(false)}>Decline</Button>
-            <Button tone="horizon" disabled={desk.busy || blocked} onclick={yield* decide(true)}>Approve fill</Button>
+            <Button tone="horizon" disabled={desk.busy || blocked} onclick={yield* decide(true)}>{phone_code?"Ask phone":"Approve fill"}</Button>
           </div>
         {/if}
       </div>
-    {:else}
+    {:else if intent._tag==="Environment"}
       <Row icon="bot-id" title={intent.agent} detail={intent.thread} />
       <Row icon="folder-code" title={intent.project} detail={intent.environment} />
       <div class="form">

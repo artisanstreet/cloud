@@ -75,6 +75,7 @@ export class Desk {
   phone = $state.raw<import("@artisanstreet/passwords/api").Phone | null>(null);
   incoming = $state.raw<Effect.Success<ReturnType<typeof Phone.inbox>>>(null);
   pending = $state.raw<Pending | null>(null);
+  code_request = $state<string | null>(null);
   authorization = $state.raw<Authorization | null>(null);
   account = $state.raw<Account | null>(null);
   application = $state.raw<import("./platform.ts").Application | null>(null);
@@ -121,14 +122,16 @@ export class Desk {
   }
 
   go = (page: Page) => {
+    this.code_request = null;
     this.menu = false;
     if (!this.offline) this.error = "";
     this.message = "";
     this.page = page;
+    const focus = document.activeElement?.matches(":focus-visible");
     requestAnimationFrame(() => {
       const content = document.querySelector<HTMLElement>(".passwords .frame .content");
       content?.scrollTo(0, 0);
-      content?.focus({ preventScroll: true });
+      if (focus) content?.focus({ preventScroll: true });
     });
   };
 
@@ -416,8 +419,9 @@ export class Desk {
       yield* this.check_phone;
     if (
       !this.platform.device ||
-      !this.enrolled ||
+      (!this.enrolled && !this.platform.device.codes) ||
       this.application ||
+      this.busy ||
       !connection ||
       !session?.status ||
       document.hidden
@@ -426,7 +430,8 @@ export class Desk {
     const request = yield* Phone.inbox(this.platform.api, connection, session.user).pipe(
       Effect.orElseSucceed(() => null),
     );
-    if (this.current === session) this.incoming = request;
+    if (this.current === session && !this.busy)
+      this.incoming = request?.code || this.enrolled ? request : null;
   });
 
   by_phone = Effect.gen({ self: this }, function* () {
@@ -531,10 +536,19 @@ export class Desk {
         this.go(Page.Section({ name: "Settings" }));
       if (this.platform.agents) this.tickets = yield* this.platform.agents.list;
       if (this.generation !== this.started) return;
-      this.current = latest;
       yield* this.remember_device(latest);
+      if (this.generation !== this.started) return;
       this.retained = 0;
-      yield* this.retain;
+      if (this.platform.memory) {
+        const input = this.last_input;
+        yield* this.platform.memory.retain(latest, input);
+        if (this.generation !== this.started) {
+          this.platform.memory.clear();
+          return;
+        }
+        this.retained = input;
+      }
+      this.current = latest;
     });
 
   unlock = (password: string, biometric = false) =>

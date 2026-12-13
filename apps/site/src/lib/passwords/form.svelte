@@ -72,8 +72,8 @@
     {/if}
     <Field label="Title"><input bind:value={form.title} maxlength="256" autocomplete="off" placeholder={form.kind === "Secret" ? "Defaults to the variable name" : "Item name"} /></Field>
     {#if form.kind === "Login"}
-      <Field label="Website"><input bind:value={form.website} inputmode="url" placeholder="https://example.com" autocomplete="off" autocapitalize="none" spellcheck="false" /></Field>
-      <Field label="Username"><input bind:value={form.username} autocomplete="off" autocapitalize="none" spellcheck="false" /></Field>
+      <Field label="Website"><input readonly={!!form.authenticator} bind:value={form.website} inputmode="url" placeholder="https://example.com" autocomplete="off" autocapitalize="none" spellcheck="false" /></Field>
+      <Field label="Username"><input readonly={!!form.authenticator} bind:value={form.username} autocomplete="off" autocapitalize="none" spellcheck="false" /></Field>
       <Field label="Password"><input type={visible ? "text" : "password"} bind:value={form.password} autocomplete="new-password" spellcheck="false" /></Field>
       <div class="controls">
         <Button icon="eye" aria-pressed={visible} onclick={() => visible = !visible}>{visible ? "Hide" : "Show"}</Button>
@@ -88,7 +88,11 @@
           <label class="check"><input type="checkbox" bind:checked={recipe.symbols} />Symbols</label>
         </div>
       {/if}
-      <Field label="Verification code setup key"><input type="password" bind:value={form.otp} autocomplete="off" placeholder="Base32 key or otpauth link" /></Field>
+      {#if form.authenticator}
+        <Row title="Verification codes" detail="Remove phone verification from the item before changing its website or username." />
+      {:else}
+        <Field label="Verification code setup key"><input type="password" bind:value={form.otp} autocomplete="off" placeholder="Base32 key or otpauth link" /></Field>
+      {/if}
     {:else if form.kind === "Card"}
       <Field label="Cardholder"><input bind:value={form.holder} autocomplete="off" /></Field>
       <Field label="Card number"><input bind:value={form.number} autocomplete="off" inputmode="numeric" /></Field>

@@ -150,22 +150,27 @@ export const candidate = (intent: typeof Website.Type, access: Access, entry: En
     login._tag !== "Login" ||
     !origin(intent.site) ||
     origin(login.website) !== intent.site ||
-    !(intent.action === "login" ? login.password || login.username : login.otp) ||
+    !(intent.action === "login"
+      ? login.password || login.username
+      : login.otp || login.authenticator) ||
     permission(access.policy, entry, "credentials") === "Never"
   )
     return "Never";
-  return permission(access.policy, entry, intent.action === "login" ? "credentials" : "factors");
+  return intent.action === "login"
+    ? permission(access.policy, entry, "credentials")
+    : code_policy(access, entry);
 };
 
 export const code_policy = (access: Access, entry: Entry) => {
   const login = entry.fields.content;
   if (
     login._tag !== "Login" ||
-    !login.otp ||
+    (!login.otp && !login.authenticator) ||
     permission(access.policy, entry, "credentials") === "Never"
   )
     return "Never";
-  return permission(access.policy, entry, "factors");
+  const policy = permission(access.policy, entry, "factors");
+  return login.authenticator && policy === "Always" ? "Ask" : policy;
 };
 
 const signing_window = 300000;

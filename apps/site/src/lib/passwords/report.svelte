@@ -17,7 +17,7 @@
       group.push(item)
       passwords.set(content.password, group)
       if (content.password.length < 12) short.push(item)
-      if (!content.otp) factors.push(item)
+      if (!content.otp && !content.authenticator) factors.push(item)
     }
     const repeated = Array.from(passwords.values()).filter(items => items.length > 1).flat()
     return [

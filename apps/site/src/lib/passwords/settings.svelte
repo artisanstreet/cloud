@@ -75,6 +75,7 @@
       if (link) yield* desk.platform.api.revoke(link,link.device).pipe(Effect.catchTag("Denied",() => Effect.void))
       if (desk.platform.biometric && desk.enrolled) yield* desk.platform.biometric.remove
       if (desk.platform.device) yield* desk.platform.device.factor.remove
+      if (desk.platform.device?.codes) yield* desk.platform.device.codes.clear
       yield* store(null,desk.saved?.version ?? null)
       yield* desk.clear_unlock
       desk.saved = null
@@ -182,6 +183,9 @@
         </div>
       {:else}
         {#if prompt === "forget"}
+          {#if desk.platform.device?.codes}
+            <p class="note">All verification keys stored only on this phone will be erased. Keep the recovery codes from each website before continuing.</p>
+          {/if}
           <p class="note">This deletes the encrypted copy on this device, including unsynced changes. Make an encrypted backup first. You’ll need your recovery key, another linked device or a backup to return.</p>
         {:else if prompt === "biometric"}
           <p class="note">{desk.enrolled ? "Use only your passphrase on this device." : "Allow this device’s biometrics to unlock all your vaults."}</p>

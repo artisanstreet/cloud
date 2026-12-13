@@ -41,6 +41,7 @@ export const draft = (kind: Kind, initial: Fields | undefined, current: string |
     username: login?.username ?? "",
     password: login?.password ?? "",
     otp: login?.otp ? otp_uri(login.otp) : "",
+    authenticator: login?.authenticator,
     holder: card?.holder ?? "",
     number: card?.number ?? "",
     expiry: card?.expiry ?? "",
@@ -74,7 +75,19 @@ const content_of = (form: Draft, previous?: Fields) =>
         if (site === null)
           return yield* invalid("Use an HTTPS website or a local development address.");
         const otp = form.otp.trim() ? yield* parse_otp(form.otp) : null;
-        return Login.make({ website: site, username: form.username, password: form.password, otp });
+        const linked =
+          previous?.content._tag === "Login" && previous.content.authenticator
+            ? previous.content
+            : null;
+        if (linked && (linked.website !== site || linked.username !== form.username || otp))
+          return yield* invalid("Remove phone verification before changing this account.");
+        return Login.make({
+          website: site,
+          username: form.username,
+          password: form.password,
+          otp,
+          ...(linked?.authenticator ? { authenticator: linked.authenticator } : {}),
+        });
       }
       case "Note":
         return Note.make({});

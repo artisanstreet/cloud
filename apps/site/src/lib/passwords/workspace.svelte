@@ -18,6 +18,7 @@
   import Settings from "./settings.svelte"
   import Transfer from "./transfer.svelte"
   import PhoneRequest from "./phone-request.svelte"
+  import CodeRequest from "./code-request.svelte"
   import Request from "./request.svelte"
 
   let { desk, session }: { desk: Desk; session: Session } = $props()
@@ -84,7 +85,18 @@
         <PhoneRequest {desk} device={desk.platform.device} connection={session.preferences.connection} challenge={desk.phone.challenge} />
       {/key}
     {/if}
-    {#if desk.incoming && page._tag!=="Request"}
+    {#if desk.code_request}
+      <Section>
+        <Row title="Waiting for your phone" detail="Open Passwords on your phone and approve this code.">
+          {#snippet action()}<Button onclick={()=>desk.code_request=null}>Cancel request</Button>{/snippet}
+        </Row>
+      </Section>
+    {/if}
+    {#if desk.incoming?.code && desk.platform.device?.codes}
+      {#key desk.incoming.id}
+        <CodeRequest {desk} reference={desk.incoming.id} device={desk.incoming.device.label} target={desk.incoming.code} />
+      {/key}
+    {:else if desk.incoming && !desk.incoming.code && page._tag!=="Request"}
       {@const incoming=desk.incoming}
       <Section>
         <Row title={"Unlock " + incoming.device.label + "?"} icon="shield-lock" detail="Review the code before you approve." onclick={()=>desk.go(Page.Request({reference:incoming.id}))} />

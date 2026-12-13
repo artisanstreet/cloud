@@ -1,5 +1,6 @@
 import { Effect, Schema } from "effect";
-import { type Login, Unavailable, decode, invalid } from "@artisanstreet/passwords";
+import { CodeValue } from "@artisanstreet/passwords/codes";
+import { seed_bytes, type Login, Unavailable, decode, invalid } from "@artisanstreet/passwords";
 import type { Transport } from "@artisanstreet/passwords/api";
 import type { Device } from "../../site/src/lib/passwords/platform.ts";
 
@@ -18,7 +19,7 @@ declare global {
 
 const failure = () =>
   new Unavailable({
-    message: "The device didn’t complete the request. Try again or use your passphrase.",
+    message: "The device didn’t complete the request. Try again.",
   });
 const receipt = Schema.Struct({ id: Schema.String, result: Schema.Unknown });
 const response = Schema.Struct({ status: Schema.Number, body: Schema.String });
@@ -57,7 +58,9 @@ const call = <S extends Schema.ConstraintDecoder<unknown>>(
       };
       const done = (result: unknown) => {
         clean();
-        resume(result === null ? Effect.fail(failure()) : Effect.succeed(result));
+        if (result !== null) return resume(Effect.succeed(result));
+        const error = action.startsWith("code-") ? new Unavailable({ message: "Phone verification didn’t finish. Try again on the phone where you saved the key." }) : failure();
+        resume(Effect.fail(error));
       };
       const timer = setTimeout(() => done(null), action === "fetch" ? 40000 : 180000);
       pending.set(id, done);
@@ -91,6 +94,28 @@ export const device: Device | null =
         label: android ? "Android" : "iPhone",
         theme: (dark) => simple("theme", { dark }),
         context: call("context", context),
+        ...(android
+          ? {
+              codes: {
+                has: (key) => call("code-has", Schema.Boolean, { ...key }),
+                create: (key, site, otp) =>
+                  Effect.gen(function* () {
+                    const raw = seed_bytes(otp);
+                    const secret = Schema.encodeSync(Schema.Uint8ArrayFromBase64)(raw);
+                    raw.fill(0);
+                    return yield* call("code-create", CodeValue, {
+                      ...key,
+                      site,
+                      algorithm: otp.algorithm,
+                      secret,
+                    });
+                  }),
+                use: (key, site, remote=false) => call("code-use", CodeValue, { ...key, site, remote }),
+                remove: (key) => simple("code-remove", { ...key }),
+                clear: simple("code-clear"),
+              },
+            }
+          : {}),
         factor: {
           store: (value) => Effect.asVoid(call("factor-store", Schema.String, { value })),
           unlock: (disabling) => call("factor-sign", Schema.String, { disabling }),

@@ -44,7 +44,8 @@ export const environment_id = (value: string) => /^[a-zA-Z0-9][a-zA-Z0-9 ._-]{0,
 export const valid_content = (content: Content) => {
   switch (content._tag) {
     case "Login":
-      if (!content.username && !content.password && !content.otp)
+      if (content.otp && content.authenticator) return "Choose where to keep the verification key.";
+      if (!content.username && !content.password && !content.otp && !content.authenticator)
         return "Enter a username, password or verification code setup key.";
       if (content.website && !origin(content.website))
         return "Use an HTTPS website or a local development address.";

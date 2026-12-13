@@ -8,6 +8,7 @@
   import Section from "./ui/section.svelte"
   import Row from "./ui/row.svelte"
   import Project from "./project.svelte"
+  import { retrieve } from "./code.ts"
   import Field from "./ui/field.svelte"
 
   let { desk, local }: { desk: Desk; local: Local } = $props()
@@ -48,9 +49,12 @@
     desk.notify(entry.fields.content._tag==="Card"?"Card filled":"Identity filled")
   }))
   const add = (kind: Kind = "Login") => desk.go(Page.Form({ kind, id: null }))
-  const fill = (entry: Entry, action: "login" | "factor") => desk.handle(Effect.gen(function* () {
+  const fill = (vault:Local,entry: Entry, action: "login" | "factor") => desk.handle(Effect.gen(function* () {
     if (!popup || !desk.website) return
-    yield* popup.fill(desk.website, entry, action)
+    const site=desk.website
+    const login=entry.fields.content
+    const phone=action==="factor" && login._tag==="Login" && login.authenticator ? yield* retrieve(desk,vault.packet.access.vault,entry) : undefined
+    yield* popup.fill(site, entry, action, phone)
     desk.notify(action === "login" ? "Login filled" : "Verification code filled")
   }))
   const quick = (content: Content) => {
@@ -71,10 +75,10 @@
     {#snippet action()}
       {#if !entry.trashed}
         {#if desk.category === "This website" && content._tag === "Login"}
-          {#if content.otp}
-            <Button tone="quiet" aria-label="Fill verification code" title="Fill verification code" icon="shield-lock" disabled={desk.busy} onclick={yield* fill(entry, "factor")} />
+          {#if content.otp || content.authenticator?.owner===desk.current?.user.profile.id}
+            <Button tone="quiet" aria-label="Fill verification code" title="Fill verification code" icon="shield-lock" disabled={desk.busy} onclick={yield* fill(vault,entry, "factor")} />
           {/if}
-          <Button tone="horizon" disabled={desk.busy} onclick={yield* fill(entry, "login")}>Fill</Button>
+          <Button tone="horizon" disabled={desk.busy} onclick={yield* fill(vault,entry, "login")}>Fill</Button>
         {:else if copy?.value}
           <Button tone="quiet" icon="copy" title={copy.title} aria-label={copy.title + " for " + entry.fields.title} onclick={yield* desk.copy(copy.value)} />
         {/if}

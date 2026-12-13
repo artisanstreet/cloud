@@ -17,11 +17,13 @@ export const active = Effect.gen(function* () {
     : null;
 });
 
+import type { CodeValue } from "@artisanstreet/passwords/codes";
 export const fill_tab = (
   expected: string,
   entry: Entry,
   action: "login" | "factor",
   approved?: number,
+  phone?: CodeValue,
 ) =>
   Effect.gen(function* () {
     const login = entry.fields.content;
@@ -35,7 +37,14 @@ export const fill_tab = (
       origin(login.website) !== expected
     )
       return yield* denied("Open the exact website saved with this login.");
-    const otp = action === "factor" && login.otp ? totp(login.otp, Date.now()) : null;
+    const otp =
+      action !== "factor"
+        ? null
+        : login.authenticator && phone && phone.expires > Date.now()
+          ? phone
+          : login.otp
+            ? totp(login.otp, Date.now())
+            : null;
     if (action === "factor" && !otp)
       return yield* invalid("This login doesn’t have a verification code.");
     const content = otp
@@ -116,5 +125,5 @@ export const browser: Browser = {
     }),
   ),
   expand: Effect.tryPromise({ try: () => chrome.runtime.openOptionsPage(), catch: blocked }),
-  fill: fill_tab,
+  fill: (site, entry, action, code) => fill_tab(site, entry, action, undefined, code),
 };

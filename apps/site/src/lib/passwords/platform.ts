@@ -1,3 +1,5 @@
+import type { CodeValue, Key } from "@artisanstreet/passwords/codes";
+import type { Otp } from "@artisanstreet/passwords";
 import type { Session } from "@artisanstreet/passwords/session";
 import type { Crypto, Operation, Entry, Content } from "@artisanstreet/passwords";
 import type { Api } from "@artisanstreet/passwords/api";
@@ -15,7 +17,12 @@ export interface Browser {
   readonly reference: (site: string) => Operation<string | null>;
   readonly sync: Operation<void>;
   readonly expand: Operation<void>;
-  readonly fill: (page: string, entry: Entry, action: "login" | "factor") => Operation<void>;
+  readonly fill: (
+    page: string,
+    entry: Entry,
+    action: "login" | "factor",
+    code?: CodeValue,
+  ) => Operation<void>;
 }
 
 export interface Biometric {
@@ -36,6 +43,7 @@ export interface Agents {
     request: Request,
     selection: Omit<Scope, "tab">,
     consent: Consent,
+    code?: CodeValue,
   ) => Operation<{ ticket: Ticket | null; prior: Ticket | null }>;
 }
 
@@ -59,7 +67,15 @@ export type Application = {
   certificate: string;
   action: "login" | "factor";
 };
+export interface Codes {
+  readonly has: (key: Key) => Operation<boolean>;
+  readonly create: (key: Key, site: string, otp: Otp) => Operation<CodeValue>;
+  readonly use: (key: Key, site: string, remote?: boolean) => Operation<CodeValue>;
+  readonly remove: (key: Key) => Operation<void>;
+  readonly clear: Operation<void>;
+}
 export interface Device {
+  readonly codes?: Codes;
   readonly label: string;
   readonly theme: (dark: boolean) => Operation<void>;
   readonly context: Operation<{ test: boolean; application?: Application | undefined }>;

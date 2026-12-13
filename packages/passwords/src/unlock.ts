@@ -20,6 +20,7 @@ import {
 } from "./crypto.ts";
 import { begin, decrypt_reply, lookup, Unlock, type Pending, type Request } from "./exchange.ts";
 import { denied, integrity } from "./error.ts";
+import { inspect_code } from "./codes.ts";
 import { uuid } from "./model.ts";
 
 export const Local = Schema.Struct({
@@ -94,8 +95,10 @@ export const inbox = (remote: Api, connection: Connection, user: Identity) =>
     for (const { id } of refs) {
       const candidate = yield* Effect.gen(function* () {
         const request = yield* lookup(remote, connection, id);
+        if (request.intent._tag === "Code")
+          return { id, ...(yield* inspect_code(user, status, request, Date.now())) };
         const device = yield* verify_request(user, status, request, Date.now());
-        return { id, device };
+        return { id, device, code: null };
       }).pipe(Effect.orElseSucceed(() => null));
       if (candidate) return candidate;
     }

@@ -2,7 +2,7 @@ import { Effect, Redacted, Schema } from "effect";
 import { utf8ToBytes as utf8 } from "@noble/hashes/utils.js";
 import { type Api, type Connection, type Exchange } from "./api.ts";
 import {
-  type Box,
+  Box,
   encoded,
   fingerprint,
   type Identity,
@@ -25,6 +25,13 @@ const label = Schema.String.check(
 export const Intent = Schema.TaggedUnion({
   Device: { id: uuid, label },
   Unlock: { id: uuid, recipient: encoded(2091, 2091), proof: fingerprint, issued: Schema.Int },
+  Code: {
+    id: uuid,
+    recipient: encoded(2091, 2091),
+    issued: Schema.Int,
+    details: Box,
+    signature: encoded(6170, 6170),
+  },
   Website: {
     agent: label,
     thread: label,
@@ -44,7 +51,7 @@ export const Intent = Schema.TaggedUnion({
   },
 });
 export type Intent = typeof Intent.Type;
-export const { Device, Unlock, Environment, Website } = Intent.cases;
+export const { Device, Unlock, Environment, Website, Code } = Intent.cases;
 export type Request = {
   readonly exchange: Exchange;
   readonly intent: Intent;
@@ -126,7 +133,9 @@ export const receive = (remote: Api, pending: Pending) =>
 export const decrypt_reply = (pending: Pending, response: Box) =>
   Effect.gen(function* () {
     const bytes = yield* unwrap(
-      pending.intent._tag === "Unlock" ? pending.intent.recipient : pending.exchange.recipient,
+      pending.intent._tag === "Unlock" || pending.intent._tag === "Code"
+        ? pending.intent.recipient
+        : pending.exchange.recipient,
       Redacted.value(pending.secret),
       pending.exchange.id,
       response,

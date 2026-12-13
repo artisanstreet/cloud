@@ -46,7 +46,14 @@ const exclusive = <A>(task: Operation<A>) =>
     () => task,
     (release) => Effect.sync(release),
   );
-const perform = (request: Request, scope: Scope, prior: Ticket | null, ticket: Ticket | null) =>
+import type { CodeValue } from "@artisanstreet/passwords/codes";
+const perform = (
+  request: Request,
+  scope: Scope,
+  prior: Ticket | null,
+  ticket: Ticket | null,
+  code?: CodeValue,
+) =>
   Effect.gen(function* () {
     const { intent } = request;
     if (intent._tag !== "Website") return yield* denied("Choose a website request.");
@@ -54,7 +61,7 @@ const perform = (request: Request, scope: Scope, prior: Ticket | null, ticket: T
     if (!unlocked || unlocked.until <= Date.now() || unlocked.owner !== scope.actor)
       return yield* denied("Unlock Passwords first.");
     if (prior) yield* remove(prior);
-    yield* fill_tab(intent.site, scope.entry, intent.action, scope.tab);
+    yield* fill_tab(intent.site, scope.entry, intent.action, scope.tab, code);
     if (ticket) yield* save(ticket);
     return { prior, ticket };
   });
@@ -79,7 +86,7 @@ export const agents: Agents = {
         for (const item of yield* all) if (item.grant.id === id) yield* remove(item);
       }),
     ),
-  fill: (request, selection, consent) =>
+  fill: (request, selection, consent, code) =>
     exclusive(
       Effect.gen(function* () {
         const tab = yield* active;
@@ -92,7 +99,13 @@ export const agents: Agents = {
         if (intent.action === "factor" || intent.proof) {
           const prior = available.find((item) => follows(item, request, scope, now));
           if (!prior) return yield* expired();
-          return yield* perform(request, scope, prior, yield* advance(prior, request, scope, now));
+          return yield* perform(
+            request,
+            scope,
+            prior,
+            yield* advance(prior, request, scope, now),
+            code,
+          );
         }
         const ticket = yield* authorize(request, scope, consent, now);
         if (ticket && available.length >= 6)

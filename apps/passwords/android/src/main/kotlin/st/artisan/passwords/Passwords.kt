@@ -37,6 +37,7 @@ open class Passwords : FragmentActivity() {
     private val local = "https://appassets.androidplatform.net"
     private val resources_url = "$local/app/index.html"
     private val workers = Executors.newFixedThreadPool(2)
+    private val codes by lazy { Codes(this) }
     private val biometrics by lazy { Biometrics(this) }
     private val factor by lazy { Biometrics(this, factor = true) }
     private val reference = Regex("[A-Za-z0-9_-]{43}(?:\\.[A-Za-z0-9_-]{43})?")
@@ -98,6 +99,11 @@ open class Passwords : FragmentActivity() {
         when (action) {
             "context" -> done(context().put("test", BuildConfig.TEST_DEVICE))
             "theme" -> { appearance(input.getBoolean("dark")); done(true) }
+            "code-clear" -> { codes.clear(); done(true) }
+            "code-has" -> done(codes.has(input))
+            "code-remove" -> { codes.remove(input); done(true) }
+            "code-create" -> codes.use(input, true, done)
+            "code-use" -> codes.use(input, false, done)
             "supported" -> done(biometrics.supported)
             "enrolled" -> done(biometrics.enrolled)
             "remove" -> { biometrics.remove(); done(true) }

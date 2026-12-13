@@ -5,6 +5,7 @@
   import { contacts, contact_names } from "./draft.ts"
   import { Page } from "./navigation.ts"
   import Section from "./ui/section.svelte"
+  import Authenticator from "./authenticator.svelte"
   import Value from "./ui/value.svelte"
   import Row from "./ui/row.svelte"
   import Button from "./ui/button.svelte"
@@ -54,6 +55,8 @@
         <code>{code.code}</code>
         {#snippet action()}<Button icon="copy" tone="quiet" aria-label="Copy verification code" title="Copy verification code" onclick={yield* desk.copy(code.code)} />{/snippet}
       </Row>
+    {:else if !selected && !entry.trashed}
+      <Authenticator {desk} login={content} {entry} {write} />
     {/if}
     {#if content.website}
       <Row title="Website">

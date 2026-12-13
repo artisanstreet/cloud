@@ -4,6 +4,7 @@
   import type { Session } from "@artisanstreet/passwords/session"
   import type { Desk } from "./desk.svelte.ts"
   import type { Device, Application } from "./platform.ts"
+  import { retrieve } from "./code.ts"
   import Prompt from "./ui/prompt.svelte"
   import Field from "./ui/field.svelte"
   import Section from "./ui/section.svelte"
@@ -19,14 +20,14 @@
   let remember = $state(false)
   const choices = $derived(desk.vaults.flatMap(vault=>vault.vault.entries.flatMap(entry=>{
     const login = entry.fields.content
-    if (entry.trashed!==null || login._tag!=="Login" || !(factor ? login.otp : login.username || login.password)) return []
+    if (entry.trashed!==null || login._tag!=="Login" || !(factor ? login.otp || login.authenticator?.owner===session.user.profile.id : login.username || login.password)) return []
     const id = vault.packet.access.vault
     return [{key:id+"/"+entry.id,vault:id,entry,login,label:entry.fields.title + " · " + description(login) + " · " + vault.vault.name}]
   })))
   const fill = Effect.gen(function* () {
     const choice = choices.find(value=>value.key===selected)
     if (!choice || changed) return yield* invalid("Choose a login first.")
-    const code = factor && choice.login.otp ? totp(choice.login.otp,Date.now())?.code : null
+    const code = factor && choice.login.authenticator ? (yield* retrieve(desk,choice.vault,choice.entry)).code : factor && choice.login.otp ? totp(choice.login.otp,Date.now())?.code : null
     if (factor && !code) return yield* invalid("This login doesn’t have a verification code.")
     if (remember) {
       const next = {package:application.package,certificate:application.certificate,vault:choice.vault,entry:choice.entry.id}

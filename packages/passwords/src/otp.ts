@@ -43,6 +43,8 @@ export const otp_uri = (otp: Otp) =>
     period: String(otp.period),
   });
 
+export const seed_bytes = (otp: Otp) => base32.decode(otp.seed);
+
 export const totp = (otp: Otp, ms: number) => {
   const hash = { SHA1: sha1, SHA256: sha256, SHA512: sha512 }[otp.algorithm];
   const bytes = new Uint8Array(8);
