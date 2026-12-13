@@ -17,6 +17,7 @@ export const describe_access = (access: Access) =>
     access.epoch,
     access.policy.credentials,
     access.policy.factors,
+    access.approvals.map(({ id, scope, expires }) => [id, scope, expires]),
     access.members.map(({ profile, role }) => [profile.id, role]),
   ]);
 
@@ -29,6 +30,12 @@ export const transcript = (packet: Omit<Packet, "signature">) =>
     packet.author,
     packet.keys.map((box) => [box.encapsulation, box.body]),
     digest(packet.ciphertext),
+    packet.releases.map(({ id, expires, box }) => [
+      id,
+      expires,
+      box.encapsulation,
+      digest(box.body),
+    ]),
   ]);
 
 export const valid_signature = (

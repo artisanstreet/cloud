@@ -9,6 +9,7 @@ import reserve from "../../db/queries/passwords/reserve.sql";
 import request from "../../db/queries/passwords/request.sql";
 import respond from "../../db/queries/passwords/respond.sql";
 import response from "../../db/queries/passwords/response.sql";
+import lease from "../../db/queries/passwords/lease.sql";
 import consume from "../../db/queries/passwords/consume.sql";
 
 const expired = () => gone("request used or expired");
@@ -60,6 +61,19 @@ export const decide = (profile_id: string, input: typeof C.Decision.Type) =>
           yield* enroll_device(profile_id, device.id, device.label, pending.credential_hash);
         return { id };
       }),
+    );
+  });
+
+export const release = (credential: string, ip: string | null) =>
+  Effect.gen(function* () {
+    const cfg = yield* AppConfigTag;
+    yield* check_budget("passwords:release:" + (ip ?? "unknown"), 60, 600, cfg.now());
+    const { db } = yield* DbTag;
+    const now = yield* time;
+    const [row] = yield* db_run(() => lease.run(db, { id: digest(credential), now }));
+    if (!row) return yield* Effect.fail(gone("grant unavailable"));
+    return yield* Schema.decodeUnknown(Schema.parseJson(C.Release))(row.envelope).pipe(
+      Effect.mapError(() => internal("project environment unreadable")),
     );
   });
 

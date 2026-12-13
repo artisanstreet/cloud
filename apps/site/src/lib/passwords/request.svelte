@@ -1,9 +1,10 @@
 <script lang="ts" effect>
   import { Effect } from "effect"
   import { untrack } from "svelte"
-  import { Change, Crypto, denied, invalid, member_role } from "@artisanstreet/passwords"
+  import { type Secret, denied, invalid, owner_of } from "@artisanstreet/passwords"
   import { lookup, approve_device, type Request } from "@artisanstreet/passwords/exchange"
-  import { approved_environment, environment_secrets } from "@artisanstreet/passwords/project"
+  import { prepare, staging, preview } from "@artisanstreet/passwords/provision"
+  import { environment_secrets } from "@artisanstreet/passwords/project"
   import type { Session } from "@artisanstreet/passwords/session"
   import { Page } from "./navigation.ts"
   import type { Desk } from "./desk.svelte.ts"
@@ -18,14 +19,21 @@
   let request = $state.raw<Request | null>(null)
   let password = $state("")
   let selected = $state("")
+  let minutes = $state(0)
+  let uploaded = $state.raw<readonly Secret[]>([])
   const local = $derived(desk.vaults.find(vault => vault.packet.access.vault === selected))
+  const plan = $derived(local && request?.intent._tag === "Environment" ? preview(local,request.intent,uploaded) : null)
+  const ongoing = $derived(plan?.ongoing && local && owner_of(local.packet.access) === session.user.profile.id)
+  const blocked = $derived(request?.intent._tag === "Environment" && !plan?.valid)
   const load = Effect.gen(function* () {
     if (!connection) return yield* denied("Connect to Artisan Street to review this request.")
     const next = yield* lookup(desk.platform.api,connection,text)
     const intent = next.intent
     if (intent._tag === "Environment") {
       const match = desk.vaults.find(vault => environment_secrets(vault.vault.entries,intent.project,intent.environment).length)
-      selected = match?.packet.access.vault ?? ""
+      uploaded = yield* staging(next)
+      selected = match?.packet.access.vault ?? (desk.vaults.length === 1 ? desk.vaults[0]!.packet.access.vault : "")
+      minutes = 0
     }
     request = next
   })
@@ -45,6 +53,9 @@
       desk.notify("Request declined")
       return
     }
+    const reviewed = local?.packet.signature
+    const target = selected
+    const duration = ongoing ? minutes : 0
     yield* desk.confirm(password,biometric)
     password = ""
     yield* desk.refresh()
@@ -56,18 +67,14 @@
       yield* desk.refresh()
       return
     }
-    if (!local) return yield* invalid("Select the vault that contains this project.")
-    const { project, environment, variables } = intent
-    const chosen = yield* approved_environment(local.vault.entries,local.packet.access,project,environment,variables)
-    const data = new TextEncoder().encode(JSON.stringify(chosen))
-    const box = yield* Crypto.wrap(exchange.recipient,exchange.id,data).pipe(Effect.ensuring(Effect.sync(() => data.fill(0))))
+    if (!local || !reviewed || target !== selected || reviewed !== local.packet.signature) return yield* invalid("The vault changed during review. Confirm the variables again.")
+    const { next, box } = yield* prepare(desk.current,target,pending,duration,Date.now())
+    yield* desk.save(next)
+    if (!desk.synced || desk.page._tag !== "Request" || !desk.current) return
     yield* remote.decide(link,exchange.id,box)
-    desk.selected.id = selected
-    if (member_role(local.packet.access,session.user.profile.id) !== "Viewer") {
-      yield* desk.update(Change.Audit({action:"Approved project access",subject: project + " · " + environment + " · " + intent.agent + " · " + intent.thread}))
-    }
+    desk.selected.id = target
     close()
-    desk.notify("Project access approved once")
+    desk.notify(duration ? "Project access granted" : "Project access approved once")
   }))
   const automatic = Effect.gen(function* () {
     while (desk.busy) yield* Effect.sleep(100)
@@ -111,9 +118,29 @@
             {/each}
           </select>
         </Field>
-        <p class="note">The requesting process receives these values once. Anyone who can edit or run its code may read them. The requester supplied its own name and thread.</p>
-        <code>{(intent.variables.length ? intent.variables : environment_secrets(local?.vault.entries ?? [],intent.project,intent.environment).map(item => item.secret.variable)).join(", ") || "No variables in this vault."}</code>
+        <p class="note">The requester supplied the name and thread above. Anyone who can change or run the requesting code may read these values.</p>
+        {#if uploaded.length}<p class="note">New variables will be saved in this vault. Existing values stay unchanged. Everyone in the vault can read imported variables.</p>{/if}
+        {#if intent.duration && ongoing}
+          <Field label="Access">
+            <select bind:value={minutes} disabled={desk.busy}>
+              <option value={0}>This run only</option>
+              {#each Array.from(new Set([15,60,1440,10080,43200,intent.duration])).filter(time => time <= intent.duration) as time (time)}
+                <option value={time}>Until {new Date(desk.now + time * 60000).toLocaleString([], {dateStyle:"medium",timeStyle:"short"})}</option>
+              {/each}
+            </select>
+          </Field>
+          {#if minutes}<p class="note">This also grants access to future changes to the listed values. Revoke access in People & agents.</p>{/if}
+        {:else if intent.duration && plan?.valid}
+          <p class="note">Approval applies to this run. Only the owner can grant ongoing access, and each variable must allow Always.</p>
+        {/if}
       </div>
+      {#if local}
+        {#each plan?.rows ?? [] as row (row.variable)}
+          <Row title={row.variable} detail={row.status + " · " + row.allowed} />
+        {:else}
+          <Row title="No variables in this environment" />
+        {/each}
+      {/if}
     {/if}
   </Section>
   <Section title="Confirm access">
@@ -122,10 +149,10 @@
       <div class="actions">
         <Button disabled={desk.busy} onclick={yield* decide(false)}>Decline</Button>
         {#if desk.enrolled}
-          <Button disabled={desk.busy} onclick={yield* decide(true,true)}>Approve with biometrics</Button>
+          <Button disabled={desk.busy || blocked} onclick={yield* decide(true,true)}>Approve with biometrics</Button>
         {/if}
-        <Button tone="horizon" disabled={desk.busy || !password} onclick={yield* decide(true)}>
-          {intent._tag === "Device" ? "Link device" : "Approve once"}
+        <Button tone="horizon" disabled={desk.busy || !password || blocked} onclick={yield* decide(true)}>
+          {intent._tag === "Device" ? "Link device" : ongoing && minutes ? "Grant access" : "Approve once"}
         </Button>
       </div>
     </div>

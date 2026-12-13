@@ -12,7 +12,7 @@ import { environment_id, variable_name } from "./items.ts";
 import { Invalid, denied, invalid } from "./error.ts";
 
 export const blocked_variable =
-  /^(?:__proto__|constructor|prototype|NODE_OPTIONS|NODE_PATH|PATH|PATHEXT|SHELL|COMSPEC|BASH_ENV|ENV|ZDOTDIR|LD_.*|DYLD_.*|GIT_SSH.*|PYTHONPATH|RUBYOPT|PERL5OPT|IFS)$/i;
+  /^(?:__proto__|constructor|prototype|ARTISAN_PASSWORDS_.*|ARTISAN_ENV_.*|NODE_OPTIONS|NODE_PATH|PATH|PATHEXT|SHELL|COMSPEC|BASH_ENV|ENV|ZDOTDIR|LD_.*|DYLD_.*|GIT_SSH.*|PYTHONPATH|RUBYOPT|PERL5OPT|IFS)$/i;
 const as_json = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Json));
 export const infer_format = (value: string) => {
   const parsed = Option.getOrUndefined(as_json(value));
@@ -127,8 +127,8 @@ const type_of = (value: Schema.Json, depth = 0): string => {
 };
 
 export const declarations = (items: readonly Secret[]) => {
-  const properties = items
-    .toSorted((a, b) => a.variable.localeCompare(b.variable))
+  const properties = [...items]
+    .sort((a, b) => a.variable.localeCompare(b.variable))
     .map((item) => {
       const type =
         item.format === "json"

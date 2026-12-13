@@ -12,6 +12,7 @@ import register from "../../db/queries/passwords/register.sql";
 import enroll from "../../db/queries/passwords/enroll.sql";
 import authenticate from "../../db/queries/passwords/authenticate.sql";
 import devices from "../../db/queries/passwords/devices.sql";
+import usage from "../../db/queries/passwords/usage.sql";
 import heads from "../../db/queries/passwords/heads.sql";
 import revoke from "../../db/queries/passwords/revoke.sql";
 
@@ -94,10 +95,16 @@ export const status = Effect.gen(function* () {
   const { db } = yield* DbTag;
   const profile_id = current.profile_id;
   const rows = yield* db_run(() => devices.run(db, { profile_id }));
+  const stats = yield* db_run(() => usage.run(db, { profile_id }));
   const vaults = yield* db_run(() => heads.run(db, { profile_id }));
   return {
     profile_id,
     device: current.id,
+    usage: stats.map((row) => ({
+      id: row.id,
+      uses: row.uses,
+      last_used_at: row.last_used_at ? new Date(row.last_used_at).toISOString() : null,
+    })),
     vaults,
     devices: rows.map((row) => ({
       id: row.id,

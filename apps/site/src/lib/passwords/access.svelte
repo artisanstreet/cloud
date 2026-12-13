@@ -3,6 +3,7 @@
   import { untrack } from "svelte"
   import { Change, Crypto, owner_of, invalid, denied, type Member, type Policy as AccessPolicy } from "@artisanstreet/passwords"
   import type { Local, Session } from "@artisanstreet/passwords/session"
+  import { available } from "@artisanstreet/passwords/grants"
   import { Page } from "./navigation.ts"
   import type { Desk } from "./desk.svelte.ts"
   import Section from "./ui/section.svelte"
@@ -35,6 +36,12 @@
     const members = access.members.flatMap(member => member.profile.id !== id ? [member] : role ? [{...member, role}] : [])
     yield* update(role ? "Changed role to " + role : "Removed member", id, members, access.policy)
     removing = ""
+  }))
+  const revoke = (id:string) => desk.handle(Effect.gen(function* () {
+    const grant = local.vault.grants.find(value=>value.id === id)
+    if (!grant) return
+    yield* desk.update(Change.Grants({grants:local.vault.grants.filter(value=>value.id !== id),action:"Revoked project access",subject:grant.agent + " · " + grant.thread}))
+    if (desk.synced) desk.notify("Project access revoked")
   }))
   const save = Effect.gen(function* () {
     yield* update("Changed agent access", local.vault.name, access.members, $state.snapshot(policy))
@@ -84,6 +91,21 @@
     <Row title="Verification codes" detail={access.policy.factors} />
   {/if}
 </Section>
+{#if local.vault.grants.length}
+  <Section title="Project access">
+    {#each local.vault.grants as grant (grant.id)}
+      {@const usage = session.status?.usage.find(value=>value.id === grant.id)}
+      {@const status = grant.expires <= desk.now ? "Expired" : available(access,local.vault,grant,desk.now).length ? "Until " + new Date(grant.expires).toLocaleString() : "Paused by permissions or missing variables"}
+      <Row title={grant.project + " · " + grant.environment} detail={grant.agent + " · " + grant.thread + " · " + status}>
+        <span class="note">{grant.entries.map(value=>value.variable).join(", ")}</span>
+        {#if usage?.last_used_at}<span class="note">Last used {new Date(usage.last_used_at).toLocaleString()} · {usage.uses} refreshes</span>{/if}
+        {#snippet action()}
+          {#if owner}<Button tone="danger" disabled={desk.busy} onclick={yield* revoke(grant.id)}>{desk.now >= grant.expires ? "Remove" : "Revoke"}</Button>{/if}
+        {/snippet}
+      </Row>
+    {/each}
+  </Section>
+{/if}
 {#if link}
   <Section title="Requests">
     <Row title="Review a request" detail="Paste the request link from your device or agent." onclick={() => desk.go(Page.Request({reference:""}))} />

@@ -160,8 +160,9 @@ export const edit = (
       now,
       change,
     );
-    const saved = yield* access
-      ? change_access(session.user, local.packet, vault, access)
+    const changes = change._tag === "Grants" ? local.packet.access : access;
+    const saved = yield* changes
+      ? change_access(session.user, local.packet, vault, changes)
       : revise(session.user, local.packet, vault);
     return replace_vault(session, { ...saved, base: local.base });
   });

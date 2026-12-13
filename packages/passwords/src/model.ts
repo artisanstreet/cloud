@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { Public, fingerprint } from "./crypto.ts";
+import { Public, fingerprint, encoded } from "./crypto.ts";
 
 export const uuid = Schema.String.check(Schema.isUUID(4));
 export const counter = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
@@ -16,7 +16,23 @@ export const Member = Schema.Struct({
   role: Schema.Literals(["Owner", "Editor", "Viewer"]),
 });
 export type Member = typeof Member.Type;
+export const Approval = Schema.Struct({ id: fingerprint, scope: fingerprint, expires: counter });
+export const Grant = Schema.Struct({
+  id: fingerprint,
+  recipient: encoded(2091, 2091),
+  project: name,
+  environment: name,
+  agent: name,
+  thread: name,
+  issued: counter,
+  expires: counter,
+  entries: Schema.Array(Schema.Struct({ id: uuid, variable: name })).check(
+    Schema.isBetweenLength(1, 128),
+  ),
+});
+export type Grant = typeof Grant.Type;
 export const Access = Schema.Struct({
+  approvals: Schema.Array(Approval).check(Schema.isMaxLength(32)),
   vault: uuid,
   epoch: counter,
   policy: Policy,
@@ -94,6 +110,7 @@ export type Event = typeof Event.Type;
 export const Vault = Schema.Struct({
   name,
   entries: Schema.Array(Entry),
+  grants: Schema.Array(Grant).check(Schema.isMaxLength(32)),
   activity: Schema.Array(Event).check(Schema.isMaxLength(500)),
 });
 export type Vault = typeof Vault.Type;

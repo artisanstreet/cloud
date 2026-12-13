@@ -1,7 +1,15 @@
 import { Data, Effect, Option, Schema } from "effect";
 import { id } from "./crypto.ts";
 import { decode, denied, invalid } from "./error.ts";
-import { type Content, type Entry, type Fields, type Access, Vault, member_role } from "./model.ts";
+import {
+  type Content,
+  type Entry,
+  type Fields,
+  type Access,
+  type Grant,
+  Vault,
+  member_role,
+} from "./model.ts";
 
 export const origin = (input: string) => {
   const url = URL.parse(input);
@@ -99,6 +107,7 @@ export const replace = (entry: Entry, fields: Fields, now: number): Entry => ({
 });
 
 export type Change = Data.TaggedEnum<{
+  Grants: { readonly grants: readonly Grant[]; readonly action: string; readonly subject: string };
   Add: { readonly fields: readonly Fields[] };
   Edit: { readonly id: string; readonly fields: Fields };
   Favorite: { readonly id: string };
@@ -139,6 +148,9 @@ export const change_vault = (
       case "Rename":
         if (role !== "Owner") return yield* denied("Only the owner can rename this vault.");
         return yield* record({ ...vault, name: change.name.trim() }, "Renamed vault", change.name);
+      case "Grants":
+        if (role !== "Owner") return yield* denied("Only the owner can approve project access.");
+        return yield* record({ ...vault, grants: change.grants }, change.action, change.subject);
       case "Audit":
         return yield* record(vault, change.action, change.subject);
       default: {

@@ -28,22 +28,35 @@ export const Intent = Schema.TaggedUnion({
     agent: label,
     thread: label,
     variables: Schema.Array(label).check(Schema.isMaxLength(128)),
+    duration: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 525600 })),
+    binding: Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{43}$/)),
+    upload: Schema.NullOr(Schema.String.check(Schema.isBetweenLength(1, 1400000))),
   },
 });
 export type Intent = typeof Intent.Type;
 export const { Device, Environment } = Intent.cases;
-export type Request = { readonly exchange: Exchange; readonly intent: Intent };
+export type Request = {
+  readonly exchange: Exchange;
+  readonly intent: Intent;
+  readonly binding?: string;
+};
 export type Pending = Request & {
   readonly secret: Redacted.Redacted<Uint8Array>;
   readonly credential: Redacted.Redacted<string>;
 };
 
-export const begin = (remote: Api, intent: Intent) =>
+type Channel = {
+  recipient: string;
+  secret: Redacted.Redacted<Uint8Array>;
+  credential: Redacted.Redacted<string>;
+};
+export const begin = (remote: Api, intent: Intent, channel?: Channel) =>
   Effect.gen(function* () {
-    const { secret, recipient } = yield* new_exchange;
-    const credential = yield* token;
+    const { secret, recipient } = channel ?? (yield* new_exchange);
+    const credential = channel ? Redacted.value(channel.credential) : yield* token;
     const credential_hash = digest(credential);
-    const encoded = JSON.stringify(intent);
+    const valid = yield* decode(Intent, intent, "Check the request details.");
+    const encoded = JSON.stringify(valid);
     const reference = request_id(recipient, credential_hash, encoded);
     const exchange = { id: reference, recipient, credential_hash, intent: encoded };
     const started = yield* remote.start(exchange);
@@ -59,12 +72,12 @@ export const pair = (remote: Api, label: string) =>
 
 export const reference_from = (text: string) => {
   const reference = (URL.parse(text)?.hash ?? text.trim()).replace(/^#request=/, "");
-  return /^[A-Za-z0-9_-]{43}$/.test(reference) ? reference : null;
+  return /^[A-Za-z0-9_-]{43}(?:\.[A-Za-z0-9_-]{43})?$/.test(reference) ? reference : null;
 };
 
 export const lookup = (remote: Api, connection: Connection, reference: string) =>
   Effect.gen(function* () {
-    const id = reference_from(reference);
+    const [id, binding] = (reference_from(reference) ?? "").split(".");
     if (!id) return yield* invalid("Paste the request link from the other device.");
     const exchange = yield* remote.details(connection, id);
     const intent = yield* decode(
@@ -72,7 +85,9 @@ export const lookup = (remote: Api, connection: Connection, reference: string) =
       exchange.intent,
       "This request isn’t supported by your version of Passwords.",
     );
-    return { exchange, intent };
+    if (intent._tag === "Environment" && (!binding || digest(binding) !== intent.binding))
+      return yield* denied("Paste the entire project approval link.");
+    return { exchange, intent, ...(binding ? { binding } : {}) };
   });
 
 export const approve_device = (

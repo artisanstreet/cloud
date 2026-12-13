@@ -40,7 +40,11 @@ export const assemble_bytes = (total: number, parts: Iterable<Uint8Array>): Uint
 
 export const read_raw_body = Effect.gen(function* () {
   const req = yield* HttpServerRequest.HttpServerRequest;
-  const limit = req.url === "/v1/passwords/write" ? 18 << 20 : max_body_bytes;
+  const limit = Match.value(req.url).pipe(
+    Match.when("/v1/passwords/write", () => 24 << 20),
+    Match.whenOr("/v1/passwords/exchange", "/v1/passwords/decide", () => 2 << 20),
+    Match.orElse(() => max_body_bytes),
+  );
   const source = req.source as unknown as Request;
   if (!source.body) return "";
   const acc = yield* Stream.runFoldEffect(req.stream, { total: 0, chunks: Chunk.empty<Uint8Array>() }, (state, chunk) => {

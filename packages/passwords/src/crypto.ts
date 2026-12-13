@@ -164,6 +164,16 @@ export const unwrap = (recipient: string, secret: Uint8Array, purpose: string, b
     return yield* decrypt(k, purpose, box.body).pipe(Effect.ensuring(Effect.sync(() => k.fill(0))));
   });
 
+export const project_keys = (seed: Uint8Array) => {
+  const pair = kem.keygen(derive(seed, "project/kem", 64));
+  const credential = base64.encode(derive(seed, "project/credential"));
+  return {
+    recipient: base64.encode(pair.publicKey),
+    secret: Redacted.make(pair.secretKey),
+    credential: Redacted.make(credential),
+  };
+};
+
 export const new_exchange = Effect.sync(() => {
   const keys = kem.keygen();
   return { recipient: base64.encode(keys.publicKey), secret: Redacted.make(keys.secretKey) };

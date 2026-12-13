@@ -9,6 +9,8 @@ import {
 import * as C from "../../contracts/passwords.ts";
 import { DbTag, TxTag, db_run } from "../../services/deps.ts";
 import { conflict, forbidden, internal, not_found } from "../../errors.ts";
+import publish from "../../db/queries/passwords/publish.sql";
+import withdraw from "../../db/queries/passwords/withdraw.sql";
 import packet from "../../db/queries/passwords/packet.sql";
 import current from "../../db/queries/passwords/current.sql";
 import create from "../../db/queries/passwords/create.sql";
@@ -33,6 +35,13 @@ const valid = (actor: string, packet: typeof C.Packet.Type) => {
   const writer = access.members.find((member) => member.profile.id === author);
   return (
     author === actor &&
+    new Set(access.approvals.map((g) => g.id)).size === access.approvals.length &&
+    new Set(packet.releases.map((r) => r.id)).size === packet.releases.length &&
+    packet.releases.every(
+      (r) =>
+        access.policy.credentials === "Always" &&
+        access.approvals.some((g) => g.id === r.id && g.expires === r.expires),
+    ) &&
     writer &&
     writer.role !== "Viewer" &&
     revision >= access.epoch &&
@@ -101,6 +110,19 @@ export const write = (actor: string, input: typeof C.Write.Type) =>
             if (inserted.length !== 1) return yield* Effect.fail(conflict("member unavailable"));
           }
         }
+        for (const release of packet.releases) {
+          const published = yield* db_run(() =>
+            publish.run(db, {
+              id: release.id,
+              vault_id: id,
+              revision,
+              expires_at: new Date(release.expires).toISOString(),
+              envelope: JSON.stringify(release),
+            }),
+          );
+          if (!published) return yield* Effect.fail(conflict("grant identifier unavailable"));
+        }
+        yield* db_run(() => withdraw.run(db, { vault_id: id, revision }));
         return { id };
       }),
     );

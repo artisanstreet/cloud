@@ -1,3 +1,4 @@
+import { approval, Release, releases, valid_grants } from "./grants.ts";
 import { describe_access, transcript } from "./protocol.ts";
 export { describe_access } from "./protocol.ts";
 import { utf8ToBytes as utf8 } from "@noble/hashes/utils.js";
@@ -30,6 +31,7 @@ export const Packet = Schema.Struct({
   revision: counter,
   author: fingerprint,
   keys: Schema.Array(Box).check(Schema.isBetweenLength(1, 64)),
+  releases: Schema.Array(Release).check(Schema.isMaxLength(32)),
   ciphertext: encoded(38, 16000000),
   signature,
 });
@@ -94,7 +96,16 @@ const seal = (
           data.fill(0);
         }),
     );
-    const body = { version: 1 as const, access, certificate, revision, author, ...payload };
+    const deliveries = yield* releases(user, access, validated, certificate, revision);
+    const body = {
+      version: 1 as const,
+      access,
+      certificate,
+      revision,
+      author,
+      releases: deliveries,
+      ...payload,
+    };
     const signature = yield* sign(user, "revision", transcript(body));
     return { packet: { ...body, signature }, vault: validated };
   });
@@ -110,12 +121,19 @@ export const create_vault = (
     const access = yield* validate_access({
       vault,
       epoch: 1,
+      approvals: [],
       policy: default_policy,
       members: [{ role: "Owner", profile: user.profile }],
     });
     const certificate = yield* sign(user, "access", describe_access(access));
     const activity = [{ at, actor: user.profile.id, action: "Created vault", subject: name }];
-    return yield* seal(user, { name: name.trim(), entries, activity }, access, 1, certificate);
+    return yield* seal(
+      user,
+      { name: name.trim(), entries, activity, grants: [] },
+      access,
+      1,
+      certificate,
+    );
   });
 
 export const revise = (user: Identity, previous: Packet, vault: Vault) =>
@@ -131,6 +149,7 @@ export const change_access = (
     const access = yield* validate_access({
       ...previous.access,
       ...changes,
+      approvals: vault.grants.map(approval),
       epoch: previous.access.epoch + 1,
     });
     if (owner_of(previous.access) !== user.profile.id || owner_of(access) !== user.profile.id) {
@@ -191,5 +210,6 @@ export const open_vault = (user: Identity, input: unknown, previous?: Packet) =>
       "Passwords couldn’t read this vault.",
     );
     const vault = yield* validate_vault(content);
+    if (!valid_grants(packet.access, vault.grants)) return yield* integrity();
     return { packet, vault };
   });

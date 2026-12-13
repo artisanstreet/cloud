@@ -1,5 +1,6 @@
 import { Effect, Schema } from "effect";
 import { Box, Public, encoded, fingerprint, id, sign, token, type Identity } from "./crypto.ts";
+import { Release } from "./grants.ts";
 import { Packet } from "./envelope.ts";
 import { Conflict, Denied, Invalid, Unavailable, decode, denied, integrity } from "./error.ts";
 import { counter, uuid } from "./model.ts";
@@ -21,6 +22,9 @@ export type Head = typeof Head.Type;
 export const Status = Schema.Struct({
   device: uuid,
   profile_id: fingerprint,
+  usage: Schema.Array(
+    Schema.Struct({ id: fingerprint, last_used_at: Schema.NullOr(Schema.String), uses: counter }),
+  ),
   devices: Schema.Array(
     Schema.Struct({
       id: uuid,
@@ -38,7 +42,7 @@ export const Exchange = Schema.Struct({
   id: fingerprint,
   recipient: encoded(2091, 2091),
   credential_hash: fingerprint,
-  intent: Schema.String.check(Schema.isBetweenLength(1, 8192)),
+  intent: Schema.String.check(Schema.isBetweenLength(1, 1500000)),
 });
 export type Exchange = typeof Exchange.Type;
 const Reply = Schema.Struct({ response: Schema.NullOr(Box), revoked: Schema.Boolean });
@@ -136,6 +140,7 @@ export const api = (origin: string, transport: Transport, selected_account?: str
     status: (connection: Connection) => send("status", Status, connection),
     revoke: (connection: Connection, id: string) => send("revoke", Receipt, connection, { id }),
     profile: (connection: Connection, id: string) => send("profile", Public, connection, { id }),
+    release: (credential: string) => send("release", Release, null, { credential }),
     read: (connection: Connection, id: string) => send("read", Packet, connection, { id }),
     write: (connection: Connection, packet: Packet, previous: string | null) =>
       send("write", Receipt, connection, { packet, previous }),
