@@ -25,6 +25,10 @@
   const signed=$derived(desk.platform.account && desk.account?.profile_id===session.user.profile.id)
   let selected=$derived(phones[0]?.id??"")
   let saved=$state(false)
+  const forget = Effect.gen(function*(){
+    yield* desk.persist({...session,preferences:{...session.preferences,observations:[]}})
+    desk.notify("Local sign-in history cleared")
+  })
   const prepare=Effect.gen(function*(){
     saved=false
     stage=Stage.Recovery({code:"AST-PHONE-"+(yield* Crypto.token)})
@@ -100,6 +104,11 @@
       <Row icon="shield-lock" title={self ? "This phone approves sign-ins" : "Phone approval is on"} detail={signed ? "Turn off approval before disconnecting this phone." : "Manage phone approval in Passwords on the web."}>
         {#snippet action()}{#if signed && current}<Button disabled={desk.busy} onclick={yield* desk.handle(request)}>Turn off</Button>{/if}{/snippet}
       </Row>
+      {#if self && desk.platform.device}
+        <Row title="Unusual sign-ins" detail="This phone checks recent approvals and declines for changes in browser, country and time. It keeps up to 32 reviews in local encrypted storage.">
+          {#snippet action()}{#if session.preferences.observations?.length}<Button disabled={desk.busy} onclick={yield* desk.handle(forget)}>Clear history</Button>{/if}{/snippet}
+        </Row>
+      {/if}
     {:else if signed}
       <Row title="Approve sign-ins on your phone" detail="Use biometrics after email, Google or GitHub verification. Existing authenticator codes stay available." icon="shield-lock">
         {#snippet action()}<Button disabled={desk.busy} onclick={yield* desk.handle(prepare)}>Set up</Button>{/snippet}
@@ -108,7 +117,7 @@
       <Row title="Approve sign-ins on this phone" detail="Open Passwords settings in your signed-in browser to turn on approval." icon="shield-lock" />
     {:else if desk.platform.account}
       <Row title="Phone approval" detail="Sign in to the same Artisan account to manage approval.">
-        {#snippet action()}<a href="/auth?return_to=%2Fpasswords">Sign in</a>{/snippet}
+        {#snippet action()}<Button disabled={desk.busy} onclick={yield* desk.handle(desk.sign_in)}>Sign in</Button>{/snippet}
       </Row>
     {/if}
   </Section>

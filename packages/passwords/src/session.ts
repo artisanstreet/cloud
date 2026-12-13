@@ -22,6 +22,7 @@ import {
 import { Conflict, decode, denied, integrity, invalid } from "./error.ts";
 import { change_vault, Change } from "./items.ts";
 import { type Access, type Entry, type Vault, uuid, member_role } from "./model.ts";
+import { History, recent_observations } from "./review.ts";
 import { deletion_message, digest } from "./protocol.ts";
 
 export const Preferences = Schema.Struct({
@@ -29,6 +30,7 @@ export const Preferences = Schema.Struct({
   auto_lock: Schema.Literals([1, 5, 15, 30, 60]),
   accepted: Schema.Array(Schema.Struct({ id: uuid, owner: fingerprint })),
   hidden: Schema.Array(uuid),
+  observations: Schema.optional(History),
   applications: Schema.optional(
     Schema.Array(
       Schema.Struct({ package: Schema.String, certificate: fingerprint, vault: uuid, entry: uuid }),
@@ -114,7 +116,10 @@ export const snapshot = (session: Session) =>
     const preferences = yield* seal_private(
       session.user,
       "manifest/" + digest(manifest),
-      JSON.stringify(session.preferences),
+      JSON.stringify({
+        ...session.preferences,
+        observations: recent_observations(session.preferences.observations ?? [], Date.now()),
+      }),
     );
     return Snapshot.make({
       format: "artisan-passwords-v1",
@@ -128,7 +133,7 @@ export const snapshot = (session: Session) =>
 export const detached = (session: Session): Session => ({
   ...session,
   status: null,
-  preferences: { ...session.preferences, connection: null, applications: [] },
+  preferences: { ...session.preferences, connection: null, applications: [], observations: [] },
 });
 export const backup = (session: Session) => snapshot(detached(session));
 
