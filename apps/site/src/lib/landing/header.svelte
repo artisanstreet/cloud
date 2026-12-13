@@ -282,10 +282,15 @@
 
   h2 {
     margin: 0;
-    font-size: 1.25rem;
-    font-weight: 600;
-    line-height: 1.2;
-    letter-spacing: -0.035em;
+    font: inherit;
+  }
+
+  h2::after {
+    content: "";
+    display: block;
+    margin-top: 0.7em;
+    height: 2px;
+    background: linear-gradient(var(--rule-shade) 50%, var(--rule-light) 50%);
   }
 
   section a, p {display: block; margin: 1.15em 0 0; line-height: 1.35;}
