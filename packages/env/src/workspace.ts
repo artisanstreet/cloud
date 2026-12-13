@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { api } from "@artisanstreet/passwords/api";
-import { denied, invalid, origin, type Secret } from "@artisanstreet/passwords";
+import { denied, invalid, origin, type Secret, type Operation } from "@artisanstreet/passwords";
 import { dotenv } from "@artisanstreet/passwords/project";
 import { parse_license, type License } from "@artisanstreet/passwords/grants";
 import { receive } from "@artisanstreet/passwords/exchange";
@@ -34,7 +34,8 @@ export const endpoints = Effect.gen(function* () {
     return yield* denied("Use a secure Passwords endpoint or a local development server.");
   return { server, site, remote: api(server, fetch) };
 });
-type Endpoints = Effect.Success<typeof endpoints>;
+export type Endpoints = Effect.Success<typeof endpoints>;
+export type Approve = (host: Endpoints, application: Application) => Operation<Effect.Effect<void>>;
 
 const wait = (host: Endpoints, application: Application) =>
   Effect.gen(function* () {
@@ -53,6 +54,7 @@ const ask = (
   args: Arguments,
   upload: readonly Secret[],
   log: Log,
+  approve: Approve | undefined,
 ) =>
   Effect.gen(function* () {
     const agent = args.values.agent || (args.action === "grant" ? "Workload" : "Artisan CLI");
@@ -64,9 +66,17 @@ const ask = (
       { ...target, agent, thread, duration: args.duration },
       upload,
     );
+    if (approve) {
+      const complete = yield* approve(host, application);
+      return yield* wait(host, application).pipe(Effect.ensuring(complete));
+    }
     const url = request_link(host.site, application);
     const opened = args.values.manual ? false : yield* open_link(url);
     if (opened) log("Approve access in Artisan Passwords. The request expires in five minutes.");
+    else if (!args.values.manual && !process.stderr.isTTY)
+      return yield* denied(
+        "Couldn’t open a browser here. Run pnpm exec artisan-passwords init --manual in a private terminal.",
+      );
     else
       log(
         "Open this private approval link in Artisan Passwords. It expires in five minutes.\n" + url,
@@ -101,6 +111,7 @@ const resolve_values = (
   license: License | null,
   items: readonly Secret[],
   log: Log,
+  approve: Approve | undefined,
 ) =>
   Effect.gen(function* () {
     const workload = process.env.ARTISAN_PASSWORDS_TOKEN;
@@ -125,7 +136,7 @@ const resolve_values = (
       if (response.license.revision > license.revision) yield* store_grant(path, response.license);
       return secrets;
     }
-    const result = yield* ask(host, target, args, items, log);
+    const result = yield* ask(host, target, args, items, log, approve);
     const secrets = yield* check_target(target, result.secrets);
     if (args.action === "grant") {
       if (!result.license)
@@ -146,7 +157,7 @@ const resolve_values = (
     return secrets;
   });
 
-export const workspace = (args: Arguments, log: Log) =>
+export const workspace = (args: Arguments, log: Log, approve?: Approve) =>
   Effect.gen(function* () {
     if (args.action === "help" || args.action === "version") {
       log(args.action === "help" ? usage : "Artisan Passwords 0.1.0");
@@ -184,7 +195,7 @@ export const workspace = (args: Arguments, log: Log) =>
       return 0;
     }
     const upload = items.filter((item) => target.variables.includes(item.variable));
-    const secrets = yield* resolve_values(host, target, args, path, license, upload, log);
+    const secrets = yield* resolve_values(host, target, args, path, license, upload, log, approve);
     if (args.action === "run")
       return yield* execute(args.child, yield* environment(process.env, secrets));
     if (args.action === "grant") {

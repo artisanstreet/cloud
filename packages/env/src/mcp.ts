@@ -6,6 +6,7 @@ import { type Failure, Unavailable } from "@artisanstreet/passwords";
 import { arguments_of } from "./arguments.ts";
 import { request, result } from "./browser.ts";
 import { workspace } from "./workspace.ts";
+import { approval } from "./approval.ts";
 
 const project = {
   project: z.string().max(120).optional(),
@@ -50,6 +51,7 @@ const run = (task: Effect.Effect<string, Failure>, signal: AbortSignal) =>
   );
 
 const command = (
+  server: McpServer,
   verb: "init" | "types" | "status",
   input: {
     project?: string | undefined;
@@ -64,10 +66,7 @@ const command = (
     if (input.file) argv.push("--file=" + input.file);
     const args = yield* arguments_of(argv);
     const messages: string[] = [];
-    yield* workspace(args, (message) => {
-      if (message.includes("#request=")) process.stderr.write(message + "\n");
-      else messages.push(message);
-    });
+    yield* workspace(args, (message) => messages.push(message), approval(server));
     if (verb === "init")
       messages.push(
         "Use artisan-passwords run -- <command> to start the project. Import env from @artisanstreet/env for typed variables.",
@@ -78,13 +77,13 @@ const command = (
 export const serve = Effect.gen(function* () {
   const server = new McpServer({ name: "artisan-passwords", version: "0.1.0" });
   server.registerTool("setup_passwords", tools.setup_passwords, (input, extra) =>
-    run(command("init", input), extra.signal),
+    run(command(server, "init", input), extra.signal),
   );
   server.registerTool("refresh_password_types", tools.refresh_password_types, (input, extra) =>
-    run(command("types", input), extra.signal),
+    run(command(server, "types", input), extra.signal),
   );
   server.registerTool("passwords_status", tools.passwords_status, (input, extra) =>
-    run(command("status", input), extra.signal),
+    run(command(server, "status", input), extra.signal),
   );
   server.registerTool(
     "request_browser_fill",

@@ -25,6 +25,8 @@ const label = Schema.String.check(
 export const Intent = Schema.TaggedUnion({
   Device: { id: uuid, label },
   Unlock: { id: uuid, recipient: encoded(2091, 2091), proof: fingerprint, issued: Schema.Int },
+  Handoff: { application: fingerprint },
+  Delivery: { handoff: fingerprint, body: encoded(38, 256) },
   Code: {
     id: uuid,
     recipient: encoded(2091, 2091),
@@ -51,7 +53,7 @@ export const Intent = Schema.TaggedUnion({
   },
 });
 export type Intent = typeof Intent.Type;
-export const { Device, Unlock, Environment, Website, Code } = Intent.cases;
+export const { Device, Unlock, Environment, Website, Code, Handoff, Delivery } = Intent.cases;
 export type Request = {
   readonly exchange: Exchange;
   readonly intent: Intent;

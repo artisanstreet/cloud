@@ -4,6 +4,7 @@
   import { activity, candidate, code_policy, complete, follows } from "@artisanstreet/passwords/agent"
   import { type Secret, denied, invalid, owner_of, description, member_role } from "@artisanstreet/passwords"
   import { verify_request, approve_unlock } from "@artisanstreet/passwords/unlock"
+  import {connect,match_code,receive_project} from "@artisanstreet/passwords/handoff"
   import { lookup, approve_device, type Request } from "@artisanstreet/passwords/exchange"
   import { prepare, private_project, staging, preview } from "@artisanstreet/passwords/provision"
   import { environment_secrets } from "@artisanstreet/passwords/project"
@@ -52,9 +53,28 @@
   const plan = $derived(local && request?.intent._tag === "Environment" ? preview(local,request.intent,uploaded) : null)
   const ongoing = $derived(plan?.ongoing && local && owner_of(local.packet.access) === session.user.profile.id)
   const blocked = $derived((request?.intent._tag === "Environment" && !plan?.valid) || (request?.intent._tag === "Website" && !chosen))
+  let comparison=$state("")
   const load = Effect.gen(function* () {
     if (!connection) return yield* denied("Connect to Artisan Street to review this request.")
-    const next = yield* lookup(desk.platform.api,connection,text)
+    let next = yield* lookup(desk.platform.api,connection,text)
+    if(next.intent._tag==="Delivery")return yield* denied("Start setup from your agent.")
+    if(next.intent._tag==="Handoff"){
+      if(desk.platform.popup)return yield* denied("Open this approval in a full Passwords window.")
+      const link=connection
+      const approval=yield* connect(desk.platform.api,link,next)
+      const started=desk.page
+      comparison=match_code(approval)
+      next=yield* Effect.gen(function*(){
+        const deadline=Date.now()+300000
+        while(Date.now()<deadline && desk.page===started && desk.current?.preferences.connection?.device===link.device){
+          yield* Effect.sleep(1500)
+          const received=yield* receive_project(desk.platform.api,link,approval)
+          if(received)return received
+        }
+        return yield* denied("The setup request expired. Ask your agent to start again.")
+      }).pipe(Effect.ensuring(Effect.sync(()=>comparison="")))
+      if(desk.page!==started)return
+    }
     const intent = next.intent
     if (intent._tag==="Code") return yield* denied("Review this verification request directly on your phone.")
     if (desk.platform.popup && (intent._tag!=="Website" || desk.website!==intent.site))
@@ -107,7 +127,7 @@
     password = ""
     yield* desk.refresh()
     if (desk.current?.preferences.connection?.device !== link.device || request !== pending || desk.page._tag !== "Request") return
-    if(intent._tag==="Code")return yield* denied("Review this verification request on your phone.")
+    if(intent._tag==="Code" || intent._tag==="Handoff" || intent._tag==="Delivery")return yield* denied("Review this request on the original device.")
     if(intent._tag==="Unlock"){
       const latest=desk.current
       if(!biometric||!latest?.status||!desk.platform.device)return yield* denied("Use biometric verification on your phone.")
@@ -176,6 +196,16 @@
 {#if !connection}
   <Section title="Review request">
     <Row title="Set up sync to approve requests" onclick={() => desk.go(Page.Section({name:"Settings"}))} />
+  </Section>
+{:else if comparison}
+  <Section title="Connect your agent">
+    <Row title="Compare these numbers" detail="Confirm in your agent client only if these numbers match.">
+      <code>{comparison}</code>
+    </Row>
+    <div class="form">
+      <p class="note">You’ll review the project and its variables here before granting access.</p>
+      <div class="actions"><Button onclick={close}>Cancel</Button></div>
+    </div>
   </Section>
 {:else if !request}
   <Section title="Review request">

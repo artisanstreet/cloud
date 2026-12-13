@@ -48,14 +48,8 @@ export const execute = (argv: readonly string[], env: NodeJS.ProcessEnv) =>
     });
   });
 
-export const open_link = (url: string) =>
+const launch = (argv: readonly string[]) =>
   Effect.callback<boolean>((resume) => {
-    const argv =
-      process.platform === "darwin"
-        ? ["open", url]
-        : process.platform === "win32"
-          ? ["rundll32.exe", "url.dll,FileProtocolHandler", url]
-          : ["xdg-open", url];
     const child = spawn(argv[0]!, argv.slice(1), { stdio: "ignore", shell: false });
     child.once("error", () => resume(Effect.succeed(false)));
     child.once("exit", (code) => resume(Effect.succeed(code === 0)));
@@ -65,4 +59,16 @@ export const open_link = (url: string) =>
     }, 1500);
     child.once("close", () => clearTimeout(timer));
     return Effect.sync(() => clearTimeout(timer));
+  });
+
+export const open_link = (url: string) =>
+  Effect.gen(function* () {
+    const windows = ["rundll32.exe", "url.dll,FileProtocolHandler", url];
+    if (process.platform === "darwin") return yield* launch(["open", url]);
+    if (process.platform === "win32") return yield* launch(windows);
+    if (process.env.WSL_INTEROP || process.env.WSL_DISTRO_NAME) {
+      if (yield* launch(["wslview", url])) return true;
+      if (yield* launch(windows)) return true;
+    }
+    return yield* launch(["xdg-open", url]);
   });
