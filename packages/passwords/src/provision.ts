@@ -15,7 +15,7 @@ import type { Api } from "./api.ts";
 import { begin, Environment, decrypt_reply, type Pending, type Request } from "./exchange.ts";
 import { License, approval, open_release } from "./grants.ts";
 import { type Local, type Session, edit, find_vault } from "./session.ts";
-import { owner_of } from "./envelope.ts";
+import { create_vault, owner_of } from "./envelope.ts";
 import {
   type Secret,
   Secret as Variable,
@@ -145,6 +145,31 @@ export const preview = (local: Local, target: Target, items: readonly Secret[]) 
     );
   return { rows, valid, ongoing: valid && rows.every((row) => row.allowed === "Always") };
 };
+
+export const private_project = (
+  session: Session,
+  request: Request,
+  items: readonly Secret[],
+  now: number,
+) =>
+  Effect.gen(function* () {
+    const { intent } = request;
+    if (intent._tag !== "Environment" || !items.length || !session.preferences.connection)
+      return null;
+    const name = intent.project;
+    const duplicate = session.vaults.some(
+      (local) =>
+        environment_secrets(local.vault.entries, intent.project, intent.environment).length > 0,
+    );
+    if (duplicate) return null;
+    const title = session.vaults.some((local) => local.vault.name === name)
+      ? name + " · " + intent.environment
+      : name;
+    const policy = { credentials: "Always" as const, factors: "Never" as const };
+    const vault = yield* create_vault(session.user, title, now, [], policy);
+    const local: Local = { ...vault, base: null };
+    return preview(local, intent, items).valid ? local : null;
+  });
 
 export const prepare = (
   session: Session,

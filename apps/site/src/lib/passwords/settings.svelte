@@ -101,7 +101,7 @@
     </Row>
   {:else if desk.platform.account}
     <Row title="Only on this device" detail="Sign in to sync vaults and link other devices.">
-      {#snippet action()}<a href="/auth?return_to=%2Fpasswords">Sign in</a>{/snippet}
+      {#snippet action()}<Button disabled={desk.busy} onclick={yield* desk.handle(desk.sign_in)}>Sign in</Button>{/snippet}
     </Row>
   {:else}
     <Connect {desk} {session} />

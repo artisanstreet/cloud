@@ -91,6 +91,7 @@ export interface Platform {
   readonly label: string;
   readonly account: boolean;
   readonly archive?: string;
+  readonly toolkit?: string;
   readonly popup?: Browser;
   readonly biometric?: Biometric;
   readonly link: (url: string) => Operation<void>;

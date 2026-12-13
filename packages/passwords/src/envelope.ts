@@ -115,6 +115,7 @@ export const create_vault = (
   name: string,
   at: number,
   entries: Vault["entries"] = [],
+  policy: Access["policy"] = default_policy,
 ) =>
   Effect.gen(function* () {
     const vault = yield* id;
@@ -122,7 +123,7 @@ export const create_vault = (
       vault,
       epoch: 1,
       approvals: [],
-      policy: default_policy,
+      policy,
       members: [{ role: "Owner", profile: user.profile }],
     });
     const certificate = yield* sign(user, "access", describe_access(access));

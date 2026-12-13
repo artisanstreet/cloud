@@ -7,6 +7,7 @@
   import Button from "./ui/button.svelte"
   import Section from "./ui/section.svelte"
   import Row from "./ui/row.svelte"
+  import Project from "./project.svelte"
   import Field from "./ui/field.svelte"
 
   let { desk, local }: { desk: Desk; local: Local } = $props()
@@ -116,12 +117,17 @@
     <Row title="Trash is empty" />
   {:else if desk.category === "Favorites"}
     <Row title="No favorites" detail="Open an item and choose Add to favorites." />
+  {:else if desk.category === "Project secrets"}
+    <Row title="No project secrets" detail="Add a variable here or start from a project folder." />
   {:else if desk.category === "Passkeys"}
     <Row title="No passkeys" detail="Passkeys you create with the Chrome extension appear here." />
   {:else}
     <Row title="No items in this view" />
   {/if}
 </Section>
+{#if desk.category==="Project secrets" && desk.platform.toolkit}
+  <Project {desk} {local} toolkit={desk.platform.toolkit} />
+{/if}
 {#if desk.category === "This website" && desk.website && passkeys}
   {#if suggestions.length}
     <Section title="Autofill">

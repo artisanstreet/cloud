@@ -128,7 +128,12 @@
       <Row title="Restore a backup" detail="Open an encrypted Passwords file." icon="archive" onclick={() => navigate("backup")} />
     </Section>
     {#if desk.platform.account && !desk.account}
-      <div class="controls"><a href="/auth?return_to=%2Fpasswords">Sign in to Artisan Street</a></div>
+      {#if desk.deferred}
+        <p class="note">Sign in and set up sync to review the request in this tab.</p>
+        <div class="controls"><Button disabled={desk.busy} onclick={yield* desk.handle(desk.sign_in)}>Sign in to Artisan Street</Button></div>
+      {:else}
+        <div class="controls"><a href="/auth?return_to=%2Fpasswords">Sign in to Artisan Street</a></div>
+      {/if}
     {:else if desk.account}
       <p class="note">Signed in as {desk.account.email}</p>
     {/if}
@@ -177,7 +182,7 @@
         {/if}
         {#if step === "recover" || step === "backup"}
           {#if step === "recover" && !desk.saved && !desk.account && desk.platform.account}
-            <a href="/auth?return_to=%2Fpasswords">Sign in to recover synced vaults</a>
+            <Button disabled={desk.busy} onclick={yield* desk.handle(desk.sign_in)}>Sign in to recover synced vaults</Button>
           {/if}
           {#if step==="recover" && !desk.saved && !desk.platform.account}
             <p class="note">After entering your key, turn on sync in Settings to download your vaults.</p>

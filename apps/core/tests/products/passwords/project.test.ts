@@ -8,6 +8,8 @@ import {
   request_project,
   request_link,
   prepare,
+  private_project,
+  staging,
   accept,
   refresh_project,
 } from "@artisanstreet/passwords/provision";
@@ -65,6 +67,17 @@ it("keeps uploads encrypted and grants exactly the requested names until withdra
       expect(yield* Effect.flip(prepare(original, id, request, 60, now))).toMatchObject({
         _tag: "Denied",
       });
+      const upload = yield* staging(request);
+      const proposed = yield* private_project(original, request, upload, now);
+      expect(proposed).toBeDefined();
+      const connected = { ...original, vaults: [...original.vaults, proposed!] };
+      const approved = yield* prepare(connected, proposed!.packet.access.vault, request, 60, now);
+      expect(approved.next.vaults[0]).toEqual(local);
+      expect(
+        approved.next.vaults[1]!.vault.grants[0]!.entries.map((entry) => entry.variable),
+      ).toEqual(["SESSION_KEY"]);
+      expect(yield* private_project(approved.next, request, upload, now)).toBeNull();
+      expect(yield* private_project(original, request, [], now)).toBeNull();
       const enabled = yield* edit(
         original,
         id,

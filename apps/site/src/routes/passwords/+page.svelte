@@ -4,6 +4,7 @@
   import { VITE_CORE_API_URL } from "$app/env/public"
   import { api } from "@artisanstreet/passwords/api"
   import { active_account } from "../../lib/account/active.ts"
+  import {version} from "../../../../../packages/env/package.json"
   import App from "../../lib/passwords/app.svelte"
 
   const archive = Object.values(import.meta.glob<string>("../../../../passwords/dist/artisan-passwords-chrome.zip", { eager:true,query:"?url",import:"default" }))[0]
@@ -11,6 +12,7 @@
   const platform = {
     api: api(import.meta.env.DEV ? location.origin : VITE_CORE_API_URL, fetch.bind(window), Option.getOrUndefined(account)),
     account: true,
+    toolkit: location.origin + "/downloads/artisanstreet-env-"+version+".tgz",
     ...(archive ? {archive} : {}),
     site: location.origin,
     clear_authorization: () => { void goto(location.pathname, { shallow: true, replace: true }) },

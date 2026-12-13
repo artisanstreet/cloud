@@ -1,6 +1,7 @@
 import { Effect, Option } from "effect";
 import {
   Crypto,
+  Invalid,
   type Change,
   type Access,
   type Failure,
@@ -40,6 +41,24 @@ import * as Phone from "@artisanstreet/passwords/unlock";
 import { copy, read, read_unlock, save_unlock, store, download } from "./storage.ts";
 import { Page, type Category } from "./navigation.ts";
 
+const resume_key = "artisan.passwords.approval";
+
+const resume = Effect.try(() => {
+  const raw = sessionStorage.getItem(resume_key);
+  sessionStorage.removeItem(resume_key);
+  if (!raw) return null;
+  const [expires, reference] = raw.split(":");
+  if (
+    !reference ||
+    !expires ||
+    !Number.isSafeInteger(Number(expires)) ||
+    Number(expires) <= Date.now() ||
+    Number(expires) > Date.now() + 300000
+  )
+    return null;
+  return reference_from(reference);
+}).pipe(Effect.orElseSucceed(() => null));
+
 export class Desk {
   readonly platform: Platform;
   readonly selected = $state({ id: "" });
@@ -49,6 +68,7 @@ export class Desk {
     request: import("@artisanstreet/passwords/passkey").Ceremony;
   } | null>(null);
   saved = $state.raw<Snapshot | null>(null);
+  deferred = $state<string | null>(null);
   browser_request = $state<string | null>(null);
   tickets = $state.raw<readonly import("@artisanstreet/passwords/agent").Ticket[]>([]);
   device_key = $state.raw<Phone.Local | null>(null);
@@ -184,8 +204,13 @@ export class Desk {
     this.dark = selected ? selected === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
     yield* this.handle(
       Effect.gen({ self: this }, function* () {
-        if (this.platform.account)
-          this.authorization = Option.getOrNull(authorization_from(new URL(location.href)));
+        if (this.platform.account) {
+          const url = new URL(location.href);
+          this.authorization = Option.getOrNull(authorization_from(url));
+          this.deferred =
+            reference_from(url.hash) ??
+            (url.searchParams.get("resume") === "1" ? yield* resume : null);
+        }
         this.saved = yield* read;
         if (this.saved && !this.platform.device) {
           const local = yield* read_unlock.pipe(Effect.orElseSucceed(() => null));
@@ -265,8 +290,24 @@ export class Desk {
     yield* this.platform.memory.retain(current, this.last_input).pipe(Effect.ignore);
   });
 
+  sign_in = Effect.gen({ self: this }, function* () {
+    const reference = reference_from(location.hash) ?? this.deferred;
+    if (reference)
+      yield* Effect.try({
+        try: () =>
+          sessionStorage.setItem(resume_key, String(Date.now() + 300000) + ":" + reference),
+        catch: () =>
+          new Invalid({
+            message: "Allow session storage or sign in first and reopen the request link.",
+          }),
+      });
+    const path = reference ? "/passwords?resume=1" : "/passwords";
+    window.location.assign("/auth?return_to=" + encodeURIComponent(path));
+  });
+
   open_request = () => {
     const reference = reference_from(window.location.hash);
+    this.deferred = reference;
     if (this.current && reference) this.go(Page.Request({ reference }));
   };
 
@@ -463,7 +504,7 @@ export class Desk {
           yield* this.persist(latest, false);
       }
       if (this.generation !== this.started) return;
-      const request = reference_from(window.location.hash);
+      const request = reference_from(window.location.hash) ?? this.deferred;
       if (request) this.go(Page.Request({ reference: request }));
       else if (
         !latest.preferences.connection &&
@@ -510,7 +551,10 @@ export class Desk {
         const next = { ...session, preferences: { ...session.preferences, connection } };
         yield* this.persist(next).pipe(Effect.tapError(() => revoke));
         yield* this.refresh();
-        if (this.synced) this.notify("Sync is on");
+        if (this.synced) {
+          this.notify("Sync is on");
+          if (this.deferred) this.go(Page.Request({ reference: this.deferred }));
+        }
       }),
     );
 

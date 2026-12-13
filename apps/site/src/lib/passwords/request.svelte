@@ -5,9 +5,9 @@
   import { type Secret, denied, invalid, owner_of, description, member_role } from "@artisanstreet/passwords"
   import { verify_request, approve_unlock } from "@artisanstreet/passwords/unlock"
   import { lookup, approve_device, type Request } from "@artisanstreet/passwords/exchange"
-  import { prepare, staging, preview } from "@artisanstreet/passwords/provision"
+  import { prepare, private_project, staging, preview } from "@artisanstreet/passwords/provision"
   import { environment_secrets } from "@artisanstreet/passwords/project"
-  import type { Session } from "@artisanstreet/passwords/session"
+  import type { Local, Session } from "@artisanstreet/passwords/session"
   import { Page } from "./navigation.ts"
   import type { Desk } from "./desk.svelte.ts"
   import Field from "./ui/field.svelte"
@@ -43,7 +43,9 @@
   })
   const chosen = $derived(accounts.find(value=>value.id===account) ?? (accounts.length===1 ? accounts[0] : undefined))
   let uploaded = $state.raw<readonly Secret[]>([])
-  const local = $derived(desk.vaults.find(vault => vault.packet.access.vault === selected))
+  let proposed=$state.raw<Local|null>(null)
+  const isolated=$derived(!!proposed && proposed.packet.access.vault===selected)
+  const local = $derived(isolated ? proposed:desk.vaults.find(vault => vault.packet.access.vault === selected))
   const plan = $derived(local && request?.intent._tag === "Environment" ? preview(local,request.intent,uploaded) : null)
   const ongoing = $derived(plan?.ongoing && local && owner_of(local.packet.access) === session.user.profile.id)
   const blocked = $derived((request?.intent._tag === "Environment" && !plan?.valid) || (request?.intent._tag === "Website" && !chosen))
@@ -61,17 +63,21 @@
       target_device=(yield* verify_request(session.user,yield* desk.platform.api.status(connection),next,Date.now())).label
     }
     if (intent._tag === "Environment") {
-      const match = desk.vaults.find(vault => environment_secrets(vault.vault.entries,intent.project,intent.environment).length)
+      const matches = desk.vaults.filter(vault => environment_secrets(vault.vault.entries,intent.project,intent.environment).length)
       uploaded = yield* staging(next)
-      selected = match?.packet.access.vault ?? (desk.vaults.length === 1 ? desk.vaults[0]!.packet.access.vault : "")
-      minutes = 0
+      proposed=yield* private_project(session,next,uploaded,Date.now())
+      const suggested=matches.length===1?matches[0]:proposed ?? (desk.vaults.length===1?desk.vaults[0]:null)
+      selected = suggested?.packet.access.vault ?? ""
+      minutes = proposed && selected===proposed.packet.access.vault ? Math.min(intent.duration,480):0
     }
     request = next
   })
   const close = () => {
     if(desk.incoming?.id===request?.exchange.id)desk.incoming=null
     if(desk.browser_request===request?.exchange.id)desk.browser_request=null
-    if (location.hash.startsWith("#request=")) desk.platform.clear_request()
+    desk.deferred=null
+    if (location.search.includes("resume=1")) desk.platform.clear_authorization?.()
+    else if (location.hash.startsWith("#request=")) desk.platform.clear_request()
     desk.list()
   }
   const decide = (approve: boolean, biometric = false) => desk.handle(Effect.gen(function* () {
@@ -132,7 +138,11 @@
       return
     }
     if (!local || !reviewed || target !== selected || reviewed !== local.packet.signature) return yield* invalid("The vault changed during review. Confirm the variables again.")
-    const { next, box } = yield* prepare(desk.current,target,pending,duration,Date.now())
+    const creating=isolated && proposed
+    if(creating && environment_secrets(desk.vaults.flatMap(vault=>vault.vault.entries),intent.project,intent.environment).length)
+      return yield* invalid("This project was added on another device. Open the request again.")
+    const approving=creating?{...desk.current,vaults:[...desk.current.vaults,creating]}:desk.current
+    const { next, box } = yield* prepare(approving,target,pending,duration,Date.now())
     yield* desk.save(next)
     if (!desk.synced || desk.page._tag !== "Request" || !desk.current) return
     yield* remote.decide(link,exchange.id,box)
@@ -214,20 +224,23 @@
       <Row icon="folder-code" title={intent.project} detail={intent.environment} />
       <div class="form">
         <Field label="Vault">
-          <select bind:value={selected}>
+          <select bind:value={selected} disabled={desk.busy} onchange={()=>minutes=0}>
             <option value="">Choose a vault</option>
+            {#if proposed}<option value={proposed.packet.access.vault}>New private vault · {proposed.vault.name}</option>{/if}
             {#each desk.vaults as vault (vault.packet.access.vault)}
               <option value={vault.packet.access.vault}>{vault.vault.name}</option>
             {/each}
           </select>
         </Field>
         <p class="note">The requester supplied the name and thread above. Anyone who can change or run the requesting code may read these values.</p>
-        {#if uploaded.length}<p class="note">New variables will be saved in this vault. Existing values stay unchanged. Everyone in the vault can read imported variables.</p>{/if}
+        {#if isolated}
+          <p class="note">Only you will be a member. This vault allows ongoing credential grants, including for later items. Agents cannot request verification codes here. Your other vaults keep their settings.</p>
+        {:else if uploaded.length}<p class="note">New variables will be saved in this vault. Existing values stay unchanged. Everyone in the vault can read imported variables.</p>{/if}
         {#if intent.duration && ongoing}
           <Field label="Access">
             <select bind:value={minutes} disabled={desk.busy}>
               <option value={0}>This run only</option>
-              {#each Array.from(new Set([15,60,1440,10080,43200,intent.duration])).filter(time => time <= intent.duration) as time (time)}
+              {#each Array.from(new Set([15,60,480,1440,10080,43200,intent.duration])).filter(time => time <= intent.duration).sort((a,b)=>a-b) as time (time)}
                 <option value={time}>Until {new Date(desk.now + time * 60000).toLocaleString([], {dateStyle:"medium",timeStyle:"short"})}</option>
               {/each}
             </select>
