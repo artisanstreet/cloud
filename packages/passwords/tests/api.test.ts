@@ -20,7 +20,7 @@ it("retries interrupted reads and pending checks without repeating rate limits o
         email: "reader@example.org",
       };
       expect(yield* remote.waiting(link, "mailbox")).toEqual([]);
-      yield* Effect.flip(remote.status(link));
+      expect(yield* Effect.flip(remote.status(link))).toHaveProperty("_tag", "Unavailable");
       yield* Effect.flip(remote.decide(link, "reference", null));
       expect((yield* remote.poll("reference", "proof")).response).toBeNull();
       expect(requests).toEqual(["waiting", "waiting", "status", "decide", "poll", "poll"]);

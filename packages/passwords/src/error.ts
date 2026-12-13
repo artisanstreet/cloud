@@ -3,10 +3,11 @@ import { Data, Effect, Schema } from "effect";
 export class Invalid extends Data.TaggedError("Invalid")<{ message: string }> {}
 export class Integrity extends Data.TaggedError("Integrity")<{ message: string }> {}
 export class Denied extends Data.TaggedError("Denied")<{ message: string }> {}
+export class Disconnected extends Data.TaggedError("Disconnected")<{ message: string }> {}
 export class Conflict extends Data.TaggedError("Conflict")<{ message: string }> {}
 export class Unavailable extends Data.TaggedError("Unavailable")<{ message: string }> {}
 
-export type Failure = Invalid | Integrity | Denied | Conflict | Unavailable;
+export type Failure = Invalid | Integrity | Denied | Disconnected | Conflict | Unavailable;
 export type Operation<A> = Effect.Effect<A, Failure>;
 
 export const invalid = (message: string) => Effect.fail(new Invalid({ message }));

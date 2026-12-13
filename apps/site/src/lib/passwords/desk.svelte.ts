@@ -26,6 +26,7 @@ import {
   type Session,
   type Snapshot,
   add_vault,
+  disconnect,
   initial_session,
   snapshot,
   restore,
@@ -367,6 +368,27 @@ export class Desk {
     yield* save_unlock(null).pipe(Effect.ignore);
   });
 
+  disconnect = (session: Session, activate = true) =>
+    Effect.uninterruptible(
+      Effect.gen({ self: this }, function* () {
+        const link = session.preferences.connection;
+        if (!link || (activate && this.current !== session)) return session;
+        const local = disconnect(session);
+        yield* this.persist(local, activate);
+        yield* this.clear_unlock;
+        if (this.platform.agents)
+          yield* this.platform.agents.disconnect(link.device).pipe(Effect.ignore);
+        this.tickets = [];
+        this.browser_request = null;
+        this.phone = null;
+        this.incoming = null;
+        this.code_request = null;
+        this.offline = false;
+        this.conflict = false;
+        return local;
+      }),
+    );
+
   remember_device = (session: Session) =>
     Effect.gen({ self: this }, function* () {
       if (this.platform.device || !session.status) return;
@@ -448,10 +470,12 @@ export class Desk {
       this.last_sync = Date.now();
       const latest = yield* sync(local, this.platform.api, keep_both).pipe(
         Effect.tapError((failure) =>
-          Effect.sync(() => {
-            this.offline = true;
-            this.conflict = failure._tag === "Conflict";
-          }),
+          failure._tag === "Disconnected"
+            ? Effect.asVoid(this.disconnect(local))
+            : Effect.sync(() => {
+                this.offline = true;
+                this.conflict = failure._tag === "Conflict";
+              }),
         ),
       );
       if (this.current !== local) return;
@@ -492,12 +516,20 @@ export class Desk {
         this.last_sync = Date.now();
         latest = yield* sync(session, this.platform.api).pipe(
           Effect.catch((failure) =>
-            Effect.sync(() => {
-              this.offline = true;
-              this.error = failure.message;
-              this.conflict = failure._tag === "Conflict";
-              return session;
-            }),
+            failure._tag === "Disconnected"
+              ? this.disconnect(session, false).pipe(
+                  Effect.tap(() =>
+                    Effect.sync(() => {
+                      this.error = failure.message;
+                    }),
+                  ),
+                )
+              : Effect.sync(() => {
+                  this.offline = true;
+                  this.error = failure.message;
+                  this.conflict = failure._tag === "Conflict";
+                  return session;
+                }),
           ),
         );
         if (

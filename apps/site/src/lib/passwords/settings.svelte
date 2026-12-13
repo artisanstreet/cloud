@@ -42,9 +42,7 @@
     yield* desk.platform.api.revoke(link,id)
     revoking = ""
     if (id === link.device) {
-      yield* desk.persist({ ...session, status:null, preferences:{...session.preferences, connection:null} })
-      yield* desk.clear_unlock
-      desk.offline = false
+      yield* desk.disconnect(session)
     } else yield* desk.refresh()
     desk.notify("Device disconnected")
   }))

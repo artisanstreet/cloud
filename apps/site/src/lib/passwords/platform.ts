@@ -38,6 +38,7 @@ import type { Request } from "@artisanstreet/passwords/exchange";
 
 export interface Agents {
   readonly list: Operation<readonly Ticket[]>;
+  readonly disconnect: (device: string) => Operation<void>;
   readonly remove: (id: string) => Operation<void>;
   readonly fill: (
     request: Request,

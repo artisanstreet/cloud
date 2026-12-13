@@ -174,7 +174,7 @@ it("expires pending prompts, handles declines and permits one phone reset only a
   expect((await login.finalize({ recoveryCode: recovery })).status).toBe(200);
   expect(await Effect.runPromise(Effect.flip(remote.status(device)))).toHaveProperty(
     "_tag",
-    "Denied",
+    "Disconnected",
   );
   const replacement = await replace_phone();
   expect((await phone()).device).toBeNull();

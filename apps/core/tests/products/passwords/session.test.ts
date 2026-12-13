@@ -12,6 +12,7 @@ import {
 import {
   add_vault,
   backup,
+  disconnect,
   remove_vault,
   sync,
   snapshot,
@@ -101,7 +102,13 @@ it("enrolls an identity, pairs a browser, syncs offline changes and preserves co
         ),
       ).toBe(true);
       yield* client.revoke(connection, linked.connection.device);
-      expect(yield* Effect.flip(sync(other, client))).toMatchObject({ _tag: "Denied" });
+      const updated = yield* edit(other, id, note("Kept through revocation"), 4);
+      expect(yield* Effect.flip(sync(updated, client))).toMatchObject({ _tag: "Disconnected" });
+      const local = yield* restore(linked.user, yield* snapshot(disconnect(updated)));
+      expect(local.preferences.connection).toBeNull();
+      expect(local.vaults[0]!.vault.entries[0]!.fields.title).toBe("Kept through revocation");
+      expect(local.vaults[0]!.base).toEqual(other.vaults[0]!.base);
+      expect(yield* Effect.flip(sync(local, client))).toMatchObject({ _tag: "Denied" });
     }),
   );
   await rig.db.close();

@@ -80,6 +80,12 @@ export const agents: Agents = {
     const tab = yield* active;
     return (yield* all).filter((item) => item.tab === tab?.id && item.grant.expires > Date.now());
   }),
+  disconnect: (device) =>
+    exclusive(
+      Effect.gen(function* () {
+        for (const item of yield* all) if (item.grant.device === device) yield* remove(item);
+      }),
+    ),
   remove: (id) =>
     exclusive(
       Effect.gen(function* () {

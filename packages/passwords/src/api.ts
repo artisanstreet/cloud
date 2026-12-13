@@ -2,7 +2,16 @@ import { Effect, Redacted, Schedule, Schema } from "effect";
 import { Box, Public, encoded, fingerprint, id, sign, token, type Identity } from "./crypto.ts";
 import { Release } from "./grants.ts";
 import { Packet } from "./envelope.ts";
-import { Conflict, Denied, Invalid, Unavailable, decode, denied, integrity } from "./error.ts";
+import {
+  Conflict,
+  Denied,
+  Disconnected,
+  Invalid,
+  Unavailable,
+  decode,
+  denied,
+  integrity,
+} from "./error.ts";
 import { counter, uuid } from "./model.ts";
 import { digest, enrollment, link_id, request_id } from "./protocol.ts";
 
@@ -205,6 +214,13 @@ export const api = (origin: string, transport: Transport, selected_account?: str
             }),
           )
         : send_request;
+      if (path === "status" && response.status === 401)
+        return yield* Effect.fail(
+          new Disconnected({
+            message:
+              "Sync access ended on this device. Your local vaults are still here. Reconnect in Settings.",
+          }),
+        );
       if (!response.ok) return yield* Effect.fail(failure(response.status));
       const value = yield* Effect.tryPromise({
         try: () => response.json(),

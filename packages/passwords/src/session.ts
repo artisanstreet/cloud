@@ -130,11 +130,15 @@ export const snapshot = (session: Session) =>
     });
   });
 
-export const detached = (session: Session): Session => ({
+export const disconnect = (session: Session): Session => ({
   ...session,
   status: null,
-  preferences: { ...session.preferences, connection: null, applications: [], observations: [] },
+  preferences: { ...session.preferences, connection: null },
 });
+export const detached = (session: Session): Session => {
+  const local = disconnect(session);
+  return { ...local, preferences: { ...local.preferences, applications: [], observations: [] } };
+};
 export const backup = (session: Session) => snapshot(detached(session));
 
 export const preferences_of = (user: Identity, stored: Snapshot) =>
