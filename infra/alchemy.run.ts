@@ -147,6 +147,7 @@ const stack_program = Effect.gen(function* () {
     memo: {
       include: [
         "**/*",
+        "../../LICENSE",
         "../../packages/ui/src/**/*",
         "../../packages/core-client/src/**/*",
         "../../packages/passwords/src/**/*",

@@ -1,4 +1,5 @@
-export const words = `abacus abdomen abdominal abide abiding ability ablaze able abnormal abrasion
+export const wordlist = () =>
+  `abacus abdomen abdominal abide abiding ability ablaze able abnormal abrasion
 abrasive abreast abridge abroad abruptly absence absentee absently absinthe absolute
 absolve abstain abstract absurd accent acclaim acclimate accompany account accuracy
 accurate accustom acetone achiness aching acid acorn acquaint acquire acre

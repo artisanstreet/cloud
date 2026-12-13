@@ -13,6 +13,22 @@ export default defineConfig(({ mode }) => {
     plugins: [
       ...effect(),
       svelte({ compilerOptions: { experimental: { async: true } } }),
+      {
+        name: "passwords-notices",
+        apply: "build",
+        generateBundle() {
+          const documents = [
+            "../../LICENSE",
+            "../site/static/passwords-notices.txt",
+            "../site/src/lib/assets/tabler/LICENSE",
+          ];
+          this.emitFile({
+            type: "asset",
+            fileName: "NOTICES.txt",
+            source: documents.map((path) => readFileSync(path, "utf8")).join("\n\n"),
+          });
+        },
+      },
       extension && {
         name: "passwords-chrome-archive",
         apply: "build",
@@ -35,6 +51,7 @@ export default defineConfig(({ mode }) => {
     ],
     resolve: { dedupe: ["svelte", "effect", "svelte-effect-runtime"] },
     build: {
+      license: { fileName: "licenses.txt" },
       target: "es2024",
       outDir: extension ? "dist/chrome" : "dist/client",
       emptyOutDir: true,

@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { invalid } from "./error.ts";
-import { words } from "./words.ts";
+import { wordlist } from "./words.ts";
 
 const lower = "abcdefghijkmnopqrstuvwxyz";
 const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -28,9 +28,10 @@ export const passphrase = (length = 8, separator: Separator = " ") =>
   Effect.gen(function* () {
     if (!Number.isInteger(length) || length < 6 || length > 12)
       return yield* invalid("Use between 6 and 12 words.");
-    return yield* Effect.sync(() =>
-      Array.from({ length }, () => words[choose(words.length)]!).join(separator),
-    );
+    return yield* Effect.sync(() => {
+      const words = wordlist();
+      return Array.from({ length }, () => words[choose(words.length)]!).join(separator);
+    });
   });
 
 export const generate = (recipe: Recipe = strong) =>

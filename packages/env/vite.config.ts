@@ -3,6 +3,7 @@ import { defineConfig } from "vite-plus";
 
 export default defineConfig({
   build: {
+    license: { fileName: "licenses.txt" },
     target: "es2024",
     lib: { entry: { index: "src/index.ts", cli: "src/cli.ts" }, formats: ["es"] },
     rolldownOptions: {

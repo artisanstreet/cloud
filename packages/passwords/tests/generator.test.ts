@@ -1,9 +1,10 @@
 import { Effect } from "effect";
 import { expect, it, vi } from "vitest";
 import { generate, passphrase } from "../src/generator.ts";
-import { words } from "../src/words.ts";
+import { wordlist } from "../src/words.ts";
 
 it("discards incomplete ranges before word selection and preserves independent repeats", () => {
+  const words = wordlist();
   const stream = [65535, 62207, 62208, 0, 1, 2, 2, 3];
   using random = vi.spyOn(crypto, "getRandomValues").mockImplementation((array) => {
     const value = stream.shift();
