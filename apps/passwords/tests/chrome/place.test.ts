@@ -53,3 +53,34 @@ it("checks a changed destination again after the username input event", () => {
   expect(place(location.origin, login)).toBe("mismatch");
   expect(values()[1]).toBe("");
 });
+
+it("excludes payment fields and disguised second factors from login matching", () => {
+  document.body.innerHTML =
+    '<form><input autocomplete="cc-number"><input type="password" name="cvv"><input type="password" autocomplete="cc-csc"><input type="password" name="otp"></form>';
+  expect(place(location.origin, login)).toBe("missing");
+  expect(values()).toEqual(["", "", "", ""]);
+  expect(place(location.origin, factor)).toBe("filled");
+  expect(values()).toEqual(["", "", "", factor.code]);
+});
+
+it("fills a single contiguous group of code fields and ignores a zero-size password", () => {
+  document.body.innerHTML =
+    '<form><input type="password">' +
+    '<input inputmode="numeric" maxlength="1" autocomplete="one-time-code">'.repeat(6) +
+    "</form>";
+  vi.mocked(HTMLInputElement.prototype.getClientRects).mockImplementation(function (
+    this: HTMLInputElement,
+  ) {
+    return [new DOMRect(0, 0, this.type === "password" ? 0 : 24, 20)] as unknown as DOMRectList;
+  });
+  expect(place(location.origin, login)).toBe("missing");
+  expect(place(location.origin, factor)).toBe("filled");
+  expect(values()).toEqual(["", ...factor.code]);
+});
+
+it("rechecks the password field type after a site processes the username", () => {
+  document.body.innerHTML = '<form><input name="login"><input type="password"></form>';
+  inputs()[0]!.addEventListener("input", () => (inputs()[1]!.type = "text"));
+  expect(place(location.origin, login)).toBe("mismatch");
+  expect(values()[1]).toBe("");
+});

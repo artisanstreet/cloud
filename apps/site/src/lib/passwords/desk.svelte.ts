@@ -34,7 +34,7 @@ import {
   trusted,
   changed,
 } from "@artisanstreet/passwords/session";
-import type { Platform } from "./platform.ts";
+import type { Platform, SiteFields } from "./platform.ts";
 import { waiting_for_approval } from "@artisanstreet/passwords/agent";
 import * as Phone from "@artisanstreet/passwords/unlock";
 import { copy, read, read_unlock, save_unlock, store, download } from "./storage.ts";
@@ -65,6 +65,7 @@ export class Desk {
   conflict = $state(false);
   offline = $state(false);
   website = $state<string | null>(null);
+  site_fields = $state.raw<SiteFields | null>(null);
   page = $state.raw<Page>(Page.List());
   category = $state<Category>("All items");
   query = $state("");
@@ -197,6 +198,10 @@ export class Desk {
         }
         if (this.platform.popup) {
           this.website = yield* this.platform.popup.page;
+          if (this.website)
+            this.site_fields = yield* this.platform.popup
+              .inspect(this.website)
+              .pipe(Effect.orElseSucceed(() => null));
           this.category = "This website";
         }
         if (this.platform.device) {

@@ -20,15 +20,32 @@
     yield* passkeys.start(desk.website)
     armed = true
   })
-  const entries = $derived.by(() => {
-    const all = local.vault.entries
-    if (desk.category === "This website") return search(matching(all, desk.website ?? ""), desk.query)
-    return search(all.filter(entry =>
+  const across=$derived(desk.category==="This website" || !!desk.query.trim())
+  const collect=(vault:Local,items:readonly Entry[])=>items.map(entry=>({vault,entry,id:vault.packet.access.vault+"/"+entry.id}))
+  const entries = $derived((across?desk.vaults:[local]).flatMap(vault=>{
+    const all = vault.vault.entries
+    if (desk.category === "This website") return collect(vault,search(matching(all, desk.website ?? ""), desk.query))
+    return collect(vault,search(all.filter(entry =>
       (desk.category === "Trash") === (entry.trashed !== null) &&
       (desk.category !== "Favorites" || entry.favorite) &&
       (!kind || entry.fields.content._tag === kind)
-    ), desk.query)
-  })
+    ), desk.query))
+  }))
+  const show=(vault:Local,entry:Entry)=>{
+    desk.selected.id=vault.packet.access.vault
+    desk.go(Page.Item({id:entry.id}))
+  }
+  let confirming=$state("")
+  const suggestions=$derived(desk.vaults.flatMap(vault=>collect(vault,vault.vault.entries.filter(entry=>{
+    const type=entry.fields.content._tag
+    return !entry.trashed && ((type==="Identity" && desk.site_fields?.identity) || (type==="Card" && desk.site_fields?.card))
+  }))))
+  const details=(entry:Entry)=>desk.handle(Effect.gen(function*(){
+    if(!popup || !desk.website)return
+    yield* popup.details(desk.website,entry.fields.content)
+    confirming=""
+    desk.notify(entry.fields.content._tag==="Card"?"Card filled":"Identity filled")
+  }))
   const add = (kind: Kind = "Login") => desk.go(Page.Form({ kind, id: null }))
   const fill = (entry: Entry, action: "login" | "factor") => desk.handle(Effect.gen(function* () {
     if (!popup || !desk.website) return
@@ -45,10 +62,11 @@
   }
 </script>
 
-{#snippet result(entry: Entry)}
+{#snippet result(entry: Entry,vault:Local)}
   {@const content = entry.fields.content}
   {@const copy = quick(content)}
-  <Row icon={icons[content._tag]} title={entry.fields.title} detail={description(content)} onclick={() => desk.go(Page.Item({id:entry.id}))}>
+  {@const label=across && desk.vaults.length>1 ? description(content)+" · "+vault.vault.name : description(content)}
+  <Row icon={icons[content._tag]} title={entry.fields.title} detail={label} onclick={() => show(vault,entry)}>
     {#snippet action()}
       {#if !entry.trashed}
         {#if desk.category === "This website" && content._tag === "Login"}
@@ -60,7 +78,7 @@
           <Button tone="quiet" icon="copy" title={copy.title} aria-label={copy.title + " for " + entry.fields.title} onclick={yield* desk.copy(copy.value)} />
         {/if}
       {/if}
-      <Button tone="quiet" icon="chevron-right" aria-label={"Open " + entry.fields.title} onclick={() => desk.go(Page.Item({ id:entry.id }))} />
+      <Button tone="quiet" icon="chevron-right" aria-label={"Open " + entry.fields.title} onclick={() => show(vault,entry)} />
     {/snippet}
   </Row>
 {/snippet}
@@ -81,8 +99,8 @@
     <Row icon="download" title="Import a .env file" onclick={() => desk.go(Page.Section({name:"Import & export"}))} />
   {/if}
   {#if entries.length}
-    {#each entries as entry (entry.id)}
-      {@render result(entry)}
+    {#each entries as choice (choice.id)}
+      {@render result(choice.entry,choice.vault)}
     {/each}
   {:else if desk.query}
     <Row title="No matching items" detail="Try another name, website, username or tag.">
@@ -105,6 +123,24 @@
   {/if}
 </Section>
 {#if desk.category === "This website" && desk.website && passkeys}
+  {#if suggestions.length}
+    <Section title="Autofill">
+      {#each suggestions as choice (choice.id)}
+        {@const content=choice.entry.fields.content}
+        <Row icon={icons[content._tag]} title={choice.entry.fields.title}
+          detail={description(content)+" · "+choice.vault.vault.name} onclick={()=>confirming=choice.id} />
+        {#if confirming===choice.id}
+          <div class="form">
+            <p class="note">Fill {content._tag==="Card"?"payment details, including the security code":"identity and address fields"} on {desk.website}?</p>
+            <div class="actions">
+              <Button disabled={desk.busy} tone="quiet" onclick={()=>confirming=""}>Cancel</Button>
+              <Button disabled={desk.busy} tone="horizon" onclick={yield* details(choice.entry)}>{content._tag==="Card"?"Fill card":"Fill identity"}</Button>
+            </div>
+          </div>
+        {/if}
+      {/each}
+    </Section>
+  {/if}
   {#if desk.current?.preferences.connection}
     <Section title="Agent access">
       <Row icon="bot-id" title="Review agent request" detail={desk.browser_request ? "A request is waiting for this sign-in." : "Approve a login or verification code on this tab."} onclick={() => desk.go(Page.Request({reference:desk.browser_request??""}))} />

@@ -17,7 +17,7 @@ export const place = (
     !field.readOnly &&
     !field.closest("[inert],[hidden],[aria-hidden='true']") &&
     field.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
-    field.getClientRects().length > 0;
+    Array.from(field.getClientRects()).some((rect) => rect.width > 0 && rect.height > 0);
   const allowed = (field: HTMLInputElement) => {
     if (!available(field) || location.origin !== expected) return false;
     const form = field.form;
@@ -28,11 +28,33 @@ export const place = (
       return target === null || URL.parse(target, document.baseURI)?.origin === expected;
     });
   };
-  const inputs = Array.from(document.querySelectorAll("input")).filter(available);
+  const payment = (field: HTMLInputElement) =>
+    /(?:^|\s)(?:cc-[\w-]+|transaction-[\w-]+)(?:$|\s)/i.test(field.autocomplete) ||
+    /(?:^|[\s_-])(?:cvv2?|cvc2?|card[-_ ]?code|card[-_ ]?security[-_ ]?code)(?:$|[\s_-])/i.test(
+      [field.name, field.id, field.placeholder, field.getAttribute("aria-label")].join(" "),
+    );
+  const inputs = Array.from(document.querySelectorAll("input")).filter(
+    (field) => available(field) && !payment(field),
+  );
   const autocomplete = (field: HTMLInputElement, name: string) =>
     field.autocomplete?.toLowerCase().split(/\s+/).includes(name);
+  const original = new Map(
+    inputs.map((field) => [
+      field,
+      { form: field.form, type: field.type, autocomplete: field.autocomplete },
+    ]),
+  );
   const assign = (field: HTMLInputElement, value: string) => {
-    if (!allowed(field)) return false;
+    const before = original.get(field);
+    if (
+      !before ||
+      before.form !== field.form ||
+      before.type !== field.type ||
+      before.autocomplete !== field.autocomplete ||
+      payment(field) ||
+      !allowed(field)
+    )
+      return false;
     const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
     if (!set) return false;
     set.call(field, value);
@@ -53,13 +75,17 @@ export const place = (
               [field.name, field.id, field.getAttribute("aria-label"), field.placeholder].join(" "),
             ),
         );
-    const field = choose(possible);
+    const all_cells =
+      possible.length === content.code.length &&
+      possible.every((field) => field.maxLength === 1 && field.form === possible[0]!.form);
+    const field = all_cells ? possible[0] : choose(possible);
     if (!field) return possible.length ? "ambiguous" : "missing";
     if (!allowed(field)) return "mismatch";
     if (field.maxLength !== 1) return assign(field, content.code) ? "filled" : "mismatch";
     const cells = inputs.slice(inputs.indexOf(field), inputs.indexOf(field) + content.code.length);
     if (
       cells.length !== content.code.length ||
+      (possible.length > 1 && !cells.every((cell) => possible.includes(cell))) ||
       !cells.every(
         (cell) =>
           cell.form === field.form &&
@@ -75,7 +101,10 @@ export const place = (
     (field) =>
       field.type === "password" &&
       !autocomplete(field, "new-password") &&
-      !autocomplete(field, "one-time-code"),
+      !autocomplete(field, "one-time-code") &&
+      !/(?:^|[\s_-])(?:otp|totp|2fa|security[-_ ]?code|verification[-_ ]?code)(?:$|[\s_-])/i.test(
+        [field.name, field.id, field.placeholder].join(" "),
+      ),
   );
   const current = passwords.filter((field) => autocomplete(field, "current-password"));
   const password = choose(current.length ? current : passwords);

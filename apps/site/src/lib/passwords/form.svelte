@@ -1,7 +1,7 @@
 <script lang="ts" effect>
   import { untrack } from "svelte"
   import { Effect, Schema } from "effect"
-  import { Change, generate, strong, type Entry } from "@artisanstreet/passwords"
+  import { Change, generate, strong, origin, type Entry } from "@artisanstreet/passwords"
   import type { Desk } from "./desk.svelte.ts"
   import { draft, contacts, contact_names, to_fields } from "./draft.ts"
   import { Page, type Kind, kinds, filter } from "./navigation.ts"
@@ -31,23 +31,35 @@
     form.attachments.push({ name: file.name, data: Schema.encodeSync(Schema.Uint8ArrayFromBase64)(bytes) })
     input.value = ""
   }))
-  const save = Effect.gen(function* () {
+  const register=$derived(!entry && form.kind==="Login" && desk.site_fields?.signup && desk.website && origin(form.website)===desk.website)
+  const save = (fill:boolean) => desk.handle(Effect.gen(function* () {
     const fields = yield* to_fields($state.snapshot(form), entry?.fields)
     const change = entry ? Change.Edit({id:entry.id,fields}) : Change.Add({fields:[fields]})
-    yield* desk.update(change, undefined, back())
+    const source=desk.page
+    yield* desk.update(change)
+    if(desk.page!==source || !desk.current)return
+    if(fill && desk.platform.popup && desk.website && fields.content._tag==="Login"){
+      yield* desk.platform.popup.details(desk.website,fields.content).pipe(Effect.catch(failure=>Effect.sync(()=>{
+        desk.error="Login saved. "+failure.message
+      })))
+    }
+    if(desk.page===source)desk.page=back()
     if (!entry) {
       desk.query = ""
       if (desk.category === "Favorites" || (filter[desk.category] && filter[desk.category] !== form.kind)) desk.category = "All items"
     }
-    desk.notify(entry ? "Changes saved" : "Item saved")
-  })
+    if(!desk.error)desk.notify(fill ? "Login saved and filled" : entry ? "Changes saved" : "Item saved")
+  }))
 </script>
 
-<Section title={entry ? entry.fields.title : "New item"}>
-  {#snippet actions()}
+{#snippet actions()}
     <Button disabled={desk.busy} onclick={() => desk.go(back())}>Cancel</Button>
-    <Button tone="horizon" disabled={desk.busy} onclick={yield* desk.handle(save)}>Save</Button>
-  {/snippet}
+    <Button tone={register?"secondary":"horizon"} disabled={desk.busy} onclick={yield* save(false)}>Save</Button>
+    {#if register}
+      <Button tone="horizon" disabled={desk.busy || !form.password} onclick={yield* save(true)}>Save and fill</Button>
+    {/if}
+{/snippet}
+<Section title={entry ? entry.fields.title : "New item"} {actions}>
   <div class="form">
     {#if !entry}
       <Field label="Item type">
@@ -125,6 +137,5 @@
   </div>
 </Section>
 <div class="actions">
-  <Button disabled={desk.busy} onclick={() => desk.go(back())}>Cancel</Button>
-  <Button tone="horizon" disabled={desk.busy} onclick={yield* desk.handle(save)}>Save</Button>
+  {@render actions()}
 </div>

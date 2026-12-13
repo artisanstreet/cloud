@@ -1,8 +1,16 @@
 import type { Session } from "@artisanstreet/passwords/session";
-import type { Crypto, Operation, Entry } from "@artisanstreet/passwords";
+import type { Crypto, Operation, Entry, Content } from "@artisanstreet/passwords";
 import type { Api } from "@artisanstreet/passwords/api";
 
+export interface SiteFields {
+  readonly signup: boolean;
+  readonly identity: boolean;
+  readonly card: boolean;
+}
+
 export interface Browser {
+  readonly inspect: (page: string) => Operation<SiteFields | null>;
+  readonly details: (page: string, content: Content) => Operation<void>;
   readonly page: Operation<string | null>;
   readonly sync: Operation<void>;
   readonly expand: Operation<void>;

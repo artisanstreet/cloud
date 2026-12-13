@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import { type Entry, Unavailable, denied, invalid, origin, totp } from "@artisanstreet/passwords";
 import type { Browser } from "../../../site/src/lib/passwords/platform.ts";
+import { Details, to_details, place_details } from "./details.ts";
 import { Fill, place } from "./place.ts";
 
 const blocked = () =>
@@ -63,7 +64,46 @@ export const fill_tab = (
     }
   });
 
+const details = (site: string, content: Details) =>
+  Effect.gen(function* () {
+    const tab = yield* active;
+    if (!tab || tab.origin !== site) return yield* denied("Switch back to the matching website.");
+    const [result] = yield* Effect.tryPromise({
+      try: () =>
+        chrome.scripting.executeScript({
+          target: { tabId: tab.id, frameIds: [0] },
+          world: "ISOLATED",
+          func: place_details,
+          args: [site, content],
+        }),
+      catch: blocked,
+    });
+    return result?.result;
+  });
+
 export const browser: Browser = {
+  inspect: (site) =>
+    Effect.map(details(site, Details.cases.Inspect.make({})), (result) =>
+      typeof result === "object" ? result : null,
+    ),
+  details: (site, content) =>
+    Effect.gen(function* () {
+      if (content._tag === "Login" && origin(content.website) !== site)
+        return yield* denied("Open the exact website saved with this login.");
+      const data = to_details(content);
+      if (!data) return yield* invalid("Select an address, card or new login.");
+      const result = yield* details(site, data);
+      switch (result) {
+        case "filled":
+          return;
+        case "ambiguous":
+          return yield* invalid("Select the form to fill before opening Passwords.");
+        case "mismatch":
+          return yield* denied("This form has changed or submits to another website.");
+        default:
+          return yield* invalid("No matching fields are visible on this page.");
+      }
+    }),
   page: Effect.map(active, (tab) => tab?.origin ?? null),
   sync: Effect.asVoid(
     Effect.tryPromise({
