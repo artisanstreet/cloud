@@ -133,20 +133,40 @@ export const environment_file = (
     return { path, raw, filename, names: [] as readonly string[] };
   });
 
-export const declare = (root: string, secrets: readonly Secret[]) =>
+export const declare = (
+  root: string,
+  secrets: readonly Secret[],
+  mode: "write" | "check" = "write",
+) =>
   Effect.gen(function* () {
     const source = join(root, "src");
     const src = yield* inspect(source);
     if (src && !src.isDirectory()) return yield* denied("Use a local src directory.");
-    const path = join(src ? source : root, "artisan-env.d.ts");
-    const old = yield* load(path);
+    const plain = join(root, "artisan-env.d.ts");
+    const nested = join(source, "artisan-env.d.ts");
+    const top = yield* load(plain);
+    const below = src ? yield* load(nested) : null;
+    if (top !== null && below !== null)
+      return yield* denied("Keep a single artisan-env.d.ts in the project or its src folder.");
+    const path = src && top === null ? nested : plain;
+    const old = below ?? top;
     const generated = declarations(secrets);
+    if (old?.replaceAll("\r\n", "\n") === generated) return false;
+    if (mode === "check")
+      return yield* denied(
+        "Environment types are out of date. Run pnpm exec artisan-passwords types.",
+      );
     if (
-      old &&
-      !old.startsWith('import "@artisanstreet/env"\n\ndeclare module "@artisanstreet/env" {')
+      old !== null &&
+      !/^import\s+["']@artisanstreet\/env["'];?\s+declare\s+module\s+["']@artisanstreet\/env["']\s*\{\s*interface\s+Environment\s*\{/.test(
+        old,
+      )
     )
       return yield* denied("Move the existing artisan-env.d.ts before generating types.");
-    if (old !== generated) yield* save(path, generated);
+    if (Buffer.byteLength(generated, "utf8") > 1000000)
+      return yield* invalid("Choose fewer variables to keep generated types below 1 MB.");
+    yield* save(path, generated);
+    return true;
   });
 
 export const initialize = (

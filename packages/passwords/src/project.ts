@@ -143,12 +143,13 @@ const type_of = (value: Schema.Json, depth = 0): string => {
   if (value === null) return "null";
   if (Array.isArray(value)) {
     const kinds = new Set(value.map((item) => type_of(item, depth + 1)));
-    return "ReadonlyArray<" + (Array.from(kinds).join(" | ") || "unknown") + ">";
+    return "ReadonlyArray<" + (Array.from(kinds).sort().join(" | ") || "unknown") + ">";
   }
   if (typeof value === "object") {
     return (
       "{ " +
       Object.entries(value)
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
         .map(([name, item]) => "readonly " + JSON.stringify(name) + ": " + type_of(item, depth + 1))
         .join("; ") +
       " }"
@@ -159,7 +160,7 @@ const type_of = (value: Schema.Json, depth = 0): string => {
 
 export const declarations = (items: readonly Secret[]) => {
   const properties = [...items]
-    .sort((a, b) => a.variable.localeCompare(b.variable))
+    .sort((a, b) => (a.variable < b.variable ? -1 : a.variable > b.variable ? 1 : 0))
     .map((item) => {
       const type =
         item.format === "json"

@@ -28,6 +28,8 @@ it("requires an explicit child process and a safe duration", async () => {
     ["run", "pnpm", "test"],
     ["grant", "--output", "outside", "--minutes", "Infinity"],
     ["types", "--remove-source"],
+    ["run", "--check", "--", "node"],
+    ["init", "--skip-types"],
   ]) {
     expect((await Effect.runPromise(Effect.flip(arguments_of(argv))))._tag).toBe("Invalid");
   }

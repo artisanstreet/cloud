@@ -30,6 +30,8 @@ const parse = (argv: readonly string[]) =>
           manual: { type: "boolean" },
           scripts: { type: "string" },
           once: { type: "boolean" },
+          check: { type: "boolean" },
+          "skip-types": { type: "boolean" },
           output: { type: "string", short: "o" },
           "remove-source": { type: "boolean" },
           help: { type: "boolean", short: "h" },
@@ -69,6 +71,9 @@ export const arguments_of = (argv: readonly string[]) =>
       return yield* invalid("File options only apply during init.");
     if (action !== "init" && values.scripts !== undefined)
       return yield* invalid("Use --scripts with init.");
+    if (action !== "types" && values.check) return yield* invalid("Use --check with types.");
+    if (action !== "run" && values["skip-types"])
+      return yield* invalid("Use --skip-types with run.");
     if (action === "grant" && (!values.output || values.once))
       return yield* invalid("Choose a new private grant file with --output.");
     const duration = values.once ? 0 : Number(values.minutes ?? (action === "grant" ? 1440 : 480));
@@ -105,8 +110,8 @@ export const usage = [
   "Artisan Passwords",
   "",
   "  artisan-passwords init [--file .env] [--project name] [--environment Development] [--scripts dev,start]",
-  "  artisan-passwords run [--only KEY,OTHER] [--once] -- <command> [args]",
-  "  artisan-passwords types",
+  "  artisan-passwords run [--only KEY,OTHER] [--once] [--skip-types] -- <command> [args]",
+  "  artisan-passwords types [--check]",
   "  artisan-passwords status",
   "  artisan-passwords grant --minutes 1440 --output <private file outside the project>",
   "  artisan-passwords logout",
@@ -115,6 +120,7 @@ export const usage = [
   "",
   "Without .env or a manifest, setup reads names from .env.example, .env.sample or .env.template. Enter missing values in Passwords. Use --only KEY,OTHER to request specific names.",
   "Setup offers to connect existing dev and start package scripts. Use --scripts none to skip or name up to eight scripts. Restore them with restore-scripts.",
+  "Local runs refresh linked env types. Use types --check to detect stale declarations without rewriting them.",
   "Use --manual to open the private approval link on another device.",
   "Use --agent and --thread to identify the requesting task.",
   "Use init --remove-source only after reviewing the file. It removes an unmodified source after every value is verified.",

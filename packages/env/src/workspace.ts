@@ -127,7 +127,7 @@ const resolve_values = (
 ) =>
   Effect.gen(function* () {
     const workload = process.env.ARTISAN_PASSWORDS_TOKEN;
-    if (workload && args.action !== "init" && args.action !== "grant") {
+    if (workload && args.action !== "init" && args.action !== "grant" && !args.values.once) {
       const response = yield* refresh_project(
         host.remote,
         yield* parse_license(workload.trim()),
@@ -135,7 +135,13 @@ const resolve_values = (
       );
       return { secrets: yield* check_target(target, response.secrets), connect: false };
     }
-    if (license && args.action !== "init" && args.action !== "grant" && !args.values.once) {
+    if (
+      license &&
+      license.expires > Date.now() &&
+      args.action !== "init" &&
+      args.action !== "grant" &&
+      !args.values.once
+    ) {
       const response = yield* refresh_project(host.remote, license, Date.now()).pipe(
         Effect.catchTag("Denied", (error) =>
           Effect.gen(function* () {
@@ -185,7 +191,8 @@ export const workspace = (args: Arguments, log: Log, approve?: Approve) =>
       );
       return 0;
     }
-    const config = yield* configuration(args, root, yield* manifest(root));
+    const linked = yield* manifest(root);
+    const config = yield* configuration(args, root, linked);
     const host = yield* endpoints;
     const source =
       args.action === "init"
@@ -234,8 +241,30 @@ export const workspace = (args: Arguments, log: Log, approve?: Approve) =>
       approve,
       plan?.names ?? [],
     );
-    if (args.action === "run")
+    if (args.action === "run") {
+      const complete =
+        linked &&
+        linked.project === target.project &&
+        linked.environment === target.environment &&
+        linked.variables.length === secrets.length &&
+        linked.variables.every((name) => secrets.some((item) => item.variable === name));
+      if (
+        complete &&
+        !args.values["skip-types"] &&
+        !args.values.once &&
+        !process.env.CI &&
+        !process.env.ARTISAN_PASSWORDS_TOKEN
+      ) {
+        if (yield* declare(root, secrets))
+          log("Updated artisan-env.d.ts for the current variable types.");
+      }
       return yield* execute(args.child, yield* environment(process.env, secrets));
+    }
+    if (args.action === "types" && args.values.check) {
+      yield* declare(root, secrets, "check");
+      log("Environment types are up to date.");
+      return 0;
+    }
     if (args.action === "grant") {
       log("Private workload grant saved. Use it as ARTISAN_PASSWORDS_TOKEN.");
       return 0;

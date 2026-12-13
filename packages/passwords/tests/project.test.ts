@@ -46,7 +46,7 @@ it("extracts complete names, literal dollars and nested types without emitting v
       ]);
       const types = declarations(items);
       expect(types).toContain('"DATABASE_URL": string');
-      expect(types).toContain('"metadata": { readonly "token": string; readonly "retry": number }');
+      expect(types).toContain('"metadata": { readonly "retry": number; readonly "token": string }');
       expect(types).not.toContain("private");
       expect(
         yield* Effect.flip(dotenv("NODE_OPTIONS=debug", "Cloud", "Development")),
