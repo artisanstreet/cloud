@@ -286,3 +286,12 @@ create index passwords_releases_vault on passwords_releases (vault_id);
 
 create index passwords_exchanges_pending on passwords_exchanges (recipient, expires_at)
 where response is null and not revoked;
+
+create table passwords_links (
+  id text primary key,
+  account_id text not null references accounts (id) on delete cascade,
+  label text not null,
+  expires_at timestamptz not null
+);
+
+create index passwords_links_expiry on passwords_links (expires_at);

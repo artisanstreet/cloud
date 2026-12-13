@@ -4,6 +4,7 @@ import type { Api } from "@artisanstreet/passwords/api";
 
 export interface Browser {
   readonly page: Operation<string | null>;
+  readonly sync: Operation<void>;
   readonly expand: Operation<void>;
   readonly fill: (page: string, entry: Entry, action: "login" | "factor") => Operation<void>;
 }
@@ -73,6 +74,7 @@ export interface Platform {
   readonly memory?: Memory;
   readonly api: Api;
   readonly site: string;
+  readonly clear_authorization?: () => void;
   readonly clear_request: () => void;
   readonly label: string;
   readonly account: boolean;

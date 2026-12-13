@@ -33,6 +33,16 @@ export const Enroll = Schema.Struct({
   credential_hash: fingerprint,
   signature,
 });
+export const Authorization = Schema.Struct({ id: fingerprint, label });
+export const Linking = Schema.Struct({
+  device: uuid,
+  label,
+  credential_hash: fingerprint,
+  profile_id: fingerprint,
+  verifier: fingerprint,
+});
+export const Approval = Schema.Struct({ account: Schema.NullOr(Account) });
+export const Connect = Schema.Struct({ ...Enroll.fields, verifier: fingerprint });
 export const Device = Schema.Struct({
   id: uuid,
   label,

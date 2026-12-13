@@ -20,6 +20,7 @@ import {
   status,
 } from "./devices.ts";
 import { read, write, remove_vault } from "./vaults.ts";
+import { authorize, approved, connect } from "./links.ts";
 import { start, details, decide, poll, release, requests } from "./exchanges.ts";
 
 const account_handler = Effect.gen(function* () {
@@ -30,6 +31,22 @@ const enroll_handler = Effect.gen(function* () {
   const principal = yield* session_for_mutation;
   const input = yield* decode_request(C.Enroll, (yield* read_json_body).json);
   return encode_ok(C.Receipt, yield* register_identity(principal.account_id, input));
+});
+
+const authorize_handler = Effect.gen(function* () {
+  const principal = yield* session_for_mutation;
+  const input = yield* decode_request(C.Authorization, (yield* read_json_body).json);
+  return encode_ok(C.Lookup, yield* authorize(principal.account_id, input));
+});
+
+const approved_handler = Effect.gen(function* () {
+  const input = yield* decode_request(C.Linking, (yield* read_json_body).json);
+  return encode_ok(C.Approval, yield* approved(input, yield* client_ip));
+});
+
+const connect_handler = Effect.gen(function* () {
+  const input = yield* decode_request(C.Connect, (yield* read_json_body).json);
+  return encode_ok(C.Receipt, yield* connect(input, yield* client_ip));
 });
 
 const status_handler = Effect.gen(function* () {
@@ -102,6 +119,9 @@ const poll_handler = Effect.gen(function* () {
 export const router = HttpRouter.empty.pipe(
   register_route(R.passwords_account, account_handler),
   register_route(R.passwords_enroll, enroll_handler),
+  register_route(R.passwords_authorize, authorize_handler),
+  register_route(R.passwords_approved, approved_handler),
+  register_route(R.passwords_connect, connect_handler),
   register_route(R.passwords_status, status_handler),
   register_route(R.passwords_revoke, revoke_handler),
   register_route(R.passwords_profile, profile_handler),

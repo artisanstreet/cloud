@@ -52,5 +52,24 @@ export const valid_signature = (
 export const enrollment = (account: string, device: string, label: string, hash: string) =>
   JSON.stringify([account, device, label, hash]);
 
+export const link_id = (proof: {
+  device: string;
+  label: string;
+  profile_id: string;
+  credential_hash: string;
+  verifier: string;
+}) =>
+  digest(
+    JSON.stringify([
+      suite,
+      "link",
+      proof.device,
+      proof.label,
+      proof.profile_id,
+      proof.credential_hash,
+      proof.verifier,
+    ]),
+  );
+
 export const request_id = (recipient: string, hash: string, intent: string) =>
   digest(JSON.stringify([suite, "exchange", recipient, hash, intent]));

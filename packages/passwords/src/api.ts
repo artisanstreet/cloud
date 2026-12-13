@@ -1,10 +1,10 @@
-import { Effect, Schema } from "effect";
+import { Effect, Redacted, Schema } from "effect";
 import { Box, Public, encoded, fingerprint, id, sign, token, type Identity } from "./crypto.ts";
 import { Release } from "./grants.ts";
 import { Packet } from "./envelope.ts";
 import { Conflict, Denied, Invalid, Unavailable, decode, denied, integrity } from "./error.ts";
 import { counter, uuid } from "./model.ts";
-import { digest, enrollment, request_id } from "./protocol.ts";
+import { digest, enrollment, link_id, request_id } from "./protocol.ts";
 
 export const Account = Schema.Struct({
   id: Schema.String,
@@ -12,6 +12,43 @@ export const Account = Schema.Struct({
   profile_id: Schema.NullOr(fingerprint),
 });
 export type Account = typeof Account.Type;
+export const Client = Schema.Literals([
+  "Android",
+  "iPhone",
+  "Chrome extension",
+  "Artisan Passwords",
+]);
+export const Authorization = Schema.Struct({ id: fingerprint, label: Client });
+export type Authorization = typeof Authorization.Type;
+export const authorization_from = (url: URL) =>
+  Schema.decodeUnknownOption(Authorization)({
+    id: url.searchParams.get("connect"),
+    label: url.searchParams.get("client"),
+  });
+export const authorization_path = (request: Authorization) =>
+  "/passwords?" + new URLSearchParams({ connect: request.id, client: request.label });
+export const link = (user: Identity, label: string) =>
+  Effect.gen(function* () {
+    const client = yield* decode(Client, label, "Open this device in Artisan Passwords.");
+    const device = yield* id;
+    const credential = yield* token;
+    const verifier = yield* token;
+    const proof = {
+      profile_id: user.profile.id,
+      device,
+      label: client,
+      credential_hash: digest(credential),
+      verifier,
+    };
+    return {
+      request: { id: link_id(proof), label: client },
+      proof,
+      credential: Redacted.make(credential),
+      expires: Date.now() + 300000,
+    };
+  });
+export type Link = Effect.Success<ReturnType<typeof link>>;
+
 export const Head = Schema.Struct({
   id: uuid,
   owner_id: fingerprint,
@@ -36,7 +73,11 @@ export const Status = Schema.Struct({
   vaults: Schema.Array(Head),
 });
 export type Status = typeof Status.Type;
-export const Connection = Schema.Struct({ credential: fingerprint, device: uuid });
+export const Connection = Schema.Struct({
+  credential: fingerprint,
+  device: uuid,
+  email: Schema.optional(Schema.String),
+});
 export type Connection = typeof Connection.Type;
 export const Exchange = Schema.Struct({
   id: fingerprint,
@@ -111,32 +152,43 @@ export const api = (origin: string, transport: Transport, selected_account?: str
       return yield* decode(schema, value, "Passwords received an unreadable response.");
     });
 
+  const register = (user: Identity, account: Account, label: string, pending?: Link) =>
+    Effect.gen(function* () {
+      if (account.profile_id && account.profile_id !== user.profile.id)
+        return yield* denied(
+          "This account has a different vault. Use the recovery key or link an existing device.",
+        );
+      const device = pending?.proof.device ?? (yield* id);
+      const credential = pending ? Redacted.value(pending.credential) : yield* token;
+      const credential_hash = digest(credential);
+      if (
+        pending &&
+        (pending.proof.profile_id !== user.profile.id ||
+          pending.proof.credential_hash !== credential_hash ||
+          pending.expires <= Date.now())
+      )
+        return yield* denied("Start a new sign-in on this device.");
+      const signature = yield* sign(
+        user,
+        "enroll",
+        enrollment(account.id, device, label, credential_hash),
+      );
+      const body = { device, credential_hash, label, signature, profile: user.profile };
+      const reply = pending
+        ? yield* send("connect", Receipt, null, { ...body, verifier: pending.proof.verifier })
+        : yield* send("enroll", Receipt, "session", body);
+      if (reply.id !== device) return yield* integrity();
+      return { device, credential, email: account.email };
+    });
+
   return {
     account: send("account", Account, "session"),
-    enroll: (user: Identity, account: Account, label: string) =>
-      Effect.gen(function* () {
-        if (account.profile_id && account.profile_id !== user.profile.id)
-          return yield* denied(
-            "This account has a different vault. Use the recovery key or link an existing device.",
-          );
-        const device = yield* id;
-        const credential = yield* token;
-        const credential_hash = digest(credential);
-        const signature = yield* sign(
-          user,
-          "enroll",
-          enrollment(account.id, device, label, credential_hash),
-        );
-        const reply = yield* send("enroll", Receipt, "session", {
-          device,
-          credential_hash,
-          label,
-          signature,
-          profile: user.profile,
-        });
-        if (reply.id !== device) return yield* integrity();
-        return { device, credential };
-      }),
+    enroll: (user: Identity, account: Account, label: string) => register(user, account, label),
+    authorize: (request: Authorization) => send("authorize", Reference, "session", request),
+    approved: (pending: Link) =>
+      send("approved", Schema.Struct({ account: Schema.NullOr(Account) }), null, pending.proof),
+    connect: (user: Identity, account: Account, pending: Link) =>
+      register(user, account, pending.request.label, pending),
     status: (connection: Connection) => send("status", Status, connection),
     revoke: (connection: Connection, id: string) => send("revoke", Receipt, connection, { id }),
     profile: (connection: Connection, id: string) => send("profile", Public, connection, { id }),

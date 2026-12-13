@@ -5,6 +5,7 @@
   import type { Desk } from "./desk.svelte.ts"
   import { Page } from "./navigation.ts"
   import { store } from "./storage.ts"
+  import Connect from "./connect.svelte"
   import Button from "./ui/button.svelte"
   import Field from "./ui/field.svelte"
   import Section from "./ui/section.svelte"
@@ -17,7 +18,7 @@
   }}))
   const link = $derived(session.preferences.connection)
   const devices = $derived(session.status?.devices ?? [])
-  const name = $derived(desk.account?.profile_id === session.user.profile.id ? desk.account.email : "Artisan Street")
+  const name = $derived(link?.email ?? (desk.account?.profile_id === session.user.profile.id ? desk.account.email : "Artisan Street"))
   let prompt = $state<Prompt>(null)
   let password = $state("")
   let replacement = $state("")
@@ -31,9 +32,7 @@
     prompt = next
   }
   const enroll = Effect.gen(function* () {
-    const connection = yield* desk.connection(session.user)
-    yield* desk.save({ ...session, preferences: { ...session.preferences, connection } })
-    if (desk.synced) desk.notify("Sync is on")
+    yield* desk.attach(session,desk.connection(session.user))
   })
   const detach = (id: string) => desk.handle(Effect.gen(function* () {
     if (!link) return
@@ -98,9 +97,7 @@
       {#snippet action()}<a href="/auth?return_to=%2Fpasswords">Sign in</a>{/snippet}
     </Row>
   {:else}
-    <Row title="Only on this device" detail="Sign in to Artisan Street to set up sync.">
-      {#snippet action()}<Button onclick={yield* desk.handle(desk.platform.link(desk.platform.site + "/passwords"))}>Open web app</Button>{/snippet}
-    </Row>
+    <Connect {desk} {session} />
   {/if}
 </Section>
 

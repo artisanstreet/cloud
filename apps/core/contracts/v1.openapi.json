@@ -474,6 +474,614 @@
         }
       }
     },
+    "/v1/passwords/authorize": {
+      "post": {
+        "summary": "Approve a Passwords client for this signed-in account",
+        "tags": [
+          "passwords"
+        ],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "id"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
+                      "pattern": "^[A-Za-z0-9_-]{43}$"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "type": "object",
+                "required": [
+                  "id",
+                  "label"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
+                    "pattern": "^[A-Za-z0-9_-]{43}$"
+                  },
+                  "label": {
+                    "type": "string",
+                    "description": "a string matching the pattern ^[^\\x00-\\x1F\\x7F]+$",
+                    "title": "maxLength(120)",
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "pattern": "^[^\\x00-\\x1F\\x7F]+$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/passwords/approved": {
+      "post": {
+        "summary": "Check a device-bound sync approval",
+        "tags": [
+          "passwords"
+        ],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "account"
+                  ],
+                  "properties": {
+                    "account": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "required": [
+                            "id",
+                            "email",
+                            "profile_id"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "description": "a string matching the pattern ^acct_[0-9A-HJKMNP-TV-Z]{26}$",
+                              "pattern": "^acct_[0-9A-HJKMNP-TV-Z]{26}$"
+                            },
+                            "email": {
+                              "type": "string"
+                            },
+                            "profile_id": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
+                                  "pattern": "^[A-Za-z0-9_-]{43}$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "$defs": {
+                  "UUID": {
+                    "type": "string",
+                    "description": "a Universally Unique Identifier",
+                    "format": "uuid",
+                    "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "device",
+                  "label",
+                  "credential_hash",
+                  "profile_id",
+                  "verifier"
+                ],
+                "properties": {
+                  "device": {
+                    "$ref": "#/$defs/UUID"
+                  },
+                  "label": {
+                    "type": "string",
+                    "description": "a string matching the pattern ^[^\\x00-\\x1F\\x7F]+$",
+                    "title": "maxLength(120)",
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "pattern": "^[^\\x00-\\x1F\\x7F]+$"
+                  },
+                  "credential_hash": {
+                    "type": "string",
+                    "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
+                    "pattern": "^[A-Za-z0-9_-]{43}$"
+                  },
+                  "profile_id": {
+                    "type": "string",
+                    "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
+                    "pattern": "^[A-Za-z0-9_-]{43}$"
+                  },
+                  "verifier": {
+                    "type": "string",
+                    "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
+                    "pattern": "^[A-Za-z0-9_-]{43}$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/passwords/connect": {
+      "post": {
+        "summary": "Use a sync approval with a signed device enrollment",
+        "tags": [
+          "passwords"
+        ],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "$defs": {
+                    "UUID": {
+                      "type": "string",
+                      "description": "a Universally Unique Identifier",
+                      "format": "uuid",
+                      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "id"
+                  ],
+                  "properties": {
+                    "id": {
+                      "$ref": "#/$defs/UUID"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "$defs": {
+                  "UUID": {
+                    "type": "string",
+                    "description": "a Universally Unique Identifier",
+                    "format": "uuid",
+                    "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "profile",
+                  "device",
+                  "label",
+                  "credential_hash",
+                  "signature",
+                  "verifier"
+                ],
+                "properties": {
+                  "profile": {
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "kem",
+                      "signer"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
+                        "pattern": "^[A-Za-z0-9_-]{43}$"
+                      },
+                      "kem": {
+                        "type": "string",
+                        "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
+                        "title": "maxLength(2091)",
+                        "minLength": 2091,
+                        "maxLength": 2091,
+                        "pattern": "^[a-zA-Z0-9_-]+$"
+                      },
+                      "signer": {
+                        "type": "string",
+                        "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
+                        "title": "maxLength(3456)",
+                        "minLength": 3456,
+                        "maxLength": 3456,
+                        "pattern": "^[a-zA-Z0-9_-]+$"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "device": {
+                    "$ref": "#/$defs/UUID"
+                  },
+                  "label": {
+                    "type": "string",
+                    "description": "a string matching the pattern ^[^\\x00-\\x1F\\x7F]+$",
+                    "title": "maxLength(120)",
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "pattern": "^[^\\x00-\\x1F\\x7F]+$"
+                  },
+                  "credential_hash": {
+                    "type": "string",
+                    "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
+                    "pattern": "^[A-Za-z0-9_-]{43}$"
+                  },
+                  "signature": {
+                    "type": "string",
+                    "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
+                    "title": "maxLength(6170)",
+                    "minLength": 6170,
+                    "maxLength": 6170,
+                    "pattern": "^[a-zA-Z0-9_-]+$"
+                  },
+                  "verifier": {
+                    "type": "string",
+                    "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
+                    "pattern": "^[A-Za-z0-9_-]{43}$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/passwords/status": {
       "get": {
         "summary": "List authorized vault revisions and enrolled devices",

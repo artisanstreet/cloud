@@ -65,6 +65,12 @@ export const fill_tab = (
 
 export const browser: Browser = {
   page: Effect.map(active, (tab) => tab?.origin ?? null),
+  sync: Effect.asVoid(
+    Effect.tryPromise({
+      try: () => chrome.tabs.create({ url: chrome.runtime.getURL("index.html#sync") }),
+      catch: blocked,
+    }),
+  ),
   expand: Effect.tryPromise({ try: () => chrome.runtime.openOptionsPage(), catch: blocked }),
   fill: fill_tab,
 };

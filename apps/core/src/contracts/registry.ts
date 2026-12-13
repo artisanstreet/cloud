@@ -23,6 +23,9 @@ const reg = <R extends RouteDef>(r: R): R => {
 export const R = {
   passwords_account: reg({ method: "GET", path: "/v1/passwords/account", summary: "Retrieve the signed-in Artisan account and Passwords fingerprint", tags: ["passwords"], auth: "session", response_schema: P.Account }),
   passwords_enroll: reg({ method: "POST", path: "/v1/passwords/enroll", summary: "Register a Passwords identity or recover a device", tags: ["passwords"], auth: "session", request_schema: P.Enroll, response_schema: P.Receipt }),
+  passwords_authorize: reg({method:"POST",path:"/v1/passwords/authorize",summary:"Approve a Passwords client for this signed-in account",tags:["passwords"],auth:"session",request_schema:P.Authorization,response_schema:P.Lookup}),
+  passwords_approved: reg({method:"POST",path:"/v1/passwords/approved",summary:"Check a device-bound sync approval",tags:["passwords"],auth:"none",request_schema:P.Linking,response_schema:P.Approval}),
+  passwords_connect: reg({method:"POST",path:"/v1/passwords/connect",summary:"Use a sync approval with a signed device enrollment",tags:["passwords"],auth:"none",request_schema:P.Connect,response_schema:P.Receipt}),
   passwords_status: reg({ method: "GET", path: "/v1/passwords/status", summary: "List authorized vault revisions and enrolled devices", tags: ["passwords"], auth: "passwords", response_schema: P.Status }),
   passwords_revoke: reg({ method: "POST", path: "/v1/passwords/revoke", summary: "Revoke a Passwords device", tags: ["passwords"], auth: "passwords", request_schema: P.Target, response_schema: P.Receipt }),
   passwords_profile: reg({ method: "POST", path: "/v1/passwords/profile", summary: "Resolve a member by verified sharing fingerprint", tags: ["passwords"], auth: "passwords", request_schema: P.Lookup, response_schema: P.Profile }),

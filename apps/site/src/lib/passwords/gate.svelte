@@ -66,6 +66,7 @@
         yield* desk.enter(session)
         return
       }
+      if (!desk.platform.account) return yield* desk.setup(user,lock,false,false)
       if (!desk.account?.profile_id) return yield* invalid("Sign in to the Artisan account you used for sync, or open an encrypted backup.")
       yield* desk.setup(user, lock, false, true)
       return
@@ -165,6 +166,9 @@
         {#if step === "recover" || step === "backup"}
           {#if step === "recover" && !desk.saved && !desk.account && desk.platform.account}
             <a href="/auth?return_to=%2Fpasswords">Sign in to recover synced vaults</a>
+          {/if}
+          {#if step==="recover" && !desk.saved && !desk.platform.account}
+            <p class="note">After entering your key, turn on sync in Settings to download your vaults.</p>
           {/if}
           <Field label="Recovery key"><input type="password" autocomplete="off" placeholder="AST1-…" bind:value={code} /></Field>
         {/if}

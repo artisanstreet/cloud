@@ -13,6 +13,7 @@
     account: true,
     ...(archive ? {archive} : {}),
     site: location.origin,
+    clear_authorization: () => { void goto(location.pathname, { shallow: true, replace: true }) },
     clear_request: () => { void goto(location.pathname + location.search, { shallow: true, replace: true }) },
     label: "Web browser",
     link: (url: string) => Effect.sync(() => { window.open(url, "_blank", "noopener,noreferrer") }),

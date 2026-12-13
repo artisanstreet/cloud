@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 import {
   Crypto,
   type Change,
@@ -8,7 +8,12 @@ import {
   denied,
   invalid,
 } from "@artisanstreet/passwords";
-import { type Account } from "@artisanstreet/passwords/api";
+import {
+  type Account,
+  type Connection,
+  type Authorization,
+  authorization_from,
+} from "@artisanstreet/passwords/api";
 import {
   type Pending,
   pair,
@@ -44,6 +49,7 @@ export class Desk {
   saved = $state.raw<Snapshot | null>(null);
   tickets = $state.raw<readonly import("@artisanstreet/passwords/agent").Ticket[]>([]);
   pending = $state.raw<Pending | null>(null);
+  authorization = $state.raw<Authorization | null>(null);
   account = $state.raw<Account | null>(null);
   application = $state.raw<import("./platform.ts").Application | null>(null);
   ready = $state(false);
@@ -171,6 +177,8 @@ export class Desk {
     this.dark = selected ? selected === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
     yield* this.handle(
       Effect.gen({ self: this }, function* () {
+        if (this.platform.account)
+          this.authorization = Option.getOrNull(authorization_from(new URL(location.href)));
         this.saved = yield* read;
         const ceremony = new URLSearchParams(location.search).get("passkey");
         if (this.platform.passkeys && ceremony !== null) {
@@ -361,7 +369,10 @@ export class Desk {
       if (this.generation !== this.started) return;
       const request = reference_from(window.location.hash);
       if (request) this.go(Page.Request({ reference: request }));
-      else if (!latest.preferences.connection && !latest.vaults.length)
+      else if (
+        !latest.preferences.connection &&
+        (!latest.vaults.length || location.hash === "#sync")
+      )
         this.go(Page.Section({ name: "Settings" }));
       if (this.platform.agents) this.tickets = yield* this.platform.agents.list;
       this.current = latest;
@@ -388,6 +399,20 @@ export class Desk {
       if (!account) return yield* denied("Sign in to Artisan Street to sync this device.");
       return yield* this.platform.api.enroll(user, account, this.platform.label);
     });
+
+  attach = (session: Session, register: Operation<Connection>) =>
+    Effect.uninterruptible(
+      Effect.gen({ self: this }, function* () {
+        if (this.current !== session) return yield* denied("Unlock Passwords again.");
+        const connection = yield* register;
+        const revoke = this.platform.api.revoke(connection, connection.device).pipe(Effect.ignore);
+        if (this.current !== session) return yield* revoke;
+        const next = { ...session, preferences: { ...session.preferences, connection } };
+        yield* this.persist(next).pipe(Effect.tapError(() => revoke));
+        yield* this.refresh();
+        if (this.synced) this.notify("Sync is on");
+      }),
+    );
 
   setup = (user: Crypto.Identity, lock: Crypto.Lock, create: boolean, connect: boolean) =>
     Effect.gen({ self: this }, function* () {
