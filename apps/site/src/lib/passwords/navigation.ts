@@ -51,8 +51,8 @@ export const filter: Partial<Record<Category, Kind>> = {
 export type Page = Data.TaggedEnum<{
   List: {};
   Section: { name: Section };
-  Item: { id: string };
-  Form: { kind: Kind; id: string | null };
+  Item: { id: string; via?: "Security" | undefined };
+  Form: { kind: Kind; id: string | null; via?: "Security" | undefined };
   NewVault: {};
   Request: { reference: string };
 }>;

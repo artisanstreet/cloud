@@ -33,6 +33,7 @@
   const shortcuts = (event: KeyboardEvent) => {
     if (event.key === "Escape") {
       if (desk.menu) desk.menu = false
+      else if (page._tag === "Item" && page.via) desk.go(Page.Section({name:page.via}))
       else if (page._tag !== "List" && page._tag !== "Form" && page._tag !== "NewVault") desk.list()
     }
     if (!(event.ctrlKey || event.metaKey)) return
@@ -123,7 +124,7 @@
       {@const entry = vault.vault.entries.find(e => e.id === page.id)}
       {#if entry}<Item {desk} {entry} />{:else}<Button onclick={() => desk.list()}>Return to items</Button>{/if}
     {:else if page._tag === "Section" && page.name === "Security" && vault}
-      <Report {desk} vault={vault.vault} />
+      <Report {desk} />
     {:else if page._tag === "Request"}
       {#key page.reference}
         <Request {desk} {session} reference={page.reference} />

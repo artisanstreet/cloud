@@ -22,7 +22,9 @@
   const fields = $derived(selected?.fields ?? entry.fields)
   const content = $derived(fields.content)
   const code = $derived(content._tag === "Login" && content.otp ? totp(content.otp, desk.now) : null)
-  const change = (action: Change) => desk.handle(desk.update(action, undefined, Page.List()))
+  const via = $derived(desk.page._tag === "Item" ? desk.page.via : undefined)
+  const back = () => via ? Page.Section({name:via}) : Page.List()
+  const change = (action: Change) => desk.handle(desk.update(action, undefined, back()))
   const restore = (fields: Fields) => desk.handle(Effect.gen(function* () {
     yield* desk.update(Change.Edit({id:entry.id,fields}))
     previous = null
@@ -36,9 +38,9 @@
 
 <Section title={fields.title}>
   {#snippet actions()}
-    <Button icon="chevron-left" onclick={() => desk.go(Page.List())}>Back</Button>
+    <Button icon="chevron-left" onclick={() => desk.go(back())}>Back</Button>
     {#if write && !entry.trashed && !selected}
-      <Button icon="pencil" tone="horizon" onclick={() => desk.go(Page.Form({ kind:content._tag, id:entry.id }))}>Edit</Button>
+      <Button icon="pencil" tone="horizon" onclick={() => desk.go(Page.Form({ kind:content._tag, id:entry.id, via }))}>Edit</Button>
     {/if}
   {/snippet}
   {#if selected}

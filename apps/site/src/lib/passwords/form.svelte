@@ -20,7 +20,7 @@
   let mode = $state<"characters" | "words">("characters")
   let words = $state(6)
   let separator = $state<Separator>(" ")
-  const back = () => entry ? Page.Item({id:entry.id}) : Page.List()
+  const back = () => entry ? Page.Item({id:entry.id,via:desk.page._tag === "Form" ? desk.page.via : undefined}) : Page.List()
   const create_password = Effect.gen(function* () {
     form.password = yield* (mode === "words" ? passphrase(words, separator) : generate(recipe))
     visible = true
