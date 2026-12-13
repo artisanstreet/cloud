@@ -1,0 +1,31 @@
+<script lang="ts" effect>
+  import { onMount, untrack } from "svelte"
+  import type { Platform } from "./platform.ts"
+  import { Desk } from "./desk.svelte.ts"
+  import Gate from "./gate.svelte"
+  import Workspace from "./workspace.svelte"
+  import "../landing/editor.css"
+  import "./editor.css"
+
+  let { platform }: { platform: Platform } = $props()
+  const desk = new Desk(untrack(() => platform))
+  yield* desk.start
+  onMount(() => {
+    const timer = setInterval(desk.tick, 1000)
+    return () => {
+      clearInterval(timer)
+      desk.lock()
+    }
+  })
+</script>
+
+<svelte:window onpointerdown={desk.touch} onkeydown={desk.touch} onfocus={desk.tick} onhashchange={desk.open_request} onpagehide={desk.lock} />
+<svelte:document onvisibilitychange={desk.tick} />
+
+<div class="landing passwords" class:dark={desk.dark}>
+  {#if desk.current}
+    <Workspace {desk} session={desk.current} />
+  {:else}
+    <Gate {desk} />
+  {/if}
+</div>

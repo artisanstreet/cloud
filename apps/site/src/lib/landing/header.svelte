@@ -11,7 +11,7 @@
     Products: [
       { heading: "Apps", links: [
         ["Artisan Editor", "One place for all your robot friends", editor],
-        ["Artisan Passwords", "Coming soon"],
+        ["Artisan Passwords", "Logins, secure notes and project secrets", "/passwords"],
         ["Artisan Mail", "Coming soon"],
       ] },
       { heading: "Libraries", links: [

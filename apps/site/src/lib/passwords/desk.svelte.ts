@@ -1,0 +1,368 @@
+import { Effect } from "effect";
+import {
+  Crypto,
+  type Change,
+  type Access,
+  type Failure,
+  type Operation,
+  denied,
+  invalid,
+} from "@artisanstreet/passwords";
+import { type Account } from "@artisanstreet/passwords/api";
+import {
+  type Pending,
+  pair,
+  receive,
+  finish_pair,
+  reference_from,
+} from "@artisanstreet/passwords/exchange";
+import {
+  type Session,
+  type Snapshot,
+  add_vault,
+  initial_session,
+  snapshot,
+  restore,
+  sync,
+  find_vault,
+  edit,
+  trusted,
+  changed,
+} from "@artisanstreet/passwords/session";
+import type { Platform } from "./platform.ts";
+import { copy, read, store } from "./storage.ts";
+import { Page, type Category } from "./navigation.ts";
+
+export class Desk {
+  readonly platform: Platform;
+  readonly selected = $state({ id: "" });
+  current = $state.raw<Session | null>(null);
+  saved = $state.raw<Snapshot | null>(null);
+  pending = $state.raw<Pending | null>(null);
+  account = $state.raw<Account | null>(null);
+  ready = $state(false);
+  busy = $state(false);
+  error = $state("");
+  message = $state("");
+  conflict = $state(false);
+  offline = $state(false);
+  website = $state<string | null>(null);
+  page = $state.raw<Page>(Page.List());
+  category = $state<Category>("All items");
+  query = $state("");
+  menu = $state(false);
+  dark = $state(false);
+  now = $state(Date.now());
+  biometrics = $state(false);
+  enrolled = $state(false);
+  last_input = Date.now();
+  last_sync = 0;
+  notice_until = 0;
+  generation = 0;
+  started = 0;
+
+  constructor(platform: Platform) {
+    this.platform = platform;
+  }
+
+  get vaults() {
+    const session = this.current;
+    return session?.vaults.filter((v) => trusted(session, v)) ?? [];
+  }
+
+  get vault() {
+    return this.vaults.find((v) => v.packet.access.vault === this.selected.id) ?? this.vaults[0];
+  }
+
+  get synced() {
+    return (
+      !!this.current?.preferences.connection && !this.offline && !this.current.vaults.some(changed)
+    );
+  }
+
+  go = (page: Page) => {
+    this.menu = false;
+    if (!this.offline) this.error = "";
+    this.message = "";
+    this.page = page;
+    document.querySelector(".passwords .frame main")?.scrollTo(0, 0);
+  };
+
+  list = (category: Category = this.category) => {
+    this.category = category;
+    this.query = "";
+    this.go(Page.List());
+  };
+
+  select = (id: string) => {
+    this.selected.id = id;
+    this.list(this.platform.popup ? "This website" : "All items");
+  };
+
+  notify = (message: string) => {
+    this.message = message;
+    this.notice_until = Date.now() + 3500;
+  };
+
+  handle = (task: Operation<unknown>) =>
+    Effect.gen({ self: this }, function* () {
+      if (this.busy) return;
+      const generation = this.generation;
+      this.started = generation;
+      this.busy = true;
+      this.message = "";
+      this.error = "";
+      yield* task.pipe(
+        Effect.catch((failure: Failure) =>
+          Effect.sync(() => {
+            if (this.generation === generation) this.error = failure.message;
+          }),
+        ),
+        Effect.catchCause(() =>
+          Effect.sync(() => {
+            if (this.generation === generation)
+              this.error =
+                "Passwords couldn’t complete that action. Check the values and try again.";
+          }),
+        ),
+        Effect.ensuring(
+          Effect.sync(() => {
+            this.busy = false;
+          }),
+        ),
+      );
+    });
+
+  copy = (value: string, label = "Copied") =>
+    this.handle(copy(value).pipe(Effect.tap(() => Effect.sync(() => this.notify(label)))));
+
+  theme = Effect.gen({ self: this }, function* () {
+    this.dark = !this.dark;
+    yield* Effect.try(() => {
+      localStorage.setItem("artisan.passwords.theme", this.dark ? "dark" : "light");
+      if (this.platform.account)
+        document.cookie =
+          "landing_theme=" +
+          (this.dark ? "dark" : "light") +
+          "; Path=/; Max-Age=31536000; SameSite=Lax";
+    }).pipe(Effect.ignore);
+  });
+
+  start = Effect.gen({ self: this }, function* () {
+    const selected = yield* Effect.try(
+      () =>
+        document.cookie.match(/(?:^|; )landing_theme=(dark|light)/)?.[1] ??
+        localStorage.getItem("artisan.passwords.theme"),
+    ).pipe(Effect.orElseSucceed(() => null));
+    this.dark = selected ? selected === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    yield* this.handle(
+      Effect.gen({ self: this }, function* () {
+        this.saved = yield* read;
+        this.ready = true;
+        if (this.platform.popup) {
+          this.website = yield* this.platform.popup.page;
+          this.category = "This website";
+        }
+        if (this.platform.biometric) {
+          this.biometrics = yield* this.platform.biometric.supported;
+          this.enrolled = yield* this.platform.biometric.enrolled;
+        }
+        if (this.platform.account)
+          this.account = yield* this.platform.api.account.pipe(Effect.orElseSucceed(() => null));
+      }),
+    );
+  });
+
+  lock = () => {
+    this.generation++;
+    if (this.current) Crypto.forget_identity(this.current.user);
+    this.current = null;
+    this.pending = null;
+    this.selected.id = "";
+    this.conflict = false;
+    this.offline = false;
+    this.list(this.platform.popup ? "This website" : "All items");
+  };
+
+  open_request = () => {
+    const reference = reference_from(window.location.hash);
+    if (this.current && reference) this.go(Page.Request({ reference }));
+  };
+
+  confirm = (password: string, biometric = false) =>
+    Effect.gen({ self: this }, function* () {
+      const current = this.current;
+      if (!current) return yield* denied("Unlock Passwords first.");
+      const proof =
+        biometric && this.platform.biometric && this.enrolled
+          ? yield* Crypto.recover(yield* this.platform.biometric.unlock)
+          : yield* Crypto.unlock(current.lock, password);
+      Crypto.forget_identity(proof);
+      if (current !== this.current || proof.profile.id !== current.user.profile.id)
+        return yield* denied("Unlock Passwords again.");
+    });
+
+  touch = () => {
+    const now = Date.now();
+    if (this.current && now - this.last_input >= this.current.preferences.auto_lock * 60000)
+      this.lock();
+    this.last_input = now;
+  };
+
+  tick = () => {
+    this.now = Date.now();
+    if (this.message && this.now >= this.notice_until) this.message = "";
+    if (this.current && this.now - this.last_input >= this.current.preferences.auto_lock * 60000)
+      this.lock();
+  };
+
+  persist = (session: Session, activate = true) =>
+    Effect.gen({ self: this }, function* () {
+      if (!this.current && this.generation !== this.started)
+        return yield* denied("Passwords locked.");
+      const version = this.saved?.version ?? null;
+      const generation = this.generation;
+      const next = yield* snapshot(session);
+      if (generation !== this.generation) return yield* denied("Passwords locked.");
+      yield* store(next, version);
+      this.saved = next;
+      if (generation !== this.generation) return yield* denied("Passwords locked.");
+      if (activate) this.current = session;
+    });
+
+  refresh = (keep_both = false) =>
+    Effect.gen({ self: this }, function* () {
+      const local = this.current;
+      if (!local?.preferences.connection) return;
+      this.last_sync = Date.now();
+      const latest = yield* sync(local, this.platform.api, keep_both).pipe(
+        Effect.tapError((failure) =>
+          Effect.sync(() => {
+            this.offline = true;
+            this.conflict = failure._tag === "Conflict";
+          }),
+        ),
+      );
+      if (this.current !== local) return;
+      const same =
+        latest.vaults.length === local.vaults.length &&
+        latest.vaults.every((vault) => {
+          const previous = find_vault(local, vault.packet.access.vault);
+          return (
+            previous?.packet.signature === vault.packet.signature &&
+            previous.base?.stamp === vault.base?.stamp
+          );
+        });
+      if (same) this.current = latest;
+      else yield* this.persist(latest);
+      this.conflict = false;
+      this.offline = false;
+    });
+
+  save = (session: Session) =>
+    Effect.gen({ self: this }, function* () {
+      yield* this.persist(session);
+      yield* this.refresh().pipe(
+        Effect.catch((failure) =>
+          Effect.sync(() => {
+            this.error = "Saved on this device. " + failure.message;
+          }),
+        ),
+      );
+    });
+
+  enter = (session: Session) =>
+    Effect.gen({ self: this }, function* () {
+      if (this.generation !== this.started) return yield* denied("Passwords locked.");
+      this.last_input = Date.now();
+      let latest = session;
+      if (session.preferences.connection) {
+        this.last_sync = Date.now();
+        latest = yield* sync(session, this.platform.api).pipe(
+          Effect.catch((failure) =>
+            Effect.sync(() => {
+              this.offline = true;
+              this.error = failure.message;
+              this.conflict = failure._tag === "Conflict";
+              return session;
+            }),
+          ),
+        );
+        if (
+          latest.vaults.length !== session.vaults.length ||
+          latest.vaults.some((vault) => {
+            const previous = find_vault(session, vault.packet.access.vault);
+            return (
+              vault.packet.signature !== previous?.packet.signature ||
+              vault.base?.stamp !== previous?.base?.stamp
+            );
+          })
+        )
+          yield* this.persist(latest, false);
+      }
+      if (this.generation !== this.started) return;
+      const request = reference_from(window.location.hash);
+      if (request) this.go(Page.Request({ reference: request }));
+      else if (!latest.preferences.connection && !latest.vaults.length)
+        this.go(Page.Section({ name: "Settings" }));
+      this.current = latest;
+    });
+
+  unlock = (password: string, biometric = false) =>
+    Effect.gen({ self: this }, function* () {
+      const saved = yield* read;
+      if (!saved) return yield* invalid("This device no longer has a vault.");
+      const user =
+        biometric && this.platform.biometric
+          ? yield* Crypto.recover(yield* this.platform.biometric.unlock)
+          : yield* Crypto.unlock(saved.lock, password);
+      const opened = yield* restore(user, saved);
+      this.saved = saved;
+      yield* this.enter(opened);
+    });
+
+  connection = (user: Crypto.Identity) =>
+    Effect.gen({ self: this }, function* () {
+      const account = this.account;
+      if (!account) return yield* denied("Sign in to Artisan Street to sync this device.");
+      return yield* this.platform.api.enroll(user, account, this.platform.label);
+    });
+
+  setup = (user: Crypto.Identity, lock: Crypto.Lock, create: boolean, connect: boolean) =>
+    Effect.gen({ self: this }, function* () {
+      const connection = connect ? yield* this.connection(user) : null;
+      const empty = initial_session(user, lock, connection);
+      const session = create ? yield* add_vault(empty, "Personal", Date.now()) : empty;
+      yield* this.persist(session, false);
+      yield* this.enter(session);
+    });
+
+  start_pair = Effect.gen({ self: this }, function* () {
+    this.pending = yield* pair(this.platform.api, this.platform.label);
+  });
+
+  poll = (password: string) =>
+    Effect.gen({ self: this }, function* () {
+      const pending = this.pending;
+      if (!pending) return;
+      const reply = yield* receive(this.platform.api, pending);
+      if (!reply || pending !== this.pending) return;
+      const { user, connection } = yield* finish_pair(this.platform.api, pending, reply);
+      const lock = yield* Crypto.lock(user, password);
+      const session = initial_session(user, lock, connection);
+      yield* this.persist(session, false);
+      this.pending = null;
+      yield* this.enter(session);
+    });
+
+  update = (change: Change, access?: Pick<Access, "policy" | "members">, destination?: Page) =>
+    Effect.gen({ self: this }, function* () {
+      const session = this.current;
+      const vault = this.vault;
+      if (!session || !vault) return yield* denied("Select a vault.");
+      const next = yield* edit(session, vault.packet.access.vault, change, Date.now(), access);
+      const current = this.page;
+      yield* this.save(next);
+      if (destination && this.page === current) this.page = destination;
+    });
+}

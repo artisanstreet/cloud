@@ -1,0 +1,72 @@
+.passwords {
+  --secondary: oklch(.446 .03 256.802);
+  --card: var(--frame);
+  --well: oklch(.928 .006 264.531);
+  --raised: oklch(.985 .002 247.839);
+  --tint: var(--gray-900);
+  --err: oklch(.505 .213 27.518);
+  --hover-fill: color-mix(in oklch, var(--ink) 6%, transparent);
+  --shadow: 1;
+  --rest: 0 .5px 1px oklch(from var(--tint) l c h / calc(.06 * var(--shadow))),
+    0 1px 2px oklch(from var(--tint) l c h / calc(.05 * var(--shadow))),
+    0 2px 4px oklch(from var(--tint) l c h / calc(.04 * var(--shadow))),
+    0 4px 8px oklch(from var(--tint) l c h / calc(.03 * var(--shadow))),
+    0 8px 16px oklch(from var(--tint) l c h / calc(.02 * var(--shadow)));
+  --overlay: 0 1px 2px oklch(from var(--tint) l c h / .04), 0 4px 8px oklch(from var(--tint) l c h / .04),
+    0 16px 32px oklch(from var(--tint) l c h / .05), 0 32px 64px oklch(from var(--tint) l c h / .04);
+  --inset: inset 0 1px 1px -.5px oklch(from var(--tint) l c h / .08),
+    inset 0 3px 3px -1.5px oklch(from var(--tint) l c h / .06), inset 0 6px 6px -3px oklch(from var(--tint) l c h / .04);
+  font: 400 15px/20px var(--font-sans);
+  color: var(--ink);
+  color-scheme: only light;
+  background: var(--frame);
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+.passwords.dark {
+  color-scheme: dark;
+  --secondary: oklch(.709 0 0);
+  --card: var(--inner);
+  --well: var(--bg);
+  --raised: oklch(.21 0 0);
+  --rule-shade: oklch(0 0 0 / .55);
+  --rule-light: oklch(1 0 0 / .07);
+  --err: oklch(.704 .191 22.216);
+  --shadow: 2;
+  --tint: oklch(.1 .03 265);
+  --overlay: 0 1px 2px oklch(from var(--tint) l c h / .12), 0 4px 8px oklch(from var(--tint) l c h / .12),
+    0 12px 24px oklch(from var(--tint) l c h / .12), 0 28px 56px oklch(from var(--tint) l c h / .10);
+  --inset: inset 0 1px 1px -.5px oklch(from var(--tint) l c h / .18),
+    inset 0 3px 3px -1.5px oklch(from var(--tint) l c h / .12), inset 0 6px 6px -3px oklch(from var(--tint) l c h / .08);
+}
+
+.passwords :where(h1,h2,h3,p,pre) { margin: 0; }
+.passwords :where(button) { cursor: pointer; color: inherit; border: 0; padding: 0; background: none; font: inherit; }
+.passwords :where(a, a:visited) { color: var(--link); }
+.passwords :where(h1) { font: 500 22px/26.4px var(--font-sans); }
+.passwords :where(code,pre) { font: 400 13px/20px var(--font-mono, "Spline Sans Mono"); white-space: pre-wrap; overflow-wrap: anywhere; }
+.passwords :where(pre) { max-height: 240px; overflow: auto; }
+.passwords .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.passwords .controls, .passwords .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.passwords .actions { justify-content: flex-end; }
+.passwords .form { background: var(--bg); display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; }
+.passwords .stack { display: flex; gap: 12px; min-width: 0; flex-direction: column; }
+.passwords .note { font: 400 13.44px/19px var(--font-sans); color: var(--ink); overflow-wrap: anywhere; }
+.passwords .error { color: var(--err); }
+.passwords .ellipsis { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.passwords .mono { font-family: "Spline Sans Mono", monospace; }
+.passwords .check { display: flex; align-items: center; gap: 8px; }
+.passwords .check input { accent-color: var(--link); width: 16px; height: 16px; margin: 0; }
+.passwords input[type=file] { max-width: 100%; font: inherit; }
+.passwords input[type=file]::file-selector-button { background: var(--bg); color: var(--ink); border: 1px solid var(--rule-shade); height: 36px; padding-inline: 14px; margin-right: 12px; border-radius: 6px; font: 500 14px/14px var(--font-sans); cursor: pointer; }
+.passwords .wordmark { width: 22px; height: 36px; background: currentColor; mask: url("../assets/wordmark.svg") center / contain no-repeat; flex: none; }
+.passwords .notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; }
+@media (max-width: 720px) {
+  .passwords .form { padding-inline: 14px; }
+  .passwords .controls:has(label) { align-items: stretch; flex-direction: column; }
+  .passwords .actions { flex-wrap: wrap; }
+}
