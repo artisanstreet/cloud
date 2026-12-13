@@ -17,6 +17,7 @@
   import Access from "./access.svelte"
   import Settings from "./settings.svelte"
   import Transfer from "./transfer.svelte"
+  import PhoneRequest from "./phone-request.svelte"
   import Request from "./request.svelte"
 
   let { desk, session }: { desk: Desk; session: Session } = $props()
@@ -78,6 +79,11 @@
       <Button icon="lock" title="Lock Passwords" tone="quiet" aria-label="Lock Passwords" onclick={desk.lock} />
     {/snippet}
 
+    {#if desk.platform.device && session.preferences.connection && desk.phone?.challenge}
+      {#key desk.phone.challenge.id}
+        <PhoneRequest {desk} device={desk.platform.device} connection={session.preferences.connection} challenge={desk.phone.challenge} />
+      {/key}
+    {/if}
     {#if desk.incoming && page._tag!=="Request"}
       {@const incoming=desk.incoming}
       <Section>

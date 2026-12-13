@@ -56,6 +56,11 @@ export interface Device {
   readonly theme: (dark: boolean) => Operation<void>;
   readonly context: Operation<{ test: boolean; application?: Application | undefined }>;
   readonly biometric: Biometric;
+  readonly factor: {
+    readonly store: (value: string) => Operation<void>;
+    readonly unlock: (disabling: boolean) => Operation<string>;
+    readonly remove: Operation<void>;
+  };
   readonly link: (url: string) => Operation<void>;
   readonly copy: (value: string) => Operation<void>;
   readonly download: (name: string, file: Blob) => Operation<void>;

@@ -50,6 +50,7 @@ export class Desk {
   saved = $state.raw<Snapshot | null>(null);
   tickets = $state.raw<readonly import("@artisanstreet/passwords/agent").Ticket[]>([]);
   device_key = $state.raw<Phone.Local | null>(null);
+  phone = $state.raw<import("@artisanstreet/passwords/api").Phone | null>(null);
   incoming = $state.raw<Effect.Success<ReturnType<typeof Phone.inbox>>>(null);
   pending = $state.raw<Pending | null>(null);
   authorization = $state.raw<Authorization | null>(null);
@@ -232,6 +233,7 @@ export class Desk {
     this.tickets = [];
     this.pending = null;
     this.incoming = null;
+    this.phone = null;
     this.selected.id = "";
     this.conflict = false;
     this.offline = false;
@@ -326,9 +328,21 @@ export class Desk {
       yield* save_unlock(local).pipe(Effect.ignore);
     });
 
+  check_phone = Effect.gen({ self: this }, function* () {
+    const session = this.current;
+    const connection = session?.preferences.connection;
+    if (!connection || this.application || this.platform.popup) return;
+    const result = yield* this.platform.api
+      .phone(connection)
+      .pipe(Effect.orElseSucceed(() => null));
+    if (this.current === session && result) this.phone = result;
+  });
+
   inbox = Effect.gen({ self: this }, function* () {
     const session = this.current;
     const connection = session?.preferences.connection;
+    if (this.platform.device && connection && !document.hidden && !this.busy)
+      yield* this.check_phone;
     if (
       !this.platform.device ||
       !this.enrolled ||
@@ -338,11 +352,9 @@ export class Desk {
       document.hidden
     )
       return;
-    const request = yield* Phone.inbox(
-      this.platform.api,
-      connection,
-      session.user,
-    ).pipe(Effect.orElseSucceed(() => null));
+    const request = yield* Phone.inbox(this.platform.api, connection, session.user).pipe(
+      Effect.orElseSucceed(() => null),
+    );
     if (this.current === session) this.incoming = request;
   });
 
@@ -457,7 +469,9 @@ export class Desk {
     Effect.gen({ self: this }, function* () {
       const account = this.account;
       if (!account) return yield* denied("Sign in to Artisan Street to sync this device.");
-      return yield* this.platform.api.enroll(user, account, this.platform.label);
+      const connection = yield* this.platform.api.enroll(user, account, this.platform.label);
+      this.account = { ...account, profile_id: user.profile.id };
+      return connection;
     });
 
   attach = (session: Session, register: Operation<Connection>) =>

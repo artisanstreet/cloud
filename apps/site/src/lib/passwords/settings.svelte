@@ -5,6 +5,7 @@
   import type { Desk } from "./desk.svelte.ts"
   import { Page } from "./navigation.ts"
   import { store } from "./storage.ts"
+  import PhoneSetup from "./phone-setup.svelte"
   import Connect from "./connect.svelte"
   import Button from "./ui/button.svelte"
   import Field from "./ui/field.svelte"
@@ -33,6 +34,7 @@
   }
   const enroll = Effect.gen(function* () {
     yield* desk.attach(session,desk.connection(session.user))
+    yield* desk.check_phone
   })
   const detach = (id: string) => desk.handle(Effect.gen(function* () {
     if (!link) return
@@ -69,8 +71,10 @@
       desk.enrolled = yield* desk.platform.biometric.enrolled
     }
     if (prompt === "forget") {
-      if (desk.platform.biometric && desk.enrolled) yield* desk.platform.biometric.remove
+      if(link && desk.phone?.device===link.device)return yield* invalid("Turn off sign-in approval from a linked browser before removing this phone.")
       if (link) yield* desk.platform.api.revoke(link,link.device).pipe(Effect.catchTag("Denied",() => Effect.void))
+      if (desk.platform.biometric && desk.enrolled) yield* desk.platform.biometric.remove
+      if (desk.platform.device) yield* desk.platform.device.factor.remove
       yield* store(null,desk.saved?.version ?? null)
       yield* desk.clear_unlock
       desk.saved = null
@@ -79,6 +83,7 @@
     }
     reset()
   })
+  yield* desk.check_phone
 </script>
 
 <Section title="Sync">
@@ -103,12 +108,18 @@
   {/if}
 </Section>
 
+{#if link && !desk.platform.popup}
+  <PhoneSetup {desk} {session} />
+{/if}
+
 {#if link && devices.length}
   <Section title="Devices">
     {#each devices as device (device.id)}
       <Row icon="device-laptop" title={device.label + (device.id === link.device ? " · This device" : "")} detail={"Last used " + new Date(device.last_seen_at).toLocaleString()}>
         {#snippet action()}
-          {#if revoking === device.id}
+          {#if device.id===desk.phone?.device}
+            <span class="note">Approval phone</span>
+          {:else if revoking === device.id}
             <Button tone="quiet" onclick={() => revoking = ""}>Cancel</Button>
             <Button tone="danger" disabled={desk.busy} onclick={yield* detach(device.id)}>Stop sync</Button>
           {:else}

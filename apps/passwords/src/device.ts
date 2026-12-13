@@ -91,6 +91,11 @@ export const device: Device | null =
         label: android ? "Android" : "iPhone",
         theme: (dark) => simple("theme", { dark }),
         context: call("context", context),
+        factor: {
+          store: (value) => Effect.asVoid(call("factor-store", Schema.String, { value })),
+          unlock: (disabling) => call("factor-sign", Schema.String, { disabling }),
+          remove: simple("factor-remove"),
+        },
         biometric: {
           supported: call("supported", Schema.Boolean),
           enrolled: call("enrolled", Schema.Boolean),

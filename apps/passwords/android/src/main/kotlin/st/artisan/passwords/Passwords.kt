@@ -38,6 +38,7 @@ open class Passwords : FragmentActivity() {
     private val resources_url = "$local/app/index.html"
     private val workers = Executors.newFixedThreadPool(2)
     private val biometrics by lazy { Biometrics(this) }
+    private val factor by lazy { Biometrics(this, factor = true) }
     private val reference = Regex("[A-Za-z0-9_-]{43}(?:\\.[A-Za-z0-9_-]{43})?")
     private lateinit var browser: WebView
     private lateinit var frame: FrameLayout
@@ -100,6 +101,9 @@ open class Passwords : FragmentActivity() {
             "supported" -> done(biometrics.supported)
             "enrolled" -> done(biometrics.enrolled)
             "remove" -> { biometrics.remove(); done(true) }
+            "factor-store" -> factor.verify(input.getString("value"), done)
+            "factor-sign" -> factor.verify(null, done, input.getBoolean("disabling"))
+            "factor-remove" -> { factor.remove(); done(true) }
             "store" -> biometrics.verify(input.getString("value"), done)
             "unlock" -> biometrics.verify(null, done)
             "fetch" -> workers.execute {

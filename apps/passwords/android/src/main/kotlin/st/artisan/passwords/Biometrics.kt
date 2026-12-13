@@ -13,8 +13,8 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-class Biometrics(private val host: FragmentActivity) {
-    private val alias = "st.artisan.passwords.unlock"
+class Biometrics(private val host: FragmentActivity, private val factor: Boolean = false) {
+    private val alias = if (factor) "st.artisan.passwords.factor" else "st.artisan.passwords.unlock"
     private val strength = BiometricManager.Authenticators.BIOMETRIC_STRONG
     private val storage = host.getSharedPreferences("keys", Context.MODE_PRIVATE)
     private val keys get() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -44,7 +44,7 @@ class Biometrics(private val host: FragmentActivity) {
         }
     }
 
-    fun verify(value: String?, result: (String?) -> Unit) {
+    fun verify(value: String?, result: (String?) -> Unit, disabling: Boolean = false) {
         check(prompt == null && supported)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         val stored = if (value == null) Base64.decode(storage.getString(alias, null), Base64.NO_WRAP) else null
@@ -56,7 +56,13 @@ class Biometrics(private val host: FragmentActivity) {
             cipher.init(Cipher.ENCRYPT_MODE, generate())
         }
         val options = BiometricPrompt.PromptInfo.Builder()
-            .setTitle(if (stored == null) "Enable biometric unlock" else "Unlock Artisan Passwords")
+            .setTitle(when {
+                factor && stored == null -> "Enable Artisan sign-in approval"
+                factor && disabling -> "Turn off sign-in approval"
+                factor -> "Approve Artisan sign-in"
+                stored == null -> "Enable biometric unlock"
+                else -> "Unlock Artisan Passwords"
+            })
             .setAllowedAuthenticators(strength)
             .setNegativeButtonText("Cancel")
             .setConfirmationRequired(true)

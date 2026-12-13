@@ -41,6 +41,7 @@
     const current = stage
     if (!Stage.$is("Approved")(current)) return
     yield* desk.attach(session,desk.platform.api.connect(session.user,current.account,current.link))
+    yield* desk.check_phone
   })
   yield* Effect.forever(Effect.gen(function* () {
     yield* Effect.sleep(2000)
