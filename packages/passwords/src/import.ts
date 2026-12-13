@@ -2,8 +2,8 @@ import { parse } from "csv-parse/browser/esm/sync";
 import { Effect, Option, Schema } from "effect";
 import { unzipSync as unzip } from "fflate";
 import { Invalid, decode, invalid } from "./error.ts";
-import { type Fields, Card, Contact, Login, Note, Vault, fields } from "./model.ts";
-import { valid_content, website } from "./items.ts";
+import { type Fields, type Entry, Card, Contact, Login, Note, Vault, fields } from "./model.ts";
+import { valid_content, variable_key, website, type Rotation } from "./items.ts";
 import { parse_otp } from "./otp.ts";
 
 const malformed = () =>
@@ -233,6 +233,44 @@ export const import_items = (bytes: Uint8Array, existing: readonly Fields[] = []
     }
     return { added, skipped, duplicates: rows.length - added.length - skipped };
   });
+
+export const review_import = (
+  entries: readonly Entry[],
+  parsed: {
+    readonly added: readonly Fields[];
+    readonly skipped: number;
+    readonly duplicates: number;
+  },
+) => {
+  const variables = new Map(
+    entries.flatMap(({ id, fields: { content }, trashed }) =>
+      trashed === null && content._tag === "Secret"
+        ? [[variable_key(content), { id, content }] as const]
+        : [],
+    ),
+  );
+  const added: Fields[] = [];
+  const rotations: Rotation[] = [];
+  let duplicates = parsed.duplicates;
+  for (const item of parsed.added) {
+    const secret = item.content;
+    if (secret._tag !== "Secret") {
+      added.push(item);
+      continue;
+    }
+    const previous = variables.get(variable_key(secret));
+    if (!previous) {
+      added.push(item);
+      continue;
+    }
+    if (previous.content.value === secret.value) {
+      duplicates++;
+      continue;
+    }
+    rotations.push({ id: previous.id, previous: previous.content.value, secret });
+  }
+  return { added, rotations, duplicates, skipped: parsed.skipped };
+};
 
 export const export_vault = (vault: Vault) =>
   JSON.stringify({ format: "artisan-passwords-export-v1", vault }, null, 2);

@@ -5,6 +5,7 @@ import {
   type Content,
   type Entry,
   type Fields,
+  type Secret,
   type Access,
   type Grant,
   type BrowserGrant,
@@ -40,6 +41,8 @@ export const matching = (entries: readonly Entry[], page: string) => {
 };
 
 export const variable_name = /^[A-Za-z_][A-Za-z_0-9]*$/;
+export const variable_key = (secret: Secret) =>
+  JSON.stringify([secret.project, secret.environment, secret.variable]);
 export const environment_id = (value: string) => /^[a-zA-Z0-9][a-zA-Z0-9 ._-]{0,127}$/.test(value);
 export const valid_content = (content: Content) => {
   switch (content._tag) {
@@ -82,7 +85,7 @@ export const validate_vault = (input: unknown) =>
       const error = valid_content(content);
       if (error) return yield* invalid(error);
       if (content._tag !== "Secret" || entry.trashed !== null) continue;
-      const name = JSON.stringify([content.project, content.environment, content.variable]);
+      const name = variable_key(content);
       if (variables.has(name))
         return yield* invalid("That variable already exists in this environment.");
       variables.add(name);
@@ -114,12 +117,15 @@ export const replace = (entry: Entry, fields: Fields, now: number): Entry => ({
   history: [{ fields: entry.fields, at: entry.updated }, ...entry.history].slice(0, 20),
 });
 
+export type Rotation = { readonly id: string; readonly previous: string; readonly secret: Secret };
+
 export type Change = Data.TaggedEnum<{
   Browser: { readonly grant: BrowserGrant; readonly action: string; readonly subject: string };
   EndBrowser: { readonly id: string; readonly action: string; readonly subject: string };
   RevokeAgents: {};
   Grants: { readonly grants: readonly Grant[]; readonly action: string; readonly subject: string };
   Add: { readonly fields: readonly Fields[] };
+  Import: { readonly added: readonly Fields[]; readonly rotations: readonly Rotation[] };
   Receive: { readonly fields: Fields; readonly favorite: boolean; readonly moved: boolean };
   Move: { readonly id: string };
   Edit: { readonly id: string; readonly fields: Fields };
@@ -156,6 +162,35 @@ export const change_vault = (
           { ...vault, entries: [...vault.entries, ...added] },
           "Added",
           added.length === 1 ? added[0]!.fields.title : String(added.length) + " items",
+        );
+      }
+      case "Import": {
+        const updates = new Map(change.rotations.map((rotation) => [rotation.id, rotation]));
+        const count = updates.size + change.added.length;
+        if (!count || updates.size !== change.rotations.length)
+          return yield* invalid("Review the import again.");
+        const entries = vault.entries.map((entry) => {
+          const { content } = entry.fields;
+          const update = updates.get(entry.id);
+          if (
+            !update ||
+            entry.trashed !== null ||
+            content._tag !== "Secret" ||
+            variable_key(content) !== variable_key(update.secret) ||
+            content.value !== update.previous ||
+            content.value === update.secret.value
+          )
+            return entry;
+          updates.delete(entry.id);
+          return replace(entry, { ...entry.fields, content: update.secret }, at);
+        });
+        if (updates.size)
+          return yield* invalid("A project variable changed. Review the import again.");
+        const added = yield* Effect.forEach(change.added, (fields) => new_entry(fields, at));
+        return yield* record(
+          { ...vault, entries: [...entries, ...added] },
+          "Imported",
+          String(count) + (count === 1 ? " item" : " items"),
         );
       }
       case "Receive": {
