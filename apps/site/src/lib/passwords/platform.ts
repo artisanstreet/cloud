@@ -16,6 +16,20 @@ export interface Biometric {
   readonly remove: Operation<void>;
 }
 
+import type { Ticket } from "@artisanstreet/passwords/agent";
+import type { Request } from "@artisanstreet/passwords/exchange";
+
+export interface Agents {
+  readonly list: Operation<readonly Ticket[]>;
+  readonly remove: (ticket: Ticket) => Operation<void>;
+  readonly fill: (
+    request: Request,
+    vault: string,
+    entry: Entry,
+    persist: boolean,
+  ) => Operation<Ticket | null>;
+}
+
 export interface Memory {
   readonly open: (lock: Crypto.Lock) => Operation<Crypto.Identity | null>;
   readonly retain: (session: Session, last_input: number) => Operation<void>;
@@ -32,6 +46,7 @@ export interface Passkeys {
 
 export interface Platform {
   readonly passkeys?: Passkeys;
+  readonly agents?: Agents;
   readonly memory?: Memory;
   readonly api: Api;
   readonly site: string;

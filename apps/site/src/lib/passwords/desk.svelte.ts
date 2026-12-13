@@ -42,6 +42,7 @@ export class Desk {
     request: import("@artisanstreet/passwords/passkey").Ceremony;
   } | null>(null);
   saved = $state.raw<Snapshot | null>(null);
+  tickets = $state.raw<readonly import("@artisanstreet/passwords/agent").Ticket[]>([]);
   pending = $state.raw<Pending | null>(null);
   account = $state.raw<Account | null>(null);
   ready = $state(false);
@@ -198,6 +199,7 @@ export class Desk {
     this.generation++;
     if (this.current) Crypto.forget_identity(this.current.user);
     this.current = null;
+    this.tickets = [];
     this.pending = null;
     this.selected.id = "";
     this.conflict = false;
@@ -346,6 +348,7 @@ export class Desk {
       if (request) this.go(Page.Request({ reference: request }));
       else if (!latest.preferences.connection && !latest.vaults.length)
         this.go(Page.Section({ name: "Settings" }));
+      if (this.platform.agents) this.tickets = yield* this.platform.agents.list;
       this.current = latest;
       this.retained = 0;
       yield* this.retain;

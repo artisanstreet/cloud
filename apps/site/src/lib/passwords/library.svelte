@@ -105,6 +105,11 @@
   {/if}
 </Section>
 {#if desk.category === "This website" && desk.website && passkeys}
+  {#if desk.current?.preferences.connection}
+    <Section title="Agent access">
+      <Row icon="bot-id" title="Review agent request" detail="Approve a login or verification code on this tab." onclick={() => desk.go(Page.Request({reference:""}))} />
+    </Section>
+  {/if}
   <Section title="Passkeys">
     {#if armed}
       <Row title="Continue on the website" detail="Start sign-in or registration within a minute. Passwords will ask you to confirm.">

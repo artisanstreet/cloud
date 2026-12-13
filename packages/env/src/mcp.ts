@@ -4,6 +4,7 @@ import { Effect } from "effect";
 import { z } from "zod";
 import { type Failure, Unavailable } from "@artisanstreet/passwords";
 import { arguments_of } from "./arguments.ts";
+import { request, result } from "./browser.ts";
 import { workspace } from "./workspace.ts";
 
 const project = {
@@ -84,6 +85,29 @@ export const serve = Effect.gen(function* () {
   );
   server.registerTool("passwords_status", tools.passwords_status, (input, extra) =>
     run(command("status", input), extra.signal),
+  );
+  server.registerTool(
+    "request_browser_fill",
+    {
+      description:
+        "Ask the Passwords Chrome extension to fill one login or one verification code on an approved tab. Returns a request code, never credential values.",
+      inputSchema: {
+        site: z.string().url(),
+        agent: z.string().min(1).max(120),
+        thread: z.string().min(1).max(120),
+        action: z.enum(["login", "factor"]),
+      },
+    },
+    (input, extra) => run(request(input), extra.signal),
+  );
+  server.registerTool(
+    "browser_result",
+    {
+      description:
+        "Check a browser request for a completion receipt. No password or verification code is returned.",
+      inputSchema: { request: z.string().regex(/^[a-zA-Z0-9_-]{43}$/) },
+    },
+    (input, extra) => run(result(input.request), extra.signal),
   );
   yield* Effect.tryPromise({
     try: () => server.connect(new StdioServerTransport()),

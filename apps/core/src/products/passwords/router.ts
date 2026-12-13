@@ -20,7 +20,7 @@ import {
   status,
 } from "./devices.ts";
 import { read, write, remove_vault } from "./vaults.ts";
-import { start, details, decide, poll, release } from "./exchanges.ts";
+import { start, details, decide, poll, release, requests } from "./exchanges.ts";
 
 const account_handler = Effect.gen(function* () {
   return encode_ok(C.Account, yield* load_account((yield* session_of).principal.account_id));
@@ -83,6 +83,12 @@ const decide_handler = Effect.gen(function* () {
   return encode_ok(C.Lookup, yield* decide(principal.profile_id, input));
 });
 
+const waiting_handler = Effect.gen(function* () {
+  yield* device;
+  const input = yield* decode_request(C.Mailbox, (yield* read_json_body).json);
+  return encode_ok(C.Waiting, yield* requests(input.recipient));
+});
+
 const release_handler = Effect.gen(function* () {
   const input = yield* decode_request(C.Claim, (yield* read_json_body).json);
   return encode_ok(C.Release, yield* release(input.credential, yield* client_ip));
@@ -106,5 +112,6 @@ export const router = HttpRouter.empty.pipe(
   register_route(R.passwords_request, request_handler),
   register_route(R.passwords_decide, decide_handler),
   register_route(R.passwords_release, release_handler),
+  register_route(R.passwords_waiting, waiting_handler),
   register_route(R.passwords_poll, poll_handler),
 );

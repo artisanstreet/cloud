@@ -146,6 +146,8 @@ export const api = (origin: string, transport: Transport, selected_account?: str
       send("write", Receipt, connection, { packet, previous }),
     remove: (connection: Connection, id: string, stamp: string) =>
       send("remove", Receipt, connection, { id, stamp }),
+    waiting: (connection: Connection, recipient: string) =>
+      send("waiting", Schema.Array(Reference), connection, { recipient }),
     start: (exchange: Exchange) => send("exchange", Reference, null, exchange),
     details: (connection: Connection, id: string) =>
       Effect.gen(function* () {

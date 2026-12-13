@@ -33,6 +33,7 @@ export const R = {
   passwords_request: reg({ method: "POST", path: "/v1/passwords/request", summary: "Review a pending handoff", tags: ["passwords"], auth: "passwords", request_schema: P.Lookup, response_schema: P.Exchange }),
   passwords_decide: reg({ method: "POST", path: "/v1/passwords/decide", summary: "Approve or deny a pending handoff", tags: ["passwords"], auth: "passwords", request_schema: P.Decision, response_schema: P.Lookup }),
   passwords_release: reg({ method: "POST", path: "/v1/passwords/release", summary: "Fetch an encrypted, expiring project environment", tags: ["passwords"], auth: "none", request_schema: P.Claim, response_schema: P.Release }),
+  passwords_waiting: reg({ method: "POST", path: "/v1/passwords/waiting", summary: "Find pending actions for a paired agent channel", tags: ["passwords"], auth: "passwords", request_schema: P.Mailbox, response_schema: P.Waiting }),
   passwords_poll: reg({ method: "POST", path: "/v1/passwords/poll", summary: "Receive a one-time encrypted response", tags: ["passwords"], auth: "none", request_schema: P.Poll, response_schema: P.Reply }),
   version: reg({ method: "GET", path: "/v1/version", summary: "Protocol version", tags: ["meta"], auth: "none", response_schema: C.VersionResp }),
   openapi: reg({ method: "GET", path: "/v1/openapi.json", summary: "Machine-readable contracts", tags: ["meta"], auth: "none", response_schema: Schema.Unknown }),

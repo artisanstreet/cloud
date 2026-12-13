@@ -37,6 +37,12 @@
     yield* update(role ? "Changed role to " + role : "Removed member", id, members, access.policy)
     removing = ""
   }))
+  const disconnect = (ticket:import("@artisanstreet/passwords/agent").Ticket) => desk.handle(Effect.gen(function* () {
+    if (!desk.platform.agents) return
+    yield* desk.platform.agents.remove(ticket)
+    desk.tickets = yield* desk.platform.agents.list
+    desk.notify("Agent session revoked")
+  }))
   const revoke = (id:string) => desk.handle(Effect.gen(function* () {
     const grant = local.vault.grants.find(value=>value.id === id)
     if (!grant) return
@@ -91,6 +97,15 @@
     <Row title="Verification codes" detail={access.policy.factors} />
   {/if}
 </Section>
+{#if desk.tickets.some(ticket => ticket.vault===access.vault && ticket.expires>desk.now)}
+  <Section title="Browser sessions">
+    {#each desk.tickets.filter(ticket=>ticket.vault===access.vault && ticket.expires>desk.now) as ticket (ticket.recipient)}
+      <Row title={ticket.site} detail={ticket.agent + " · " + ticket.thread + " · " + (ticket.action==="login" ? "Login" : "Verification code") + " until " + new Date(ticket.expires).toLocaleTimeString()}>
+        {#snippet action()}<Button disabled={desk.busy} tone="danger" onclick={yield* disconnect(ticket)}>Revoke</Button>{/snippet}
+      </Row>
+    {/each}
+  </Section>
+{/if}
 {#if local.vault.grants.length}
   <Section title="Project access">
     {#each local.vault.grants as grant (grant.id)}

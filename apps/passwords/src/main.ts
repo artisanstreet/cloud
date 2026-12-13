@@ -6,6 +6,7 @@ import type { Platform } from "../../site/src/lib/passwords/platform.ts";
 import App from "../../site/src/lib/passwords/app.svelte";
 import { passkeys } from "./chrome/passkey.ts";
 import { memory } from "./chrome/session.ts";
+import { agents } from "./chrome/agents.ts";
 import { browser } from "./chrome/browser.ts";
 import "@artisanstreet/ui/tokens.css";
 import "@artisanstreet/ui/surfaces.css";
@@ -21,7 +22,7 @@ const platform: Platform = {
   api: api(endpoint, fetch.bind(window)),
   label: extension ? "Chrome extension" : "Artisan Passwords",
   account: false,
-  ...(extension ? { memory, passkeys } : {}),
+  ...(extension ? { memory, passkeys, agents } : {}),
   ...(popup ? { popup: browser } : {}),
   clear_request: () => history.replaceState(null, "", location.pathname + location.search),
   link: (url) =>

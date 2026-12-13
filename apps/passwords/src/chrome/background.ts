@@ -1,7 +1,9 @@
+import { observe_inbox } from "./inbox.ts";
 import { Effect } from "effect";
 import { slot, expire } from "./session.ts";
 import { slot as ceremony, receive, cancel_if } from "./passkey.ts";
 
+observe_inbox();
 const run = (action: Effect.Effect<unknown, unknown>) => {
   void Effect.runPromise(action.pipe(Effect.ignore));
 };

@@ -27,7 +27,7 @@ import {
 import { environment, execute, open_link } from "./process.ts";
 
 type Log = (message: string) => void;
-const endpoints = Effect.gen(function* () {
+export const endpoints = Effect.gen(function* () {
   const server = process.env.ARTISAN_PASSWORDS_API ?? "https://api.artisan.st";
   const site = process.env.ARTISAN_PASSWORDS_SITE ?? "https://artisan.st";
   if (server !== origin(server) || site !== origin(site))

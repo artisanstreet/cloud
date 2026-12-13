@@ -111,7 +111,7 @@ export const snapshot = (session: Session) =>
     });
   });
 
-export const restore = (user: Identity, stored: Snapshot) =>
+export const preferences_of = (user: Identity, stored: Snapshot) =>
   Effect.gen(function* () {
     const { version, lock, vaults } = stored;
     if (user.profile.id !== lock.owner)
@@ -127,6 +127,13 @@ export const restore = (user: Identity, stored: Snapshot) =>
       text,
       "Passwords couldn’t read the device settings.",
     );
+    return preferences;
+  });
+
+export const restore = (user: Identity, stored: Snapshot) =>
+  Effect.gen(function* () {
+    const preferences = yield* preferences_of(user, stored);
+    const { vaults, lock } = stored;
     const opened = yield* Effect.forEach(vaults, ({ packet, base }) =>
       Effect.gen(function* () {
         const local = yield* open_vault(user, packet);

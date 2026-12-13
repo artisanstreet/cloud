@@ -9,6 +9,7 @@ import reserve from "../../db/queries/passwords/reserve.sql";
 import request from "../../db/queries/passwords/request.sql";
 import respond from "../../db/queries/passwords/respond.sql";
 import response from "../../db/queries/passwords/response.sql";
+import waiting from "../../db/queries/passwords/waiting.sql";
 import lease from "../../db/queries/passwords/lease.sql";
 import consume from "../../db/queries/passwords/consume.sql";
 
@@ -62,6 +63,13 @@ export const decide = (profile_id: string, input: typeof C.Decision.Type) =>
         return { id };
       }),
     );
+  });
+
+export const requests = (recipient: string) =>
+  Effect.gen(function* () {
+    const { db } = yield* DbTag;
+    const now = yield* time;
+    return yield* db_run(() => waiting.run(db, { recipient, now }));
   });
 
 export const release = (credential: string, ip: string | null) =>

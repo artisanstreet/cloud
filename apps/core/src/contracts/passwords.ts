@@ -55,6 +55,8 @@ export const Status = Schema.Struct({
   ),
 });
 export const Release = Schema.Struct({ id: fingerprint, expires, box });
+export const Mailbox = Schema.Struct({ recipient: kem });
+export const Waiting = Schema.Array(Lookup);
 export const Claim = Schema.Struct({ credential: fingerprint });
 export const Packet = Schema.Struct({
   version: Schema.Literal(1),

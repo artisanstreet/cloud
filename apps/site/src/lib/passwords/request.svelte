@@ -1,7 +1,8 @@
 <script lang="ts" effect>
   import { Effect } from "effect"
   import { untrack } from "svelte"
-  import { type Secret, denied, invalid, owner_of } from "@artisanstreet/passwords"
+  import { candidate, complete } from "@artisanstreet/passwords/agent"
+  import { Change, type Secret, denied, invalid, owner_of, description, member_role } from "@artisanstreet/passwords"
   import { lookup, approve_device, type Request } from "@artisanstreet/passwords/exchange"
   import { prepare, staging, preview } from "@artisanstreet/passwords/provision"
   import { environment_secrets } from "@artisanstreet/passwords/project"
@@ -20,11 +21,22 @@
   let password = $state("")
   let selected = $state("")
   let minutes = $state(0)
+  let remember = $state(false)
+  let account = $state("")
+  const accounts = $derived.by(() => {
+    const action = request?.intent
+    if (action?._tag !== "Website" || !desk.platform.popup || action.site !== desk.website) return []
+    return desk.vaults.flatMap(vault=>vault.vault.entries.flatMap(entry=>{
+      const policy = candidate(action,vault.packet.access,entry)
+      return policy==="Never" ? [] : [{entry,vault,policy}]
+    }))
+  })
+  const chosen = $derived(accounts.find(value=>value.entry.id===account) ?? (accounts.length===1 ? accounts[0] : undefined))
   let uploaded = $state.raw<readonly Secret[]>([])
   const local = $derived(desk.vaults.find(vault => vault.packet.access.vault === selected))
   const plan = $derived(local && request?.intent._tag === "Environment" ? preview(local,request.intent,uploaded) : null)
   const ongoing = $derived(plan?.ongoing && local && owner_of(local.packet.access) === session.user.profile.id)
-  const blocked = $derived(request?.intent._tag === "Environment" && !plan?.valid)
+  const blocked = $derived((request?.intent._tag === "Environment" && !plan?.valid) || (request?.intent._tag === "Website" && !chosen))
   const load = Effect.gen(function* () {
     if (!connection) return yield* denied("Connect to Artisan Street to review this request.")
     const next = yield* lookup(desk.platform.api,connection,text)
@@ -53,6 +65,7 @@
       desk.notify("Request declined")
       return
     }
+    const identity = chosen
     const reviewed = local?.packet.signature
     const target = selected
     const duration = ongoing ? minutes : 0
@@ -65,6 +78,23 @@
       close()
       desk.notify("Device linked")
       yield* desk.refresh()
+      return
+    }
+    if (intent._tag === "Website") {
+      if (!desk.platform.agents || !chosen || !identity || chosen.vault.packet.signature !== identity.vault.packet.signature ||
+          chosen.entry.id !== identity.entry.id) return yield* denied("Review the selected login again.")
+      const vault = chosen.vault
+      const ticket = yield* desk.platform.agents.fill(pending,vault.packet.access.vault,chosen.entry,remember && chosen.policy==="Always")
+      const box = yield* complete(pending,ticket)
+      yield* remote.decide(link,exchange.id,box)
+      desk.selected.id = vault.packet.access.vault
+      if (ticket) desk.tickets = yield* desk.platform.agents.list
+      if (member_role(vault.packet.access,session.user.profile.id)!=="Viewer") {
+        const action = intent.action==="login" ? "Filled login" : "Filled verification code"
+        yield* desk.update(Change.Audit({action,subject:[intent.site,intent.agent,intent.thread].join(" · ")}))
+      }
+      close()
+      desk.notify("Filled for " + intent.agent)
       return
     }
     if (!local || !reviewed || target !== selected || reviewed !== local.packet.signature) return yield* invalid("The vault changed during review. Confirm the variables again.")
@@ -99,12 +129,37 @@
   </Section>
 {:else}
   {@const intent = request.intent}
-  <Section title={intent._tag === "Device" ? "Link a device" : "Project access"}>
+  <Section title={intent._tag === "Device" ? "Link a device" : intent._tag === "Website" ? "Browser access" : "Project access"}>
     {#if intent._tag === "Device"}
       <Row icon="device-laptop" title={intent.label} detail="Full access to your account’s synced vaults, including all passwords, verification keys and future changes." />
       <div class="form">
         <p class="note">Only approve a device you control. Check that this code matches the one shown on that device.</p>
         <code>{request.exchange.id.slice(0,12)}</code>
+      </div>
+    {:else if intent._tag === "Website"}
+      <Row icon="bot-id" title={intent.agent} detail={intent.thread} />
+      <Row icon="world" title={intent.site} detail={intent.action==="login" ? "Fill login" : "Fill verification code only"} />
+      <div class="form">
+        {#if !desk.platform.popup || desk.website !== intent.site}
+          <p class="note">Open Artisan Passwords from the Chrome toolbar on this exact website. Choose Review agent request and paste this code.</p>
+          <code>{request.exchange.id}</code>
+          <Button onclick={yield* desk.copy(request.exchange.id)}>Copy request code</Button>
+        {:else if !accounts.length}
+          <p class="note">No matching login allows this request. Check the website, saved credentials and agent permissions.</p>
+        {:else}
+          <Field label="Account">
+            <select bind:value={account} disabled={desk.busy}>
+              {#if accounts.length !== 1}<option value="">Choose a login</option>{/if}
+              {#each accounts as choice (choice.entry.id)}
+                <option value={choice.entry.id}>{choice.entry.fields.title} · {description(choice.entry.fields.content)} · {choice.vault.vault.name}</option>
+              {/each}
+            </select>
+          </Field>
+          <p class="note">Passwords will fill this tab. The agent receives a receipt. A person or agent that controls the page may read the filled fields. The requester supplied its name and thread.</p>
+          {#if chosen?.policy==="Always"}
+            <label class="check"><input type="checkbox" bind:checked={remember} />Allow this action in this tab for 15 minutes or until Passwords locks.</label>
+          {/if}
+        {/if}
       </div>
     {:else}
       <Row icon="bot-id" title={intent.agent} detail={intent.thread} />
@@ -152,7 +207,7 @@
           <Button disabled={desk.busy || blocked} onclick={yield* decide(true,true)}>Approve with biometrics</Button>
         {/if}
         <Button tone="horizon" disabled={desk.busy || !password || blocked} onclick={yield* decide(true)}>
-          {intent._tag === "Device" ? "Link device" : ongoing && minutes ? "Grant access" : "Approve once"}
+          {intent._tag === "Device" ? "Link device" : intent._tag==="Website" ? "Approve fill" : ongoing && minutes ? "Grant access" : "Approve once"}
         </Button>
       </div>
     </div>

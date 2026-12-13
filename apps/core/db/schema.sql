@@ -283,3 +283,6 @@ create table passwords_releases (
 );
 
 create index passwords_releases_vault on passwords_releases (vault_id);
+
+create index passwords_exchanges_pending on passwords_exchanges (recipient, expires_at)
+where response is null and not revoked;

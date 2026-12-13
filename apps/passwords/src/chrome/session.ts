@@ -10,7 +10,7 @@ const volatile = Schema.Struct({
   owner: Schema.String,
   key: Schema.String,
 });
-const storage = <A>(run: () => Promise<A>) =>
+export const storage = <A>(run: () => Promise<A>) =>
   Effect.tryPromise({
     try: run,
     catch: () =>

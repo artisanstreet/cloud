@@ -22,6 +22,13 @@ const label = Schema.String.check(
 );
 export const Intent = Schema.TaggedUnion({
   Device: { id: uuid, label },
+  Website: {
+    agent: label,
+    thread: label,
+    site: Schema.String.check(Schema.isBetweenLength(1, 1024)),
+    action: Schema.Literals(["login", "factor"]),
+    proof: Schema.NullOr(Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{43}$/))),
+  },
   Environment: {
     project: label,
     environment: label,
@@ -34,7 +41,7 @@ export const Intent = Schema.TaggedUnion({
   },
 });
 export type Intent = typeof Intent.Type;
-export const { Device, Environment } = Intent.cases;
+export const { Device, Environment, Website } = Intent.cases;
 export type Request = {
   readonly exchange: Exchange;
   readonly intent: Intent;
