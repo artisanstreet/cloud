@@ -2,7 +2,7 @@
   import { Effect } from "effect"
   import { untrack } from "svelte"
   import { Change, Crypto, owner_of, invalid, denied, type Member, type Policy as AccessPolicy } from "@artisanstreet/passwords"
-  import type { Local, Session } from "@artisanstreet/passwords/session"
+  import { revoke_all, revocable, type Local, type Session } from "@artisanstreet/passwords/session"
   import { available } from "@artisanstreet/passwords/grants"
   import { Page } from "./navigation.ts"
   import type { Desk } from "./desk.svelte.ts"
@@ -16,6 +16,9 @@
   const access = $derived(local.packet.access)
   const owner = $derived(owner_of(access) === session.user.profile.id)
   const link = $derived(session.preferences.connection)
+  const sessions = $derived((local.vault.browsers??[]).filter(grant=>grant.expires>desk.now))
+  const eligible = $derived(revocable(session,desk.now))
+  let confirm_all = $state(false)
   let code = $state("")
   let role = $state<"Editor" | "Viewer">("Viewer")
   let removing = $state("")
@@ -37,12 +40,27 @@
     yield* update(role ? "Changed role to " + role : "Removed member", id, members, access.policy)
     removing = ""
   }))
-  const disconnect = (ticket:import("@artisanstreet/passwords/agent").Ticket) => desk.handle(Effect.gen(function* () {
-    if (!desk.platform.agents) return
-    yield* desk.platform.agents.remove(ticket)
-    desk.tickets = yield* desk.platform.agents.list
-    desk.notify("Agent session revoked")
+  const disconnect = (id:string) => desk.handle(Effect.gen(function* () {
+    const grant=sessions.find(value=>value.id===id)
+    if(!grant)return
+    if(desk.platform.agents)yield* desk.platform.agents.remove(id)
+    yield* desk.update(Change.EndBrowser({id,action:"Revoked browser access",subject:grant.agent+" · "+grant.thread}))
+    if(desk.synced)desk.notify("Agent session revoked")
   }))
+  const end_all = Effect.gen(function* () {
+    yield* desk.refresh()
+    const current=desk.current
+    if(!current || !current.preferences.connection)return yield* denied("Connect to Artisan Street first.")
+    if(desk.platform.agents){
+      for(const vault of revocable(current,Date.now())){
+        for(const grant of vault.vault.browsers??[])yield* desk.platform.agents.remove(grant.id)
+      }
+    }
+    const stopped=yield* revoke_all(current,Date.now())
+    yield* desk.save(stopped)
+    confirm_all=false
+    if(desk.synced)desk.notify("Agent access revoked across your vaults")
+  })
   const revoke = (id:string) => desk.handle(Effect.gen(function* () {
     const grant = local.vault.grants.find(value=>value.id === id)
     if (!grant) return
@@ -88,7 +106,7 @@
 <Section title="Agent access">
   {#if owner}
     <div class="form">
-      <p class="note">Never blocks agent requests. Ask requires your approval each time. Always allows use within a grant. Individual items can have stricter rules.</p>
+      <p class="note">Choose Never to block requests, Ask to approve each use or Always to allow repeated use within a grant. An item can have stricter rules.</p>
       <Policy bind:credentials={policy.credentials} bind:factors={policy.factors} />
       <div class="actions"><Button tone="horizon" disabled={desk.busy || (policy.credentials === access.policy.credentials && policy.factors === access.policy.factors)} onclick={yield* desk.handle(save)}>Save permissions</Button></div>
     </div>
@@ -97,11 +115,17 @@
     <Row title="Verification codes" detail={access.policy.factors} />
   {/if}
 </Section>
-{#if desk.tickets.some(ticket => ticket.vault===access.vault && ticket.expires>desk.now)}
+{#if sessions.length}
   <Section title="Browser sessions">
-    {#each desk.tickets.filter(ticket=>ticket.vault===access.vault && ticket.expires>desk.now) as ticket (ticket.recipient)}
-      <Row title={ticket.site} detail={ticket.agent + " · " + ticket.thread + " · " + (ticket.action==="login" ? "Login" : "Verification code") + " until " + new Date(ticket.expires).toLocaleTimeString()}>
-        {#snippet action()}<Button disabled={desk.busy} tone="danger" onclick={yield* disconnect(ticket)}>Revoke</Button>{/snippet}
+    {#each sessions as grant (grant.id)}
+      {@const rights=grant.credentials && grant.factors ? "Login and verification code" : grant.credentials ? "Login" : grant.factors ? "One verification code" : "Ask for one verification code"}
+      <Row title={grant.site} detail={grant.agent + " · " + grant.thread + " · " + rights + " until " + new Date(grant.expires).toLocaleTimeString()}>
+        <span class="note">{local.vault.entries.find(value=>value.id===grant.entry)?.fields.title??"Login"} · {grant.id.slice(0,12)}</span>
+        {#snippet action()}
+          {#if owner || grant.actor===session.user.profile.id}
+            <Button disabled={desk.busy} tone="danger" onclick={yield* disconnect(grant.id)}>Revoke</Button>
+          {/if}
+        {/snippet}
       </Row>
     {/each}
   </Section>
@@ -124,5 +148,19 @@
 {#if link}
   <Section title="Requests">
     <Row title="Review a request" detail="Paste the request link from your device or agent." onclick={() => desk.go(Page.Request({reference:""}))} />
+  </Section>
+{/if}
+{#if link && eligible.length}
+  <Section title="All vaults">
+    <Row title="Revoke all agent access" detail="End browser sessions and project grants in vaults you own and your browser sessions in shared vaults. This stops future delivery after sync.">
+      {#snippet action()}
+        {#if confirm_all}
+          <Button disabled={desk.busy} tone="quiet" onclick={()=>confirm_all=false}>Cancel</Button>
+          <Button disabled={desk.busy} tone="danger" onclick={yield* desk.handle(end_all)}>Revoke across {eligible.length} {eligible.length===1?"vault":"vaults"}</Button>
+        {:else}
+          <Button disabled={desk.busy} onclick={()=>confirm_all=true}>Revoke all</Button>
+        {/if}
+      {/snippet}
+    </Row>
   </Section>
 {/if}

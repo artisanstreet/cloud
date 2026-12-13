@@ -90,7 +90,7 @@ export const serve = Effect.gen(function* () {
     "request_browser_fill",
     {
       description:
-        "Ask the Passwords Chrome extension to fill one login or one verification code on an approved tab. Returns a request code, never credential values.",
+        "Ask Artisan Passwords to fill a login on the active Chrome tab. Check browser_result first, then request a verification code only for that same sign-in, site and thread within five minutes. Returns a request reference.",
       inputSchema: {
         site: z.string().url(),
         agent: z.string().min(1).max(120),

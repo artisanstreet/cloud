@@ -7,6 +7,7 @@ import {
   type Fields,
   type Access,
   type Grant,
+  type BrowserGrant,
   Vault,
   member_role,
 } from "./model.ts";
@@ -85,6 +86,12 @@ export const validate_vault = (input: unknown) =>
         return yield* invalid("That variable already exists in this environment.");
       variables.add(name);
     }
+    const grants = vault.browsers ?? [];
+    if (
+      new Set(grants.map((g) => g.id)).size !== grants.length ||
+      grants.some((g) => !ids.has(g.entry) || origin(g.site) !== g.site)
+    )
+      return yield* invalid("This vault has invalid browser approvals.");
     return vault;
   });
 
@@ -107,6 +114,9 @@ export const replace = (entry: Entry, fields: Fields, now: number): Entry => ({
 });
 
 export type Change = Data.TaggedEnum<{
+  Browser: { readonly grant: BrowserGrant; readonly action: string; readonly subject: string };
+  EndBrowser: { readonly id: string; readonly action: string; readonly subject: string };
+  RevokeAgents: {};
   Grants: { readonly grants: readonly Grant[]; readonly action: string; readonly subject: string };
   Add: { readonly fields: readonly Fields[] };
   Edit: { readonly id: string; readonly fields: Fields };
@@ -148,6 +158,36 @@ export const change_vault = (
       case "Rename":
         if (role !== "Owner") return yield* denied("Only the owner can rename this vault.");
         return yield* record({ ...vault, name: change.name.trim() }, "Renamed vault", change.name);
+      case "Browser": {
+        const grant = change.grant;
+        if (grant.actor !== actor || grant.expires <= at || grant.expires > at + 900000)
+          return yield* denied("Review this agent session again.");
+        const others = (vault.browsers ?? []).filter(
+          (item) => item.expires > at && item.id !== grant.id,
+        );
+        if (others.length >= 64) return yield* denied("Revoke an existing browser session first.");
+        return yield* record(
+          { ...vault, browsers: [...others, grant] },
+          change.action,
+          change.subject,
+        );
+      }
+      case "EndBrowser": {
+        const grant = vault.browsers?.find((item) => item.id === change.id);
+        if (!grant || (grant.actor !== actor && role !== "Owner"))
+          return yield* denied("Only the owner or the approver can end this session.");
+        const browsers =
+          vault.browsers?.filter((item) => item.id !== change.id && item.expires > at) ?? [];
+        return yield* record({ ...vault, browsers }, change.action, change.subject);
+      }
+      case "RevokeAgents": {
+        const browsers =
+          role === "Owner"
+            ? []
+            : (vault.browsers ?? []).filter((item) => item.actor !== actor && item.expires > at);
+        const grants = role === "Owner" ? [] : vault.grants;
+        return yield* record({ ...vault, browsers, grants }, "Revoked agent access", vault.name);
+      }
       case "Grants":
         if (role !== "Owner") return yield* denied("Only the owner can approve project access.");
         return yield* record({ ...vault, grants: change.grants }, change.action, change.subject);
@@ -160,6 +200,10 @@ export const change_vault = (
           record(
             {
               ...vault,
+              browsers: (vault.browsers ?? []).filter(
+                (item) =>
+                  item.expires > at && (item.entry !== current.id || change._tag === "Favorite"),
+              ),
               entries: vault.entries.flatMap((item) =>
                 item.id !== current.id ? [item] : edit ? [edit] : [],
               ),

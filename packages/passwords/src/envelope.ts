@@ -156,7 +156,21 @@ export const change_access = (
       return yield* denied("Only the owner can change vault access.");
     }
     const certificate = yield* sign(user, "access", describe_access(access));
-    return yield* seal(user, vault, access, previous.revision + 1, certificate);
+    const retained =
+      access.policy.credentials === previous.access.policy.credentials &&
+      access.policy.factors === previous.access.policy.factors
+        ? (vault.browsers ?? []).filter(
+            (grant) =>
+              member_role(access, grant.actor) === member_role(previous.access, grant.actor),
+          )
+        : [];
+    return yield* seal(
+      user,
+      vault.browsers ? { ...vault, browsers: retained } : vault,
+      access,
+      previous.revision + 1,
+      certificate,
+    );
   });
 
 export const inspect = (input: unknown, previous?: Packet) =>

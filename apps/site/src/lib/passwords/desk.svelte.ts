@@ -35,6 +35,7 @@ import {
   changed,
 } from "@artisanstreet/passwords/session";
 import type { Platform } from "./platform.ts";
+import { waiting_for_approval } from "@artisanstreet/passwords/agent";
 import * as Phone from "@artisanstreet/passwords/unlock";
 import { copy, read, read_unlock, save_unlock, store, download } from "./storage.ts";
 import { Page, type Category } from "./navigation.ts";
@@ -48,6 +49,7 @@ export class Desk {
     request: import("@artisanstreet/passwords/passkey").Ceremony;
   } | null>(null);
   saved = $state.raw<Snapshot | null>(null);
+  browser_request = $state<string | null>(null);
   tickets = $state.raw<readonly import("@artisanstreet/passwords/agent").Ticket[]>([]);
   device_key = $state.raw<Phone.Local | null>(null);
   phone = $state.raw<import("@artisanstreet/passwords/api").Phone | null>(null);
@@ -231,6 +233,7 @@ export class Desk {
     if (this.current) Crypto.forget_identity(this.current.user);
     this.current = null;
     this.tickets = [];
+    this.browser_request = null;
     this.pending = null;
     this.incoming = null;
     this.phone = null;
@@ -341,6 +344,24 @@ export class Desk {
   inbox = Effect.gen({ self: this }, function* () {
     const session = this.current;
     const connection = session?.preferences.connection;
+    if (
+      this.platform.popup &&
+      this.platform.agents &&
+      connection &&
+      session &&
+      !this.busy &&
+      !document.hidden &&
+      this.page._tag === "List"
+    ) {
+      const tickets = yield* this.platform.agents.list.pipe(Effect.orElseSucceed(() => []));
+      const pending = yield* waiting_for_approval(this.platform.api, session, tickets).pipe(
+        Effect.orElseSucceed(() => null),
+      );
+      if (this.current === session) {
+        this.tickets = tickets;
+        this.browser_request = pending;
+      }
+    }
     if (this.platform.device && connection && !document.hidden && !this.busy)
       yield* this.check_phone;
     if (

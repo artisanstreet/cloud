@@ -11,8 +11,8 @@ import {
   revise,
 } from "./envelope.ts";
 import { Conflict, decode, denied, integrity, invalid } from "./error.ts";
-import { change_vault, type Change } from "./items.ts";
-import { type Access, type Entry, type Vault, uuid } from "./model.ts";
+import { change_vault, Change } from "./items.ts";
+import { type Access, type Entry, type Vault, uuid, member_role } from "./model.ts";
 import { digest } from "./protocol.ts";
 
 export const Preferences = Schema.Struct({
@@ -172,11 +172,38 @@ export const edit = (
       now,
       change,
     );
-    const changes = change._tag === "Grants" ? local.packet.access : access;
+    const changes =
+      change._tag === "Grants" ||
+      (change._tag === "RevokeAgents" && owner_of(local.packet.access) === session.user.profile.id)
+        ? local.packet.access
+        : access;
     const saved = yield* changes
       ? change_access(session.user, local.packet, vault, changes)
       : revise(session.user, local.packet, vault);
     return replace_vault(session, { ...saved, base: local.base });
+  });
+
+export const revocable = (session: Session, now: number) =>
+  session.vaults.filter((local) => {
+    if (!trusted(session, local)) return false;
+    const actor = session.user.profile.id;
+    const role = member_role(local.packet.access, actor);
+    if (!role || role === "Viewer") return false;
+    return (
+      (role === "Owner" && local.vault.grants.length > 0) ||
+      !!local.vault.browsers?.some(
+        (grant) => grant.expires > now && (role === "Owner" || grant.actor === actor),
+      )
+    );
+  });
+
+export const revoke_all = (session: Session, now: number) =>
+  Effect.gen(function* () {
+    let next = session;
+    for (const local of revocable(session, now)) {
+      next = yield* edit(next, local.packet.access.vault, Change.RevokeAgents(), now);
+    }
+    return next;
   });
 
 export const remove_vault = (session: Session, remote: Api, id: string) =>

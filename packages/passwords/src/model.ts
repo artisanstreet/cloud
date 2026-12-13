@@ -100,6 +100,19 @@ export const Entry = Schema.Struct({
   ),
 });
 export type Entry = typeof Entry.Type;
+export const BrowserGrant = Schema.Struct({
+  id: fingerprint,
+  actor: fingerprint,
+  device: uuid,
+  agent: name,
+  thread: name,
+  site: short,
+  entry: uuid,
+  credentials: Schema.Boolean,
+  factors: Schema.Boolean,
+  expires: counter,
+});
+export type BrowserGrant = typeof BrowserGrant.Type;
 export const Event = Schema.Struct({
   at: counter,
   actor: fingerprint,
@@ -111,6 +124,7 @@ export const Vault = Schema.Struct({
   name,
   entries: Schema.Array(Entry),
   grants: Schema.Array(Grant).check(Schema.isMaxLength(32)),
+  browsers: Schema.optionalKey(Schema.Array(BrowserGrant).check(Schema.isMaxLength(64))),
   activity: Schema.Array(Event).check(Schema.isMaxLength(500)),
 });
 export type Vault = typeof Vault.Type;

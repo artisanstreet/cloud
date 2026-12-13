@@ -1,8 +1,8 @@
 <script lang="ts" effect>
   import { Effect } from "effect"
   import { untrack } from "svelte"
-  import { candidate, complete } from "@artisanstreet/passwords/agent"
-  import { Change, type Secret, denied, invalid, owner_of, description, member_role } from "@artisanstreet/passwords"
+  import { activity, candidate, code_policy, complete, follows } from "@artisanstreet/passwords/agent"
+  import { type Secret, denied, invalid, owner_of, description, member_role } from "@artisanstreet/passwords"
   import { verify_request, approve_unlock } from "@artisanstreet/passwords/unlock"
   import { lookup, approve_device, type Request } from "@artisanstreet/passwords/exchange"
   import { prepare, staging, preview } from "@artisanstreet/passwords/provision"
@@ -24,16 +24,24 @@
   let selected = $state("")
   let minutes = $state(0)
   let remember = $state(false)
+  let codes = $state(false)
   let account = $state("")
   const accounts = $derived.by(() => {
-    const action = request?.intent
-    if (action?._tag !== "Website" || !desk.platform.popup || action.site !== desk.website) return []
+    const pending=request
+    const action=pending?.intent
+    const device=connection?.device
+    const actor=session.user.profile.id
+    if (!pending || !device || action?._tag !== "Website" || !desk.platform.popup || action.site !== desk.website) return []
     return desk.vaults.flatMap(vault=>vault.vault.entries.flatMap(entry=>{
-      const policy = candidate(action,vault.packet.access,entry)
-      return policy==="Never" ? [] : [{entry,vault,policy}]
+      const access=vault.packet.access
+      if(member_role(access,actor)==="Viewer")return []
+      const policy = candidate(action,access,entry)
+      const scope={entry,access,actor,device,browsers:vault.vault.browsers??[]}
+      if((action.action==="factor" || action.proof) && !desk.tickets.some(ticket=>follows(ticket,pending,{...scope,tab:ticket.tab},desk.now)))return []
+      return policy==="Never" ? [] : [{entry,vault,policy,scope,code:code_policy(access,entry),id:access.vault+"/"+entry.id}]
     }))
   })
-  const chosen = $derived(accounts.find(value=>value.entry.id===account) ?? (accounts.length===1 ? accounts[0] : undefined))
+  const chosen = $derived(accounts.find(value=>value.id===account) ?? (accounts.length===1 ? accounts[0] : undefined))
   let uploaded = $state.raw<readonly Secret[]>([])
   const local = $derived(desk.vaults.find(vault => vault.packet.access.vault === selected))
   const plan = $derived(local && request?.intent._tag === "Environment" ? preview(local,request.intent,uploaded) : null)
@@ -43,6 +51,11 @@
     if (!connection) return yield* denied("Connect to Artisan Street to review this request.")
     const next = yield* lookup(desk.platform.api,connection,text)
     const intent = next.intent
+    if (intent._tag==="Website" && desk.platform.agents){
+      desk.tickets=yield* desk.platform.agents.list
+      account=""
+      remember=codes=false
+    }
     if(intent._tag==="Unlock"){
       if(!desk.platform.device || !desk.enrolled || !session.status) return yield* denied("Open this request on a phone with biometric unlock enabled.")
       target_device=(yield* verify_request(session.user,yield* desk.platform.api.status(connection),next,Date.now())).label
@@ -57,6 +70,7 @@
   })
   const close = () => {
     if(desk.incoming?.id===request?.exchange.id)desk.incoming=null
+    if(desk.browser_request===request?.exchange.id)desk.browser_request=null
     if (location.hash.startsWith("#request=")) desk.platform.clear_request()
     desk.list()
   }
@@ -97,17 +111,22 @@
     }
     if (intent._tag === "Website") {
       if (!desk.platform.agents || !chosen || !identity || chosen.vault.packet.signature !== identity.vault.packet.signature ||
-          chosen.entry.id !== identity.entry.id) return yield* denied("Review the selected login again.")
-      const vault = chosen.vault
-      const ticket = yield* desk.platform.agents.fill(pending,vault.packet.access.vault,chosen.entry,remember && chosen.policy==="Always")
-      const box = yield* complete(pending,ticket)
-      yield* remote.decide(link,exchange.id,box)
-      desk.selected.id = vault.packet.access.vault
-      if (ticket) desk.tickets = yield* desk.platform.agents.list
-      if (member_role(vault.packet.access,session.user.profile.id)!=="Viewer") {
-        const action = intent.action==="login" ? "Filled login" : "Filled verification code"
-        yield* desk.update(Change.Audit({action,subject:[intent.site,intent.agent,intent.thread].join(" · ")}))
+          chosen.id !== identity.id) return yield* denied("Review the selected login again.")
+      const agents=desk.platform.agents
+      const choice=chosen
+      const current=desk.current
+      const confirmed=yield* lookup(remote,link,exchange.id)
+      if(desk.current!==current || confirmed.exchange.id!==pending.exchange.id)return yield* denied("The request changed. Review it again.")
+      const {ticket,prior}=yield* agents.fill(pending,choice.scope,{credentials:remember && choice.policy==="Always",factors:codes && choice.code==="Always"})
+      if(desk.current!==current)return
+      desk.selected.id = choice.scope.access.vault
+      yield* desk.update(activity(pending,choice.entry,prior,ticket))
+      if (!desk.synced || desk.page._tag!=="Request" || !desk.current){
+        if(ticket)yield* agents.remove(ticket.grant.id)
+        return
       }
+      yield* remote.decide(link,exchange.id,yield* complete(pending,ticket))
+      desk.tickets = yield* agents.list
       close()
       desk.notify("Filled for " + intent.agent)
       return
@@ -167,19 +186,26 @@
           <code>{request.exchange.id}</code>
           <Button onclick={yield* desk.copy(request.exchange.id)}>Copy request code</Button>
         {:else if !accounts.length}
-          <p class="note">No matching login allows this request. Check the website, saved credentials and agent permissions.</p>
+          <p class="note">{intent.action==="factor" || intent.proof ? "This request needs the same tab and account as the recent sign-in. Ask the agent to start a fresh login if the session has ended." : "No matching login allows this request. Check the website, saved credentials and agent permissions. Agent fills require a vault you can edit."}</p>
         {:else}
           <Field label="Account">
-            <select bind:value={account} disabled={desk.busy}>
+            <select bind:value={account} disabled={desk.busy} onchange={()=>{remember=codes=false}}>
               {#if accounts.length !== 1}<option value="">Choose a login</option>{/if}
-              {#each accounts as choice (choice.entry.id)}
-                <option value={choice.entry.id}>{choice.entry.fields.title} · {description(choice.entry.fields.content)} · {choice.vault.vault.name}</option>
+              {#each accounts as choice (choice.id)}
+                <option value={choice.id}>{choice.entry.fields.title} · {description(choice.entry.fields.content)} · {choice.vault.vault.name}</option>
               {/each}
             </select>
           </Field>
           <p class="note">Passwords will fill this tab. The agent receives a receipt. A person or agent that controls the page may read the filled fields. The requester supplied its name and thread.</p>
-          {#if chosen?.policy==="Always"}
-            <label class="check"><input type="checkbox" bind:checked={remember} />Allow this action in this tab for 15 minutes or until Passwords locks.</label>
+          {#if intent.action==="login" && !intent.proof}
+            {#if chosen?.policy==="Always"}
+              <label class="check"><input type="checkbox" disabled={desk.busy} bind:checked={remember} />Allow login fills in this tab for 15 minutes or until Passwords locks.</label>
+            {/if}
+            {#if chosen?.code==="Always"}
+              <label class="check"><input type="checkbox" disabled={desk.busy} bind:checked={codes} />Allow one verification code within five minutes of each approved login in this tab.</label>
+            {:else if chosen?.code==="Ask"}
+              <p class="note">Each verification code needs separate approval in this tab.</p>
+            {/if}
           {/if}
         {/if}
       </div>

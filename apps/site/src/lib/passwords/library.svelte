@@ -107,7 +107,7 @@
 {#if desk.category === "This website" && desk.website && passkeys}
   {#if desk.current?.preferences.connection}
     <Section title="Agent access">
-      <Row icon="bot-id" title="Review agent request" detail="Approve a login or verification code on this tab." onclick={() => desk.go(Page.Request({reference:""}))} />
+      <Row icon="bot-id" title="Review agent request" detail={desk.browser_request ? "A request is waiting for this sign-in." : "Approve a login or verification code on this tab."} onclick={() => desk.go(Page.Request({reference:desk.browser_request??""}))} />
     </Section>
   {/if}
   <Section title="Passkeys">

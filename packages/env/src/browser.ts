@@ -19,13 +19,23 @@ export const request = (input: Request) =>
     const site = origin(input.site);
     if (!site || pending.size >= 10)
       return yield* invalid("Choose a secure website and finish existing requests first.");
-    const key = JSON.stringify([site, input.agent, input.thread, input.action]);
+    const key = JSON.stringify([site, input.agent, input.thread]);
+    if ([...pending.values()].some((item) => item.key === key))
+      return yield* invalid(
+        "Check the previous browser_result before requesting another fill for this sign-in.",
+      );
     const { remote } = yield* endpoints;
     const channel = threads.get(key);
     const request = yield* request_fill(remote, { ...input, site }, channel);
     const id = request.exchange.id;
     pending.set(id, { request, key, expires: Date.now() + 300000 });
-    return channel
+    if (input.action === "factor" && !channel?.factors)
+      return (
+        "Open Artisan Passwords on the same Chrome tab to approve the verification code. Use browser_result with request " +
+        id +
+        "."
+      );
+    return channel?.credentials || input.action === "factor"
       ? "Sent to the approved tab. Check browser_result with request " +
           id +
           ". If the tab closed or Passwords locked, ask the user to review the same request in the Chrome extension."
@@ -42,7 +52,16 @@ export const result = (id: string) =>
     const task = pending.get(id);
     if (!task) return yield* invalid("This request has expired or belongs to another session.");
     const { remote } = yield* endpoints;
-    const receipt = yield* collect(remote, task.request);
+    const receipt = yield* collect(remote, task.request).pipe(
+      Effect.tapError((error) =>
+        Effect.sync(() => {
+          if (error._tag !== "Unavailable") {
+            pending.delete(id);
+            threads.delete(task.key);
+          }
+        }),
+      ),
+    );
     if (!receipt) return "Waiting for approval in the Chrome extension.";
     pending.delete(id);
     if (receipt.continuation) threads.set(task.key, receipt);

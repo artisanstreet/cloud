@@ -7,6 +7,8 @@ import {
   Login,
   create_vault,
   change_access,
+  change_vault,
+  Change,
   new_entry,
 } from "@artisanstreet/passwords";
 import {
@@ -15,6 +17,9 @@ import {
   complete,
   authorize,
   permitted,
+  follows,
+  advance,
+  activity,
 } from "@artisanstreet/passwords/agent";
 import { lookup } from "@artisanstreet/passwords/exchange";
 import { setup_rig, signup } from "../../helpers/http.ts";
@@ -45,7 +50,7 @@ it("scopes a paired browser channel to one item, site, action, thread and lifeti
             username: "user",
             password: "example-password",
             website: action.site,
-            otp: null,
+            otp: { seed: "JBSWY3DPEHPK3PXP", digits: 6, period: 30, algorithm: "SHA1" },
           }),
         ),
         1,
@@ -55,42 +60,110 @@ it("scopes a paired browser channel to one item, site, action, thread and lifeti
         packet: { access },
       } = yield* change_access(user, initial.packet, initial.vault, {
         members: initial.packet.access.members,
-        policy: { credentials: "Always", factors: "Never" },
+        policy: { credentials: "Always", factors: "Always" },
       });
       const pending = yield* request_fill(client, action);
       const first = yield* lookup(client, device, pending.exchange.id);
-      const ticket = yield* authorize(
-        first,
-        { tab: 42, entry: entry.id, vault: access.vault },
-        rig.now(),
+      const now = Date.now();
+      const basis = {
+        entry,
+        access,
+        actor: user.profile.id,
+        device: device.device,
+        tab: 42,
+        browsers: [],
+      };
+      const factor = { ...action, action: "factor" as const };
+      expect(yield* Effect.flip(request_fill(client, factor))).toHaveProperty("_tag", "Denied");
+      const approve = (credentials: boolean, factors: boolean) =>
+        authorize(first, basis, { credentials, factors }, now);
+      const ticket = yield* approve(true, false);
+      if (!ticket) throw new Error("Missing browser authorization");
+      const active = yield* change_vault(
+        initial.vault,
+        access,
+        user.profile.id,
+        now,
+        activity(first, entry, null, ticket),
       );
+      const scope = { ...basis, browsers: active.browsers ?? [] };
       yield* client.decide(device, first.exchange.id, yield* complete(first, ticket));
       const existing = yield* collect(client, pending);
       const repeated = yield* request_fill(client, action, existing!);
       const waiting = yield* client.waiting(device, existing!.recipient);
       expect(waiting).toEqual([{ id: repeated.exchange.id }]);
       const request = yield* lookup(client, device, waiting[0]!.id);
-      const now = rig.now();
-      expect(permitted(ticket, request, access, entry, now)).toBe(true);
-      expect(permitted(ticket, request, access, entry, ticket.expires)).toBe(false);
-      expect(
-        permitted({ ...ticket, seen: [request.exchange.id] }, request, access, entry, now),
-      ).toBe(false);
-      expect(
-        permitted({ ...ticket, secret: yield* Crypto.token }, request, access, entry, now),
-      ).toBe(false);
-      expect(permitted(ticket, request, initial.packet.access, entry, now)).toBe(false);
-      expect(permitted(ticket, request, access, { ...entry, trashed: now }, now)).toBe(false);
+      expect(permitted(ticket, request, scope, now)).toBe(true);
+      expect(permitted(ticket, request, scope, ticket.grant.expires)).toBe(false);
+      expect(permitted({ ...ticket, seen: [request.exchange.id] }, request, scope, now)).toBe(
+        false,
+      );
+      expect(permitted({ ...ticket, secret: yield* Crypto.token }, request, scope, now)).toBe(
+        false,
+      );
+      for (const invalid of [
+        { ...scope, entry: { ...entry, trashed: now } },
+        { ...scope, entry: { ...entry, id: yield* Crypto.id } },
+        { ...scope, access: initial.packet.access },
+        { ...scope, tab: 84 },
+        { ...scope, actor: yield* Crypto.token },
+        { ...scope, device: yield* Crypto.id },
+        basis,
+      ])
+        expect(permitted(ticket, request, invalid, now)).toBe(false);
       for (const variant of [
         { thread: "Task 2" },
-        { action: "factor" as const },
+        { agent: "Different" },
         { site: "https://other.example.org" },
       ]) {
         const next = yield* request_fill(client, { ...action, ...variant }, existing!);
-        expect(
-          permitted(ticket, yield* lookup(client, device, next.exchange.id), access, entry, now),
-        ).toBe(false);
+        expect(follows(ticket, yield* lookup(client, device, next.exchange.id), scope, now)).toBe(
+          false,
+        );
       }
+      const pending_factor = yield* request_fill(client, factor, existing!);
+      const otp = yield* lookup(client, device, pending_factor.exchange.id);
+      expect(follows(ticket, otp, scope, now)).toBe(true);
+      expect(follows(ticket, otp, { ...scope, tab: 20 }, now)).toBe(false);
+      expect(follows(ticket, otp, scope, now + 300000)).toBe(false);
+      expect(permitted(ticket, otp, scope, now)).toBe(false);
+      const automatic = { ...ticket, grant: { ...ticket.grant, factors: true } };
+      expect(permitted(automatic, otp, scope, now)).toBe(false);
+      const allowed = { ...scope, browsers: [automatic.grant] };
+      expect(permitted(automatic, otp, allowed, now)).toBe(true);
+      const after = yield* advance(automatic, otp, allowed, now);
+      if (!after) throw Error("Expected repeated login permission");
+      expect(follows(after, otp, allowed, now)).toBe(false);
+      const stale = yield* request_fill(client, factor, existing!);
+      expect(follows(after, yield* lookup(client, device, stale.exchange.id), allowed, now)).toBe(
+        false,
+      );
+      yield* client.decide(device, otp.exchange.id, yield* complete(otp, after));
+      const receipt = yield* collect(client, pending_factor);
+      expect(yield* Effect.flip(request_fill(client, factor, receipt!))).toHaveProperty(
+        "_tag",
+        "Denied",
+      );
+      const single = yield* approve(false, false);
+      if (!single) throw Error("Expected single-use follow-up");
+      const closed = yield* change_vault(
+        active,
+        access,
+        user.profile.id,
+        now + 1,
+        Change.RevokeAgents(),
+      );
+      expect(
+        permitted(ticket, request, { ...scope, browsers: closed.browsers ?? [] }, now + 1),
+      ).toBe(false);
+      const edited = yield* change_vault(
+        active,
+        access,
+        user.profile.id,
+        now + 1,
+        Change.Trash({ id: entry.id }),
+      );
+      expect(edited.browsers).toHaveLength(0);
     }),
   );
   await rig.db.close();

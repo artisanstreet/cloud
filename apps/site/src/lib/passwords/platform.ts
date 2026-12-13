@@ -17,18 +17,17 @@ export interface Biometric {
   readonly remove: Operation<void>;
 }
 
-import type { Ticket } from "@artisanstreet/passwords/agent";
+import type { Consent, Scope, Ticket } from "@artisanstreet/passwords/agent";
 import type { Request } from "@artisanstreet/passwords/exchange";
 
 export interface Agents {
   readonly list: Operation<readonly Ticket[]>;
-  readonly remove: (ticket: Ticket) => Operation<void>;
+  readonly remove: (id: string) => Operation<void>;
   readonly fill: (
     request: Request,
-    vault: string,
-    entry: Entry,
-    persist: boolean,
-  ) => Operation<Ticket | null>;
+    selection: Omit<Scope, "tab">,
+    consent: Consent,
+  ) => Operation<{ ticket: Ticket | null; prior: Ticket | null }>;
 }
 
 export interface Memory {
