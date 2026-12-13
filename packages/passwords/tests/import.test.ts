@@ -1,11 +1,93 @@
 import { expect, it } from "vitest";
 import { zipSync as zip } from "fflate";
 import { Effect } from "effect";
-import { import_items, review_import } from "../src/import.ts";
+import { export_vault, import_items, review_import } from "../src/import.ts";
 import { create_identity } from "../src/crypto.ts";
 import { create_vault } from "../src/envelope.ts";
 import { change_vault, Change } from "../src/items.ts";
 import { dotenv } from "../src/project.ts";
+import { fields, Login, type Vault } from "../src/model.ts";
+
+const bytes = (text: string) => new TextEncoder().encode(text);
+
+it("exports history without grant details or phone references and prevents automatic access on import", () =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const owner = "a".repeat(43);
+      const id = crypto.randomUUID();
+      const login = Login.make({
+        website: "https://example.org",
+        username: "alice",
+        password: "new",
+        otp: null,
+        authenticator: { owner, id: crypto.randomUUID(), digits: 6, period: 30 },
+      });
+      const item = {
+        ...fields("Workspace", login),
+        policy: { credentials: "Always", factors: "Never" } as const,
+        attachments: [{ name: "notes", data: "YWJj" }],
+      };
+      const vault: Vault = {
+        name: "Personal",
+        entries: [
+          {
+            id,
+            fields: item,
+            created: 1,
+            updated: 2,
+            trashed: null,
+            favorite: true,
+            history: [{ at: 1, fields: { ...item, content: { ...login, password: "old" } } }],
+          },
+        ],
+        activity: [{ at: 1, actor: owner, subject: "private activity", action: "Edited" }],
+        grants: [
+          {
+            id: owner,
+            recipient: "x".repeat(2091),
+            project: "Web",
+            environment: "Local",
+            agent: "sensitive grant",
+            thread: "work",
+            issued: 1,
+            expires: 1000,
+            entries: [{ id, variable: "API_KEY" }],
+          },
+        ],
+        browsers: [
+          {
+            id: owner,
+            actor: owner,
+            device: crypto.randomUUID(),
+            agent: "sensitive agent",
+            thread: "work",
+            site: login.website,
+            entry: id,
+            credentials: true,
+            factors: false,
+            expires: 1000,
+          },
+        ],
+      };
+      const data = export_vault(vault);
+      expect(data).not.toContain(owner);
+      expect(data).not.toContain("authenticator");
+      expect(data).not.toContain("sensitive");
+      expect(data).not.toContain("private activity");
+      expect(data).toContain('"old"');
+      const result = yield* import_items(bytes(data));
+      expect(result.added).toHaveLength(1);
+      expect(result.added[0]).toMatchObject({
+        policy: { credentials: "Ask", factors: "Never" },
+        content: { username: "alice", password: "new" },
+        attachments: item.attachments,
+      });
+      expect((yield* import_items(bytes(data), [item])).duplicates).toBe(1);
+      const legacy = JSON.stringify({ format: "artisan-passwords-export-v1", vault });
+      expect(yield* import_items(bytes(legacy))).toEqual(result);
+    }),
+  ));
+
 it("rotates selected environment values in one revision and refuses stale imports", () =>
   Effect.runPromise(
     Effect.gen(function* () {
@@ -73,8 +155,6 @@ it("rotates selected environment values in one revision and refuses stale import
       expect(concurrent.entries).toHaveLength(3);
     }),
   ));
-
-const bytes = (text: string) => new TextEncoder().encode(text);
 
 it("preserves quoted, multiline CSV, protects invalid origins and reports duplicates", () =>
   Effect.runPromise(

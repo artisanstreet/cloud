@@ -178,6 +178,27 @@ const one_password = (input: unknown) => {
   );
 };
 
+const portable = (item: Fields): Fields => {
+  const login = item.content;
+  if (login._tag !== "Login" || !login.authenticator) return item;
+  const { website, username, password, otp } = login;
+  if (!username && !password && !otp)
+    return {
+      ...item,
+      content: Note.make({}),
+      notes: notes(item.notes, website, "The verification key is on the original phone."),
+    };
+  return { ...item, content: Login.make({ website, username, password, otp }) };
+};
+
+const imported = (item: Fields): Fields => ({
+  ...portable(item),
+  policy: {
+    credentials: item.policy?.credentials === "Never" ? "Never" : "Ask",
+    factors: item.policy?.factors === "Never" ? "Never" : "Ask",
+  },
+});
+
 const rows_from_json = (source: string) =>
   Effect.gen(function* () {
     const data = record(
@@ -187,7 +208,9 @@ const rows_from_json = (source: string) =>
       return yield* invalid("Choose an unencrypted export. Passwords reads it on this device.");
     if (data.format === "artisan-passwords-export-v1") {
       const vault = yield* decode(Vault, data.vault, "This Artisan export is damaged.");
-      return vault.entries.filter((item) => item.trashed === null).map((item) => item.fields);
+      return vault.entries
+        .filter((item) => item.trashed === null)
+        .map((item) => imported(item.fields));
     }
     if (Array.isArray(data.items)) return yield* Effect.forEach(list(data.items), bitwarden);
     if (Array.isArray(data.accounts)) {
@@ -217,8 +240,10 @@ export const import_items = (bytes: Uint8Array, existing: readonly Fields[] = []
     const rows = yield* source.trimStart().startsWith("{")
       ? rows_from_json(source)
       : rows_from_csv(source);
-    const key = (item: Fields) =>
-      JSON.stringify([item.title, item.content, item.notes, item.tags, item.attachments]);
+    const key = (original: Fields) => {
+      const item = portable(original);
+      return JSON.stringify([item.title, item.content, item.notes, item.tags, item.attachments]);
+    };
     const known = new Set(existing.map(key));
     const added: Fields[] = [];
     let skipped = 0;
@@ -272,5 +297,12 @@ export const review_import = (
   return { added, rotations, duplicates, skipped: parsed.skipped };
 };
 
-export const export_vault = (vault: Vault) =>
-  JSON.stringify({ format: "artisan-passwords-export-v1", vault }, null, 2);
+export const export_vault = (vault: Vault) => {
+  const entries = vault.entries.map((entry) => ({
+    ...entry,
+    fields: portable(entry.fields),
+    history: entry.history.map((version) => ({ ...version, fields: portable(version.fields) })),
+  }));
+  const copy: Vault = { name: vault.name, entries, activity: [], grants: [], browsers: [] };
+  return JSON.stringify({ format: "artisan-passwords-export-v1", vault: copy }, null, 2);
+};

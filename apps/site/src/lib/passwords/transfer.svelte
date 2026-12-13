@@ -20,7 +20,9 @@
   let preview = $state.raw<(ReturnType<typeof review_import> & { signature: string }) | null>(null)
   let replace = $state(false)
   const count = $derived(preview ? preview.added.length + (replace ? preview.rotations.length : 0) : 0)
-  let exporting = $state(false)
+  let exporting = $state<string | null>(null)
+  let password = $state("")
+  const biometric = $derived(desk.enrolled && !!desk.platform.biometric)
   const local = $derived(desk.vault)
   const writer = $derived(local && member_role(local.packet.access, desk.current!.user.profile.id) !== "Viewer")
   const review = Effect.gen(function* () {
@@ -57,7 +59,26 @@
     if(file.size>128000000)return yield* invalid("This backup exceeds 128 MB. Export large vaults separately.")
     yield* desk.download("Passwords.artisan",file)
   })
-  const save = (name: string, value: string) => desk.handle(desk.download(name, new Blob([value],{type:"application/json"})))
+  const toggle_export = () => {
+    password = ""
+    exporting = exporting ? null : local?.packet.signature ?? null
+  }
+  const save_export = Effect.gen(function* () {
+    const source = local
+    const page = desk.page
+    const passphrase = password
+    password = ""
+    if (!source || source.packet.signature !== exporting) {
+      exporting = null
+      return yield* invalid("The vault changed. Review the export again.")
+    }
+    yield* desk.confirm(passphrase, biometric)
+    if (source.packet.signature !== exporting || source !== desk.vault || page !== desk.page)
+      return yield* invalid("Review the export again.")
+    const file = new Blob([export_vault(source.vault)],{type:"application/json"})
+    yield* desk.download("Passwords.json", file)
+    exporting = null
+  })
 </script>
 
 {#if writer && local}
@@ -105,12 +126,16 @@
   </Row>
   {#if local}
     <Row title={"Export " + local.vault.name} detail="An unencrypted JSON file with every item, version and attachment.">
-      {#snippet action()}<Button onclick={() => exporting = !exporting}>{exporting ? "Cancel" : "Export"}</Button>{/snippet}
+      {#snippet action()}<Button disabled={desk.busy} onclick={toggle_export}>{exporting ? "Cancel" : "Export"}</Button>{/snippet}
     </Row>
     {#if exporting}
       <div class="form">
-        <p class="note">Anyone with the file can read all passwords, project secrets and verification keys in this vault. Delete the file when you finish.</p>
-        <div class="actions"><Button tone="danger" onclick={yield* save("Passwords.json", export_vault(local.vault))}>Export unencrypted</Button></div>
+        <p class="note">Anyone with this file can read passwords, passkeys, project secrets and saved verification keys, including items in Trash. Delete the file when you finish.</p>
+        <p class="note">Phone-only keys, activity and grants stay out of this file. Confirm {biometric ? "on your device" : "with your passphrase"} to export.</p>
+        {#if !biometric}
+          <Field label="Passphrase"><input type="password" autocomplete="current-password" bind:value={password} disabled={desk.busy} /></Field>
+        {/if}
+        <div class="actions"><Button tone="danger" disabled={desk.busy || (!biometric && !password)} onclick={yield* desk.handle(save_export)}>Export unencrypted</Button></div>
       </div>
     {/if}
   {/if}
