@@ -108,6 +108,7 @@ export interface Platform {
   readonly label: string;
   readonly account: boolean;
   readonly archive?: string;
+  readonly installer?: Operation<void> | null;
   readonly toolkit?: string;
   readonly popup?: Browser;
   readonly biometric?: Biometric;

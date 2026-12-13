@@ -7,6 +7,7 @@
   import { read_file } from "./storage.ts"
   import Outline from "../landing/outline.svelte"
   import Qr from "../settings/qr.svelte"
+  import Install from "./install.svelte"
   import Section from "./ui/section.svelte"
   import Button from "./ui/button.svelte"
   import Field from "./ui/field.svelte"
@@ -137,6 +138,7 @@
     {:else if desk.account}
       <p class="note">Signed in as {desk.account.email}</p>
     {/if}
+    {#if !desk.deferred}<Install {desk} welcome />{/if}
   {:else if request}
     <Section title="Approve this device">
       <div class="form">

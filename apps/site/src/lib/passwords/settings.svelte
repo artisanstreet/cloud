@@ -9,6 +9,7 @@
   import Connect from "./connect.svelte"
   import Button from "./ui/button.svelte"
   import Field from "./ui/field.svelte"
+  import Install from "./install.svelte"
   import Section from "./ui/section.svelte"
   import Row from "./ui/row.svelte"
 
@@ -133,13 +134,7 @@
   </Section>
 {/if}
 
-{#if desk.platform.archive}
-  <Section title="Chrome extension">
-    <Row title="Artisan Passwords for Chrome" icon="world" detail="Extract the ZIP. In chrome://extensions enable Developer mode, choose Load unpacked and select the extracted folder.">
-      {#snippet action()}<a href={desk.platform.archive} download="artisan-passwords-chrome.zip">Download ZIP</a>{/snippet}
-    </Row>
-  </Section>
-{/if}
+<Install {desk} />
 <Section title="This device">
   <Row title="Appearance" icon={desk.dark ? "moon" : "sun"}>
     {#snippet action()}<Button onclick={yield* desk.theme}>{desk.dark ? "Use light mode" : "Use dark mode"}</Button>{/snippet}
