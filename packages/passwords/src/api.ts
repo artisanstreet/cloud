@@ -1,4 +1,4 @@
-import { Effect, Redacted, Schema } from "effect";
+import { Effect, Redacted, Schedule, Schema } from "effect";
 import { Box, Public, encoded, fingerprint, id, sign, token, type Identity } from "./crypto.ts";
 import { Release } from "./grants.ts";
 import { Packet } from "./envelope.ts";
@@ -149,6 +149,20 @@ const failure = (status: number) => {
   }
 };
 
+const repeatable = new Set([
+  "poll",
+  "account",
+  "status",
+  "phone",
+  "phone-progress",
+  "profile",
+  "read",
+  "deletion",
+  "waiting",
+  "request",
+]);
+const retryable = new Set([502, 503, 504]);
+
 export type Transport = (url: string, init: RequestInit) => Promise<Response>;
 export const api = (origin: string, transport: Transport, selected_account?: string) => {
   const send = <S extends Schema.ConstraintDecoder<unknown>>(
@@ -162,7 +176,8 @@ export const api = (origin: string, transport: Transport, selected_account?: str
       if (auth === "session" && selected_account) headers.set("X-AST-Account", selected_account);
       if (auth && auth !== "session") headers.set("Authorization", "Passwords " + auth.credential);
       if (body !== undefined) headers.set("Content-Type", "application/json");
-      const response = yield* Effect.tryPromise({
+      const started = Date.now();
+      const send_request = Effect.tryPromise({
         try: (signal) =>
           transport(origin + "/v1/passwords/" + path, {
             method: body === undefined ? "GET" : "POST",
@@ -176,6 +191,20 @@ export const api = (origin: string, transport: Transport, selected_account?: str
           }),
         catch: () => failure(0),
       });
+      const response = yield* repeatable.has(path) && globalThis.navigator?.onLine !== false
+        ? send_request.pipe(
+            Effect.flatMap((result) =>
+              retryable.has(result.status)
+                ? Effect.fail(failure(result.status))
+                : Effect.succeed(result),
+            ),
+            Effect.retry({
+              times: 2,
+              schedule: Schedule.exponential(300),
+              while: () => Date.now() - started < 15000,
+            }),
+          )
+        : send_request;
       if (!response.ok) return yield* Effect.fail(failure(response.status));
       const value = yield* Effect.tryPromise({
         try: () => response.json(),
