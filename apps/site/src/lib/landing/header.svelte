@@ -147,13 +147,8 @@
     <div class="social" role="group" aria-label="Theme and social links" onpointerenter={close}>
       <button type="button" aria-label={dark ? "Switch to light mode" : "Switch to dark mode"} onfocus={close} onclick={toggle_theme}>
         <span class="t-icon-swap" data-state={dark ? "b" : "a"} aria-hidden="true">
-          <svg class="t-icon" data-icon="a" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M20.8 14.1A9.3 9.3 0 0 1 9.9 3.2a9.2 9.2 0 1 0 10.9 10.9Z" />
-          </svg>
-          <svg class="t-icon" data-icon="b" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-            <circle cx="12" cy="12" r="5" />
-            <path d="M12 1.5V4m0 16v2.5M1.5 12H4m16 0h2.5M4.6 4.6l1.8 1.8m11.2 11.2 1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-          </svg>
+          <span class="t-icon" data-icon="a"></span>
+          <span class="t-icon" data-icon="b"></span>
         </span>
       </button>
       <a onfocus={close} href="https://x.com/artisan_street" aria-label="Artisan Street on X">
@@ -345,6 +340,15 @@
     .row > button svg {display: none;}
     .social > :is(a, button) {width: 25px;}
   }
+
+  .t-icon {
+    width: 18px;
+    height: 18px;
+    background: currentColor;
+    mask: url("../assets/tabler/moon.svg") center / contain no-repeat;
+  }
+
+  .t-icon[data-icon="b"] {mask-image: url("../assets/tabler/sun.svg");}
 
   .t-icon-swap {
     position: relative;
