@@ -1,6 +1,7 @@
-import { Effect, Schema } from "effect";
-import { get, update } from "idb-keyval";
+import { Effect, Option, Schema } from "effect";
+import { get, set, update } from "idb-keyval";
 import { Conflict, Unavailable, decode } from "@artisanstreet/passwords";
+import { Local } from "@artisanstreet/passwords/unlock";
 import { Snapshot } from "@artisanstreet/passwords/session";
 
 const slot = "artisan.passwords.snapshot";
@@ -9,6 +10,14 @@ const blocked = () =>
     message:
       "Passwords couldn’t use this device’s storage. Check site permissions and available space.",
   });
+
+const unlock_slot = "artisan.passwords.unlock";
+export const read_unlock = Effect.gen(function* () {
+  const value = yield* Effect.tryPromise({ try: () => get<unknown>(unlock_slot), catch: blocked });
+  return Option.getOrNull(Schema.decodeUnknownOption(Local)(value));
+});
+export const save_unlock = (local: Local | null) =>
+  Effect.tryPromise({ try: () => set(unlock_slot, local), catch: blocked });
 
 export const read = Effect.gen(function* () {
   const stored = yield* Effect.tryPromise({ try: () => get<unknown>(slot), catch: blocked });

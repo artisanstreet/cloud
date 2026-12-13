@@ -40,6 +40,7 @@
     revoking = ""
     if (id === link.device) {
       yield* desk.persist({ ...session, status:null, preferences:{...session.preferences, connection:null} })
+      yield* desk.clear_unlock
       desk.offline = false
     } else yield* desk.refresh()
     desk.notify("Device disconnected")
@@ -71,6 +72,7 @@
       if (desk.platform.biometric && desk.enrolled) yield* desk.platform.biometric.remove
       if (link) yield* desk.platform.api.revoke(link,link.device).pipe(Effect.catchTag("Denied",() => Effect.void))
       yield* store(null,desk.saved?.version ?? null)
+      yield* desk.clear_unlock
       desk.saved = null
       desk.enrolled = false
       desk.lock()

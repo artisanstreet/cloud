@@ -45,7 +45,8 @@
     }
   }
   yield* Effect.forever(Effect.gen(function* () {
-    yield* Effect.sleep(5000)
+    yield* desk.inbox
+    yield* Effect.sleep(4000)
     yield* desk.retain
     yield* refresh(Date.now())
   }))
@@ -77,6 +78,12 @@
       <Button icon="lock" title="Lock Passwords" tone="quiet" aria-label="Lock Passwords" onclick={desk.lock} />
     {/snippet}
 
+    {#if desk.incoming && page._tag!=="Request"}
+      {@const incoming=desk.incoming}
+      <Section>
+        <Row title={"Unlock " + incoming.device.label + "?"} icon="shield-lock" detail="Review the code before you approve." onclick={()=>desk.go(Page.Request({reference:incoming.id}))} />
+      </Section>
+    {/if}
     {#if desk.error || desk.conflict}
       <Section>
         <div class="notice" role="alert">

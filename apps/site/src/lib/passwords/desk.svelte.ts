@@ -35,7 +35,8 @@ import {
   changed,
 } from "@artisanstreet/passwords/session";
 import type { Platform } from "./platform.ts";
-import { copy, read, store, download } from "./storage.ts";
+import * as Phone from "@artisanstreet/passwords/unlock";
+import { copy, read, read_unlock, save_unlock, store, download } from "./storage.ts";
 import { Page, type Category } from "./navigation.ts";
 
 export class Desk {
@@ -48,6 +49,8 @@ export class Desk {
   } | null>(null);
   saved = $state.raw<Snapshot | null>(null);
   tickets = $state.raw<readonly import("@artisanstreet/passwords/agent").Ticket[]>([]);
+  device_key = $state.raw<Phone.Local | null>(null);
+  incoming = $state.raw<Effect.Success<ReturnType<typeof Phone.inbox>>>(null);
   pending = $state.raw<Pending | null>(null);
   authorization = $state.raw<Authorization | null>(null);
   account = $state.raw<Account | null>(null);
@@ -180,6 +183,10 @@ export class Desk {
         if (this.platform.account)
           this.authorization = Option.getOrNull(authorization_from(new URL(location.href)));
         this.saved = yield* read;
+        if (this.saved && !this.platform.device) {
+          const local = yield* read_unlock.pipe(Effect.orElseSucceed(() => null));
+          if (local?.owner === this.saved.lock.owner) this.device_key = local;
+        }
         const ceremony = new URLSearchParams(location.search).get("passkey");
         if (this.platform.passkeys && ceremony !== null) {
           const id = Number(ceremony);
@@ -224,6 +231,7 @@ export class Desk {
     this.current = null;
     this.tickets = [];
     this.pending = null;
+    this.incoming = null;
     this.selected.id = "";
     this.conflict = false;
     this.offline = false;
@@ -296,6 +304,55 @@ export class Desk {
       }
     });
 
+  clear_unlock = Effect.gen({ self: this }, function* () {
+    this.device_key = null;
+    yield* save_unlock(null).pipe(Effect.ignore);
+  });
+
+  remember_device = (session: Session) =>
+    Effect.gen({ self: this }, function* () {
+      if (this.platform.device || !session.status) return;
+      const { device, devices } = session.status;
+      const available = devices.some(
+        (item) => item.id !== device && (item.label === "Android" || item.label === "iPhone"),
+      );
+      if (!available) {
+        if (this.device_key) yield* this.clear_unlock;
+        return;
+      }
+      if (this.device_key?.device === device) return;
+      const local = Phone.remember(session.user, device);
+      this.device_key = local;
+      yield* save_unlock(local).pipe(Effect.ignore);
+    });
+
+  inbox = Effect.gen({ self: this }, function* () {
+    const session = this.current;
+    const connection = session?.preferences.connection;
+    if (
+      !this.platform.device ||
+      !this.enrolled ||
+      this.application ||
+      !connection ||
+      !session?.status ||
+      document.hidden
+    )
+      return;
+    const request = yield* Phone.inbox(
+      this.platform.api,
+      connection,
+      session.user,
+    ).pipe(Effect.orElseSucceed(() => null));
+    if (this.current === session) this.incoming = request;
+  });
+
+  by_phone = Effect.gen({ self: this }, function* () {
+    const local = this.device_key;
+    if (!local || local.owner !== this.saved?.lock.owner)
+      return yield* denied("Link a phone to this vault first.");
+    this.pending = yield* Phone.request_unlock(this.platform.api, local, Date.now());
+  });
+
   refresh = (keep_both = false) =>
     Effect.gen({ self: this }, function* () {
       const local = this.current;
@@ -321,6 +378,7 @@ export class Desk {
         });
       if (same) this.current = latest;
       else yield* this.persist(latest);
+      yield* this.remember_device(latest);
       this.conflict = false;
       this.offline = false;
     });
@@ -375,7 +433,9 @@ export class Desk {
       )
         this.go(Page.Section({ name: "Settings" }));
       if (this.platform.agents) this.tickets = yield* this.platform.agents.list;
+      if (this.generation !== this.started) return;
       this.current = latest;
+      yield* this.remember_device(latest);
       this.retained = 0;
       yield* this.retain;
     });
@@ -433,6 +493,22 @@ export class Desk {
       if (!pending) return;
       const reply = yield* receive(this.platform.api, pending);
       if (!reply || pending !== this.pending) return;
+      if (pending.intent._tag === "Unlock") {
+        const local = this.device_key;
+        const saved = yield* read;
+        if (!local || !saved) return yield* denied("This device no longer has a vault.");
+        const user = yield* Phone.finish_unlock(local, pending, reply);
+        const opened = yield* restore(user, saved);
+        const active = opened.preferences.connection;
+        if (active?.device !== local.device) return yield* denied("This device isn’t linked.");
+        const status = yield* this.platform.api.status(active);
+        if (status.device !== local.device || status.profile_id !== user.profile.id)
+          return yield* denied("This device isn’t linked.");
+        if (pending !== this.pending) return;
+        this.saved = saved;
+        this.pending = null;
+        return yield* this.enter(opened);
+      }
       const { user, connection } = yield* finish_pair(this.platform.api, pending, reply);
       const lock = yield* Crypto.lock(user, password);
       const session = initial_session(user, lock, connection);

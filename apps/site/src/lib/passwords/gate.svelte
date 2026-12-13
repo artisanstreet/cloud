@@ -102,6 +102,18 @@
   </div>
   {#if !desk.ready}
     <p>{desk.error || "Opening Passwords…"}</p>
+  {:else if desk.pending?.intent._tag==="Unlock"}
+    <Section title="Unlock with your phone">
+      <div class="form">
+        <p class="note">Open Artisan Passwords on your linked phone. Review the request and match this code before approving.</p>
+        <code>{desk.pending.exchange.id.slice(0,12)}</code>
+        <p class="note">The request expires in five minutes.</p>
+      </div>
+    </Section>
+    <div class="actions">
+      <Button disabled={desk.busy} onclick={()=>navigate("start")}>Cancel</Button>
+      <Button tone="horizon" disabled={desk.busy} onclick={yield* desk.handle(desk.poll(""))}>Check approval</Button>
+    </div>
   {:else if step === "start" && !desk.saved && desk.platform.popup}
     <Section>
       <Row title="Set up Passwords" detail="Open the full window to link this browser or create a vault." icon="key" onclick={yield* desk.handle(desk.platform.popup.expand)} />
@@ -183,6 +195,9 @@
         {/if}
         {#if step === "create" && desk.account && !existing}
           <label class="check"><input type="checkbox" bind:checked={sync} />Sync with {desk.account.email}</label>
+        {/if}
+        {#if step === "start" && desk.device_key}
+          <Button disabled={desk.busy} onclick={yield* desk.handle(desk.by_phone)}>Unlock with phone</Button>
         {/if}
         {#if step === "start" && desk.enrolled}
           <Button onclick={yield* desk.handle(desk.unlock("", true))} disabled={desk.busy}>Unlock with biometrics</Button>

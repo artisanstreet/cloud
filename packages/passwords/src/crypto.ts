@@ -37,6 +37,9 @@ export type Identity = {
 const derive = (input: Uint8Array, purpose: string, length = 32) =>
   hkdf(sha512, input, utf8(suite), utf8(purpose), length);
 
+export const device_proof = (user: Identity, device: string) =>
+  base64.encode(derive(Redacted.value(user.seed), "device/request/" + device));
+
 export const identity = (seed: Uint8Array): Identity => {
   const encryption = kem.keygen(derive(seed, "identity/kem", 64));
   const signature = dsa.keygen(derive(seed, "identity/signature"));

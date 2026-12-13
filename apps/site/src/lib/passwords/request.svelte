@@ -3,6 +3,7 @@
   import { untrack } from "svelte"
   import { candidate, complete } from "@artisanstreet/passwords/agent"
   import { Change, type Secret, denied, invalid, owner_of, description, member_role } from "@artisanstreet/passwords"
+  import { verify_request, approve_unlock } from "@artisanstreet/passwords/unlock"
   import { lookup, approve_device, type Request } from "@artisanstreet/passwords/exchange"
   import { prepare, staging, preview } from "@artisanstreet/passwords/provision"
   import { environment_secrets } from "@artisanstreet/passwords/project"
@@ -17,6 +18,7 @@
   let { desk, session, reference }: { desk: Desk; session: Session; reference: string } = $props()
   const connection = $derived(session.preferences.connection)
   let text = $state(untrack(() => reference))
+  let target_device = $state("")
   let request = $state.raw<Request | null>(null)
   let password = $state("")
   let selected = $state("")
@@ -41,6 +43,10 @@
     if (!connection) return yield* denied("Connect to Artisan Street to review this request.")
     const next = yield* lookup(desk.platform.api,connection,text)
     const intent = next.intent
+    if(intent._tag==="Unlock"){
+      if(!desk.platform.device || !desk.enrolled || !session.status) return yield* denied("Open this request on a phone with biometric unlock enabled.")
+      target_device=(yield* verify_request(session.user,yield* desk.platform.api.status(connection),next,Date.now())).label
+    }
     if (intent._tag === "Environment") {
       const match = desk.vaults.find(vault => environment_secrets(vault.vault.entries,intent.project,intent.environment).length)
       uploaded = yield* staging(next)
@@ -50,6 +56,7 @@
     request = next
   })
   const close = () => {
+    if(desk.incoming?.id===request?.exchange.id)desk.incoming=null
     if (location.hash.startsWith("#request=")) desk.platform.clear_request()
     desk.list()
   }
@@ -73,6 +80,14 @@
     password = ""
     yield* desk.refresh()
     if (desk.current?.preferences.connection?.device !== link.device || request !== pending || desk.page._tag !== "Request") return
+    if(intent._tag==="Unlock"){
+      const latest=desk.current
+      if(!biometric||!latest?.status||!desk.platform.device)return yield* denied("Use biometric verification on your phone.")
+      yield* approve_unlock(remote,link,latest.user,latest.status,pending,Date.now())
+      close()
+      desk.notify("Unlock approved")
+      return
+    }
     if (intent._tag === "Device") {
       yield* approve_device(remote,link,session.user,pending)
       close()
@@ -129,8 +144,15 @@
   </Section>
 {:else}
   {@const intent = request.intent}
-  <Section title={intent._tag === "Device" ? "Link a device" : intent._tag === "Website" ? "Browser access" : "Project access"}>
-    {#if intent._tag === "Device"}
+  {@const biometric_only = intent._tag==="Unlock" || (intent._tag==="Device" && desk.enrolled && desk.platform.device)}
+  <Section title={intent._tag==="Unlock" ? "Unlock a device" : intent._tag === "Device" ? "Link a device" : intent._tag === "Website" ? "Browser access" : "Project access"}>
+    {#if intent._tag==="Unlock"}
+      <Row icon="device-laptop" title={target_device} detail="This unlocks your linked device and gives it access to your saved vaults." />
+      <div class="form">
+        <p class="note">Approve only if you asked to unlock this device and both codes match.</p>
+        <code>{request.exchange.id.slice(0,12)}</code>
+      </div>
+    {:else if intent._tag === "Device"}
       <Row icon="device-laptop" title={intent.label} detail="Full access to your account’s synced vaults, including all passwords, verification keys and future changes." />
       <div class="form">
         <p class="note">Only approve a device you control. Check that this code matches the one shown on that device.</p>
@@ -200,15 +222,17 @@
   </Section>
   <Section title="Confirm access">
     <div class="form">
-      <Field label="Passphrase"><input type="password" autocomplete="current-password" bind:value={password} /></Field>
+      {#if !biometric_only}<Field label="Passphrase"><input type="password" autocomplete="current-password" bind:value={password} /></Field>{/if}
       <div class="actions">
         <Button disabled={desk.busy} onclick={yield* decide(false)}>Decline</Button>
         {#if desk.enrolled}
-          <Button disabled={desk.busy || blocked} onclick={yield* decide(true,true)}>Approve with biometrics</Button>
+          <Button tone={biometric_only ? "horizon":"secondary"} disabled={desk.busy || blocked} onclick={yield* decide(true,true)}>Approve with biometrics</Button>
         {/if}
+        {#if !biometric_only}
         <Button tone="horizon" disabled={desk.busy || !password || blocked} onclick={yield* decide(true)}>
           {intent._tag === "Device" ? "Link device" : intent._tag==="Website" ? "Approve fill" : ongoing && minutes ? "Grant access" : "Approve once"}
         </Button>
+        {/if}
       </div>
     </div>
   </Section>
