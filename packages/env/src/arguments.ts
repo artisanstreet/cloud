@@ -113,6 +113,7 @@ export const usage = [
   "  artisan-passwords restore-scripts",
   "  artisan-passwords mcp",
   "",
+  "Without .env or a manifest, setup reads names from .env.example, .env.sample or .env.template. Enter missing values in Passwords. Use --only KEY,OTHER to request specific names.",
   "Setup offers to connect existing dev and start package scripts. Use --scripts none to skip or name up to eight scripts. Restore them with restore-scripts.",
   "Use --manual to open the private approval link on another device.",
   "Use --agent and --thread to identify the requesting task.",

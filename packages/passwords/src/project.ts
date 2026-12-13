@@ -25,10 +25,52 @@ export const infer_format = (value: string) => {
   return "string";
 };
 
+export const dotenv_names = (source: string) =>
+  Effect.gen(function* () {
+    const lines = source.replaceAll(/\r\n?/g, "\n").split("\n");
+    const keys = new Set<string>();
+    for (let index = 0; index < lines.length; index++) {
+      const line = lines[index]!.trimStart();
+      if (!line || line.startsWith("#")) continue;
+      const declaration = /^(?:export[ \t]+)?([^\s=]+)[ \t]*=[ \t]*(.*)$/.exec(line);
+      if (!declaration) return yield* invalid("Check the variable on line " + (index + 1) + ".");
+      const name = declaration[1]!;
+      if (!variable_name.test(name) || blocked_variable.test(name))
+        return yield* invalid(
+          "Remove unsafe process settings from the .env file before importing.",
+        );
+      if (keys.has(name))
+        return yield* invalid("Keep one definition per variable in the .env file.");
+      keys.add(name);
+      const value = declaration[2]!;
+      const quote = value[0];
+      if (quote !== '"' && quote !== "'" && quote !== "`") continue;
+      let part = value;
+      let cursor = 1;
+      while (true) {
+        while (cursor < part.length && part[cursor] !== quote)
+          cursor += part[cursor] === "\\" ? 2 : 1;
+        if (part[cursor] === quote) {
+          if (!/^[ \t]*(?:#.*)?$/.test(part.slice(cursor + 1)))
+            return yield* invalid("Check the quoted value on line " + (index + 1) + ".");
+          break;
+        }
+        index++;
+        if (index >= lines.length)
+          return yield* invalid("Close the quoted value in the .env file.");
+        cursor = 0;
+        part = lines[index]!;
+      }
+    }
+    if (!keys.size) return yield* invalid("Add variables to the .env file first.");
+    return [...keys];
+  });
+
 export const dotenv = (source: string, project: string, environment: string) =>
   Effect.gen(function* () {
     if (![project, environment].every(environment_id))
       return yield* invalid("Enter a project and environment.");
+    const keys = yield* dotenv_names(source);
     const error = () => new Invalid({ message: "Check the .env file for malformed variables." });
     const provider = yield* Effect.try({
       try: () =>
@@ -38,19 +80,8 @@ export const dotenv = (source: string, project: string, environment: string) =>
         }),
       catch: error,
     });
-    const keys = new Set(
-      Array.from(
-        source.matchAll(/^[ \t]*(?:export[ \t]+)?([\w.-]+)[ \t]*=/gm),
-        (match) => match[1]!,
-      ),
-    );
-    if (!keys.size) return yield* Effect.fail(error());
     const added: Fields[] = [];
     for (const variable of keys) {
-      if (!variable_name.test(variable) || blocked_variable.test(variable))
-        return yield* invalid(
-          "Remove unsafe process settings from the .env file before importing.",
-        );
       const item = yield* provider.load([variable]).pipe(Effect.mapError(error));
       if (item?.value === undefined) return yield* Effect.fail(error());
       const value = item.value;

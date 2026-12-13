@@ -10,7 +10,7 @@ import {
   decode,
   type Secret,
 } from "@artisanstreet/passwords";
-import { declarations } from "@artisanstreet/passwords/project";
+import { declarations, dotenv_names } from "@artisanstreet/passwords/project";
 import { type License, parse_license, encode_license } from "@artisanstreet/passwords/grants";
 import { plan_scripts, restore_scripts, type ScriptPlan } from "./scripts.ts";
 import { Configuration } from "./arguments.ts";
@@ -100,7 +100,12 @@ export const manifest = (root: string) =>
       : yield* decode(Schema.fromJsonString(Configuration), raw, "Check .artisan/passwords.json.");
   });
 
-export const environment_file = (root: string, name: string | undefined, remove: boolean) =>
+export const environment_file = (
+  root: string,
+  name: string | undefined,
+  remove: boolean,
+  discover = true,
+) =>
   Effect.gen(function* () {
     const filename = name ?? ".env";
     if (!/^\.env(?:\.[a-zA-Z0-9_-]+)*$/.test(filename))
@@ -109,7 +114,23 @@ export const environment_file = (root: string, name: string | undefined, remove:
     const raw = yield* load(path);
     if (raw === null && (name || remove))
       return yield* invalid("The requested .env file doesn’t exist.");
-    return { path, raw, filename };
+    if (!name && raw === null && discover) {
+      for (const example of [".env.example", ".env.sample", ".env.template"]) {
+        const template = yield* load(join(root, example));
+        if (template?.trim())
+          return {
+            path: join(root, example),
+            filename: example,
+            raw: null,
+            names: yield* dotenv_names(template),
+          };
+      }
+    }
+    if (raw !== null && /\.(?:sample|example|template)$/i.test(filename)) {
+      if (remove) return yield* denied("Template files are kept in the project.");
+      return { path, filename, raw: null, names: yield* dotenv_names(raw) };
+    }
+    return { path, raw, filename, names: [] as readonly string[] };
   });
 
 export const declare = (root: string, secrets: readonly Secret[]) =>

@@ -26,7 +26,7 @@ import {
   uuid,
 } from "./model.ts";
 import { decode, denied, integrity, invalid } from "./error.ts";
-import { Change, environment_id, valid_content } from "./items.ts";
+import { Change, environment_id, valid_content, variable_name } from "./items.ts";
 import { approved_environment, blocked_variable, environment_secrets } from "./project.ts";
 
 const variables = Schema.Array(Variable).check(Schema.isMaxLength(128));
@@ -42,7 +42,7 @@ const receipt = Schema.Struct({
 });
 type Target = Pick<
   typeof Environment.Type,
-  "project" | "environment" | "agent" | "thread" | "variables" | "duration" | "scripts"
+  "project" | "environment" | "agent" | "thread" | "variables" | "duration" | "scripts" | "setup"
 >;
 export type Application = Pending & {
   readonly seed: Redacted.Redacted<string>;
@@ -53,6 +53,14 @@ const validate = (target: Target, items: readonly Secret[]) =>
   Effect.gen(function* () {
     if (![target.project, target.environment].every(environment_id))
       return yield* invalid("Check the project and environment names.");
+    if (
+      target.variables.length > 128 ||
+      new Set(target.variables).size !== target.variables.length ||
+      target.variables.some(
+        (name) => name.length > 120 || !variable_name.test(name) || blocked_variable.test(name),
+      )
+    )
+      return yield* invalid("Choose up to 128 distinct, safe variable names.");
     if (items.length > 128 || new Set(items.map((item) => item.variable)).size !== items.length)
       return yield* invalid("Choose up to 128 different variables.");
     for (const item of items) {
@@ -60,6 +68,7 @@ const validate = (target: Target, items: readonly Secret[]) =>
         item.project !== target.project ||
         item.environment !== target.environment ||
         valid_content(item) ||
+        item.variable.length > 120 ||
         blocked_variable.test(item.variable) ||
         (target.variables.length && !target.variables.includes(item.variable))
       )
@@ -97,7 +106,10 @@ export const staging = (request: Request) =>
     const { intent, exchange, binding } = request;
     if (intent._tag !== "Environment" || !binding || digest(binding) !== intent.binding)
       return yield* integrity();
-    if (!intent.upload) return [];
+    if (!intent.upload) {
+      yield* validate(intent, []);
+      return [];
+    }
     const bytes = yield* decrypt(
       base64.decode(binding),
       context(exchange.recipient),
@@ -155,8 +167,13 @@ export const private_project = (
 ) =>
   Effect.gen(function* () {
     const { intent } = request;
-    if (intent._tag !== "Environment" || !items.length || !session.preferences.connection)
+    if (
+      intent._tag !== "Environment" ||
+      (!items.length && !intent.setup) ||
+      !session.preferences.connection
+    )
       return null;
+    yield* validate(intent, items);
     const name = intent.project;
     const duplicate = session.vaults.some(
       (local) =>
@@ -169,7 +186,7 @@ export const private_project = (
     const policy = { credentials: "Always" as const, factors: "Never" as const };
     const vault = yield* create_vault(session.user, title, now, [], policy);
     const local: Local = { ...vault, base: null };
-    return preview(local, intent, items).valid ? local : null;
+    return intent.setup || preview(local, intent, items).valid ? local : null;
   });
 
 export const prepare = (
@@ -179,6 +196,7 @@ export const prepare = (
   minutes: number,
   now: number,
   connect = false,
+  entered: readonly Secret[] = [],
 ) =>
   Effect.gen(function* () {
     const { intent, exchange, binding } = request;
@@ -186,7 +204,24 @@ export const prepare = (
     if (intent._tag !== "Environment" || !original || !binding)
       return yield* denied("Choose an environment first.");
     const uploaded = yield* staging(request);
-    const plan = preview(original, intent, uploaded);
+    const staged = [...uploaded, ...entered];
+    if (entered.length) {
+      yield* validate(intent, staged);
+      const before = preview(original, intent, uploaded);
+      const new_project = !before.rows.length && !intent.variables.length;
+      if (
+        !intent.setup ||
+        (!new_project &&
+          entered.some(
+            (value) =>
+              !before.rows.some(
+                (row) => row.variable === value.variable && row.status === "Missing",
+              ),
+          ))
+      )
+        return yield* denied("Only add missing variables during project setup.");
+    }
+    const plan = preview(original, intent, staged);
     if (!plan.valid) return yield* denied("Review the missing variables and agent permissions.");
     const owner = owner_of(original.packet.access);
     if (

@@ -1,13 +1,14 @@
 <script lang="ts" effect>
   import { Effect } from "effect"
   import { untrack } from "svelte"
+  import { SvelteMap, SvelteSet } from "svelte/reactivity"
   import { activity, candidate, code_policy, complete, follows } from "@artisanstreet/passwords/agent"
-  import { type Secret, denied, invalid, owner_of, description, member_role } from "@artisanstreet/passwords"
+  import { Crypto, Secret, denied, invalid, owner_of, description, member_role, variable_name } from "@artisanstreet/passwords"
   import { verify_request, approve_unlock } from "@artisanstreet/passwords/unlock"
   import {connect,match_code,receive_project} from "@artisanstreet/passwords/handoff"
   import { lookup, approve_device, type Request } from "@artisanstreet/passwords/exchange"
   import { prepare, private_project, staging, preview } from "@artisanstreet/passwords/provision"
-  import { environment_secrets } from "@artisanstreet/passwords/project"
+  import { environment_secrets, blocked_variable, infer_format } from "@artisanstreet/passwords/project"
   import type { Local, Session } from "@artisanstreet/passwords/session"
   import { retrieve } from "./code.ts"
   import { Page } from "./navigation.ts"
@@ -51,9 +52,55 @@
   let proposed=$state.raw<Local|null>(null)
   const isolated=$derived(!!proposed && proposed.packet.access.vault===selected)
   const local = $derived(isolated ? proposed:desk.vaults.find(vault => vault.packet.access.vault === selected))
-  const plan = $derived(local && request?.intent._tag === "Environment" ? preview(local,request.intent,uploaded) : null)
+  const initial = $derived(local && request?.intent._tag === "Environment" ? preview(local,request.intent,uploaded) : null)
+  const setup = $derived(request?.intent._tag === "Environment" && !!request.intent.setup && local && local.packet.access.policy.credentials !== "Never" && member_role(local.packet.access,session.user.profile.id) !== "Viewer")
+  const fresh = $derived(setup && initial && !initial.rows.length)
+  let extra = $state.raw<readonly string[]>([])
+  let variable = $state("")
+  const values = new SvelteMap<string,string>()
+  const literal = new SvelteSet<string>()
+  const revealed = new SvelteSet<string>()
+  const clear_values = () => {
+    values.clear()
+    literal.clear()
+    revealed.clear()
+    extra = []
+    variable = ""
+  }
+  const missing = $derived(!setup ? [] : fresh ? extra : initial?.rows.filter(row => row.status === "Missing" && row.allowed !== "Never").map(row=>row.variable) ?? [])
+  const entered = $derived.by(() => {
+    const target=request?.intent
+    if(target?._tag !== "Environment")return []
+    return missing.flatMap(name => {
+      const value = values.get(name)
+      if(value === undefined)return []
+      return [Secret.make({project:target.project,environment:target.environment,variable:name,value,format:literal.has(name) ? "string" : infer_format(value)})]
+    })
+  })
+  const plan = $derived(local && request?.intent._tag === "Environment" && entered.length ? preview(local,request.intent,[...uploaded,...entered]) : initial)
+  const set_value = (name:string, value:string) => {
+    if(value)values.set(name,value)
+    else values.delete(name)
+  }
+  const generate = (name:string) => desk.handle(Effect.gen(function* () {
+    const token = yield* Crypto.token
+    if(missing.includes(name) && !values.has(name))values.set(name,token)
+  }))
+  const add = Effect.gen(function* () {
+    const name = variable.trim()
+    if(!variable_name.test(name) || blocked_variable.test(name))return yield* invalid("Choose a valid environment variable name.")
+    if(extra.includes(name))return yield* invalid("That variable is already listed.")
+    extra = [...extra,name]
+    variable = ""
+  })
+  const remove = (name:string) => {
+    extra = extra.filter(item => item !== name)
+    values.delete(name)
+    literal.delete(name)
+    revealed.delete(name)
+  }
   const ongoing = $derived(plan?.ongoing && local && owner_of(local.packet.access) === session.user.profile.id)
-  const blocked = $derived((request?.intent._tag === "Environment" && !plan?.valid) || (request?.intent._tag === "Website" && !chosen))
+  const blocked = $derived((request?.intent._tag === "Environment" && (!plan?.valid || missing.length !== entered.length || (fresh && !!variable.trim()))) || (request?.intent._tag === "Website" && !chosen))
   let comparison=$state("")
   const load = Effect.gen(function* () {
     if (!connection) return yield* denied("Connect to Artisan Street to review this request.")
@@ -91,6 +138,7 @@
     }
     if (intent._tag === "Environment") {
       const matches = desk.vaults.filter(vault => environment_secrets(vault.vault.entries,intent.project,intent.environment).length)
+      clear_values()
       uploaded = yield* staging(next)
       proposed=yield* private_project(session,next,uploaded,Date.now())
       const suggested=matches.length===1?matches[0]:proposed ?? (desk.vaults.length===1?desk.vaults[0]:null)
@@ -125,6 +173,7 @@
     const target = selected
     const duration = ongoing ? minutes : 0
     const attach_scripts = connect_scripts
+    const supplied = entered
     const consent={credentials:remember,factors:codes}
     if(!direct) yield* desk.confirm(password,biometric)
     password = ""
@@ -181,7 +230,7 @@
     if(creating && environment_secrets(desk.vaults.flatMap(vault=>vault.vault.entries),intent.project,intent.environment).length)
       return yield* invalid("This project was added on another device. Open the request again.")
     const approving=creating?{...desk.current,vaults:[...desk.current.vaults,creating]}:desk.current
-    const { next, box } = yield* prepare(approving,target,pending,duration,Date.now(),attach_scripts)
+    const { next, box } = yield* prepare(approving,target,pending,duration,Date.now(),attach_scripts,supplied)
     yield* desk.save(next)
     if (!desk.synced || desk.page._tag !== "Request" || !desk.current) return
     yield* remote.decide(link,exchange.id,box)
@@ -284,7 +333,7 @@
       <Row icon="folder-code" title={intent.project} detail={intent.environment} />
       <div class="form">
         <Field label="Vault">
-          <select bind:value={selected} disabled={desk.busy} onchange={()=>minutes=0}>
+          <select bind:value={selected} disabled={desk.busy} onchange={()=>{minutes=0;clear_values()}}>
             <option value="">Choose a vault</option>
             {#if proposed}<option value={proposed.packet.access.vault}>New private vault · {proposed.vault.name}</option>{/if}
             {#each desk.vaults as vault (vault.packet.access.vault)}
@@ -295,7 +344,7 @@
         <p class="note">The requester supplied the name and thread above. Anyone who can change or run the requesting code may read these values.</p>
         {#if isolated}
           <p class="note">Only you will be a member. This vault allows ongoing credential grants, including for later items. Agents cannot request verification codes here. Your other vaults keep their settings.</p>
-        {:else if uploaded.length}<p class="note">New variables will be saved in this vault. Existing values stay unchanged. Everyone in the vault can read imported variables.</p>{/if}
+        {:else if uploaded.length || missing.length || fresh}<p class="note">New variables will be saved in this vault. Existing values stay unchanged. Everyone in the vault can read imported variables.</p>{/if}
         {#if intent.scripts?.length}
           <label class="check"><input type="checkbox" disabled={desk.busy} bind:checked={connect_scripts} />Use Passwords with {intent.scripts.map(name=>"pnpm "+name).join(", ")}</label>
           <p class="note">This updates the selected scripts in package.json. Keep using the same commands. To undo, run <code>pnpm exec artisan-passwords restore-scripts</code>.</p>
@@ -315,14 +364,52 @@
         {/if}
       </div>
       {#if local}
-        {#each plan?.rows ?? [] as row (row.variable)}
-          <Row title={row.variable} detail={row.status + " · " + row.allowed} />
+        {#each initial?.rows ?? [] as row (row.variable)}
+          {#if !missing.includes(row.variable)}
+            <Row title={row.variable} detail={row.status + " · " + row.allowed} />
+          {/if}
         {:else}
-          <Row title="No variables in this environment" />
+          {#if !fresh}<Row title="No variables in this environment" />{/if}
         {/each}
       {/if}
     {/if}
   </Section>
+  {#if fresh || missing.length}
+    <Section title={fresh ? "New variables" : "Missing variables"}>
+      <div class="form">
+        <p class="note">Enter the values here. Generate a random key only for secrets your app creates. Approval gives this project access to the values.</p>
+        {#if fresh && extra.length < 128}
+          <Field label="Variable name"><input disabled={desk.busy} bind:value={variable} autocomplete="off" spellcheck="false" maxlength="120" placeholder="SESSION_SECRET" /></Field>
+          <div class="actions"><Button disabled={desk.busy || !variable.trim()} onclick={yield* desk.handle(add)}>Add variable</Button></div>
+        {/if}
+      </div>
+      {#each missing as name (name)}
+        {@const value = values.get(name)}
+        <div class="form">
+          <Field label={name}>
+            {#if revealed.has(name)}
+              <textarea value={value ?? ""} maxlength="262144" disabled={desk.busy} autocomplete="off" spellcheck="false" oninput={e => set_value(name,e.currentTarget.value)}></textarea>
+            {:else}
+              <input type="password" maxlength="262144" value={value ?? ""} disabled={desk.busy} autocomplete="off" spellcheck="false" oninput={e=>set_value(name,e.currentTarget.value)} />
+            {/if}
+          </Field>
+          {#if value && infer_format(value)==="json"}
+            <label class="check"><input type="checkbox" disabled={desk.busy} checked={!literal.has(name)} onchange={e=>e.currentTarget.checked ? literal.delete(name) : literal.add(name)} />Read as JSON in the SDK</label>
+          {/if}
+          <div class="controls">
+            <Button icon="eye" disabled={desk.busy} onclick={()=>revealed.has(name) ? revealed.delete(name) : revealed.add(name)}>{revealed.has(name)?"Hide":"Show"}</Button>
+            {#if value===undefined}
+              <Button icon="refresh" disabled={desk.busy} onclick={yield* generate(name)}>Generate</Button>
+              <Button disabled={desk.busy} onclick={()=>values.set(name,"")}>Use empty string</Button>
+            {:else if value===""}
+              <Button disabled={desk.busy} onclick={()=>values.delete(name)}>Undo empty string</Button>
+            {/if}
+            {#if fresh}<Button icon="trash" tone="quiet" aria-label={"Remove " + name} disabled={desk.busy} onclick={()=>remove(name)} />{/if}
+          </div>
+        </div>
+      {/each}
+    </Section>
+  {/if}
   {#if !direct}
   <Section title="Confirm access">
     <div class="form">

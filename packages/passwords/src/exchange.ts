@@ -47,6 +47,7 @@ export const Intent = Schema.TaggedUnion({
     agent: label,
     thread: label,
     variables: Schema.Array(label).check(Schema.isMaxLength(128)),
+    setup: Schema.optionalKey(Schema.Boolean),
     scripts: Schema.optionalKey(
       Schema.Array(
         Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,63}$/)),

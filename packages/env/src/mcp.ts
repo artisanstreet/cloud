@@ -15,9 +15,14 @@ const project = {
 const tools = {
   setup_passwords: {
     description:
-      "Set up Artisan Passwords in the current project. Securely stage .env for user approval, write a value-free project manifest and generate env types. Offer to connect dev and start scripts. Leave the source file in place.",
+      "Set up Artisan Passwords in the current project. Stage .env for approval or read only the names from a template. Ask the user to fill missing values in Passwords. Never ask for their values in chat. Write a value-free project manifest and generate env types. Offer to connect dev and start scripts. Leave the source file in place.",
     inputSchema: {
       ...project,
+      variables: z
+        .array(z.string().regex(/^[A-Za-z_][A-Za-z_0-9]{0,119}$/))
+        .min(1)
+        .max(128)
+        .optional(),
       scripts: z
         .array(z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,63}$/))
         .max(8)
@@ -62,12 +67,14 @@ const command = (
     environment?: string | undefined;
     file?: string | undefined;
     scripts?: string[] | undefined;
+    variables?: string[] | undefined;
   },
 ) =>
   Effect.gen(function* () {
     const argv: string[] = [verb, "--agent=Artisan MCP"];
     if (input.project) argv.push("--project=" + input.project);
     if (input.environment) argv.push("--environment=" + input.environment);
+    if (input.variables) argv.push("--only=" + input.variables.join(","));
     if (input.scripts) argv.push("--scripts=" + (input.scripts.join(",") || "none"));
     if (input.file) argv.push("--file=" + input.file);
     const args = yield* arguments_of(argv);

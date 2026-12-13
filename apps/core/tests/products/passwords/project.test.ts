@@ -78,6 +78,54 @@ it("keeps uploads encrypted and grants exactly the requested names until withdra
       ).toEqual(["SESSION_KEY"]);
       expect(yield* private_project(approved.next, request, upload, now)).toBeNull();
       expect(yield* private_project(original, request, [], now)).toBeNull();
+      const setup = yield* request_project(
+        client,
+        {
+          project: "Site",
+          environment: "Local",
+          agent: "Tests",
+          thread: "Fill template",
+          variables: ["SESSION_KEY", "EXTRA"],
+          duration: 60,
+          setup: true,
+        },
+        [],
+      );
+      const template = yield* lookup(
+        client,
+        connection,
+        request_link("https://example.org", setup),
+      );
+      const private_setup = yield* private_project(original, template, [], now);
+      expect(private_setup).toBeDefined();
+      const vault = proposed!.packet.access.vault;
+      const extra = variable("EXTRA", "only in approvals");
+      expect(yield* Effect.flip(prepare(approved.next, vault, template, 0, now))).toHaveProperty(
+        "_tag",
+        "Denied",
+      );
+      expect(
+        yield* Effect.flip(
+          prepare(approved.next, vault, template, 0, now, false, [
+            extra,
+            variable("SESSION_KEY", "overwrite"),
+          ]),
+        ),
+      ).toHaveProperty("_tag", "Denied");
+      expect(
+        yield* Effect.flip(
+          prepare(approved.next, vault, template, 0, now, false, [variable("OTHER", "extra")]),
+        ),
+      ).toHaveProperty("_tag", "Denied");
+      const completed = yield* prepare(approved.next, vault, template, 0, now, false, [extra]);
+      const resolved = yield* accept(setup, completed.box);
+      expect(resolved.secrets.map((item) => item.value)).toEqual([
+        "a synthetic environment variable",
+        "only in approvals",
+      ]);
+      expect(
+        yield* Effect.flip(prepare(approved.next, vault, request, 0, now, false, [extra])),
+      ).toHaveProperty("_tag", "Denied");
       const enabled = yield* edit(
         original,
         id,
@@ -179,6 +227,7 @@ it("keeps uploads encrypted and grants exactly the requested names until withdra
         _tag: "Denied",
       });
       for (const value of [
+        "only in approvals",
         "a synthetic environment variable",
         "rotated for tests",
         "must not be shared",

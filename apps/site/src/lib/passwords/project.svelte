@@ -28,7 +28,7 @@
   const install=$derived("pnpm add "+toolkit)
   const setup=$derived("pnpm exec artisan-passwords init"+suffix)
   const run="pnpm exec artisan-passwords run -- pnpm dev"
-  const prompt=$derived("Use Artisan Passwords in this project. Install the SDK with "+install+". Use the setup_passwords tool if available"+(target?' with project "'+target.project+'" and environment "'+target.environment+'"':"")+", or run "+setup+". Let me review the variables and package scripts in Passwords. Keep the original .env file. Never print secret values or private links. Use the generated types and verify setup with pnpm exec artisan-passwords status. Keep using connected package scripts as usual. For other commands, prefix the command with pnpm exec artisan-passwords run --.")
+  const prompt=$derived("Use Artisan Passwords in this project. Install the SDK with "+install+". Use the setup_passwords tool if available"+(target?' with project "'+target.project+'" and environment "'+target.environment+'"':"")+", or run "+setup+". Let me review the variables and package scripts in Passwords. If values are missing, let me enter them in Passwords. Keep the original .env and template files. Never request secrets in chat or print their values or private links. Use the generated types and verify setup with pnpm exec artisan-passwords status. Keep using connected package scripts as usual. For other commands, prefix the command with pnpm exec artisan-passwords run --.")
   let more=$state(false)
 </script>
 
@@ -52,13 +52,13 @@
   <Row icon="folder-code" title="Set up in a terminal" detail="Run these commands from the project folder with Node 24.11+ (24.x) or 26+ and pnpm." onclick={()=>more=!more} />
   {#if more}
     <Value {desk} label="Install the SDK" value={install} mono />
-    <Value {desk} label="Import .env or link existing variables" value={setup} mono />
+    <Value {desk} label="Import .env, use a template or link existing variables" value={setup} mono />
     <Value {desk} label="Start with a connected script" value="pnpm dev" mono />
     <Value {desk} label="Start without changing scripts" value={run} mono />
     <Value {desk} label="Read a variable in server code" value={'import { env } from "@artisanstreet/env"\n\nconst value = env("'+(target?.variable??"DATABASE_URL")+'")'} mono />
     <Value {desk} label="MCP server command" value="pnpm exec artisan-passwords mcp" mono />
     <div class="form">
-      <p class="note">Setup leaves the original .env file in place and adds it to .gitignore. Check any tracked copies. Keep the generated declarations and .artisan/passwords.json in version control.</p>
+      <p class="note">Setup keeps .env and adds it to .gitignore. Check any tracked copies. Without .env or a project manifest, setup can read the names from .env.example, .env.sample or .env.template. Enter missing values in Passwords. Keep the generated declarations and .artisan/passwords.json in version control.</p>
       <p class="note">If you connect scripts during setup, keep using your usual commands. Undo with <code>pnpm exec artisan-passwords restore-scripts</code>. Any process you start with these values can read them.</p>
       <a href={toolkit} download>Download the SDK</a>
     </div>

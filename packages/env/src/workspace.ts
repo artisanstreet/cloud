@@ -67,7 +67,14 @@ const ask = (
       return yield* invalid("Use an agent and thread name of up to 120 characters.");
     const application = yield* request_project(
       host.remote,
-      { ...target, agent, thread, duration: args.duration, ...(scripts.length ? { scripts } : {}) },
+      {
+        ...target,
+        agent,
+        thread,
+        duration: args.duration,
+        ...(args.action === "init" ? { setup: true } : {}),
+        ...(scripts.length ? { scripts } : {}),
+      },
       upload,
     );
     if (approve) {
@@ -182,13 +189,19 @@ export const workspace = (args: Arguments, log: Log, approve?: Approve) =>
     const host = yield* endpoints;
     const source =
       args.action === "init"
-        ? yield* environment_file(root, args.values.file, !!args.values["remove-source"])
+        ? yield* environment_file(
+            root,
+            args.values.file,
+            !!args.values["remove-source"],
+            !config.variables.length,
+          )
         : null;
     const parsed = source?.raw ? yield* dotenv(source.raw, config.project, config.environment) : [];
     const items = parsed.flatMap((item) => (item.content._tag === "Secret" ? [item.content] : []));
-    const target = items.length
-      ? { ...config, variables: args.variables ?? items.map((item) => item.variable) }
-      : config;
+    const names = source?.names.length ? source.names : items.map((item) => item.variable);
+    const target = names.length ? { ...config, variables: args.variables ?? names } : config;
+    if (source?.names.length)
+      log("Using variable names from " + source.filename + ". No template values were imported.");
     const path = private_path(root, host.server, target);
     if (args.action === "logout") {
       yield* forget_grant(path);
