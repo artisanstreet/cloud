@@ -15,7 +15,7 @@ export const authorize = (account: string, input: typeof C.Authorization.Type) =
     yield* check_budget("passwords:authorize:" + account, 600, 15, now);
     const expires_at = new Date(now + 300000).toISOString();
     const row = yield* db_run(() => allow.run(db, { ...input, account, expires_at }));
-    if (!row) return yield* Effect.fail(conflict("link already approved"));
+    if (row?.id !== input.id) return yield* Effect.fail(conflict("link already approved"));
     return row;
   });
 

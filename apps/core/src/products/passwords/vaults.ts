@@ -94,12 +94,12 @@ export const write = (actor: string, input: typeof C.Write.Type) =>
             return yield* Effect.fail(forbidden("owner approval required"));
           }
           const changed = yield* db_run(() => update.run(db, { ...change, previous }));
-          if (!changed) return yield* Effect.fail(conflict("vault changed"));
+          if (changed?.id !== id) return yield* Effect.fail(conflict("vault changed"));
         } else {
           if (previous !== null || owner_id !== actor)
             return yield* Effect.fail(not_found("vault not found"));
           const created = yield* db_run(() => create.run(db, change));
-          if (!created) return yield* Effect.fail(conflict("vault already exists"));
+          if (created?.id !== id) return yield* Effect.fail(conflict("vault already exists"));
         }
         if (!prior || change.certificate_hash !== prior.certificate_hash) {
           yield* db_run(() => clear.run(db, { id }));
@@ -120,7 +120,8 @@ export const write = (actor: string, input: typeof C.Write.Type) =>
               envelope: JSON.stringify(release),
             }),
           );
-          if (!published) return yield* Effect.fail(conflict("grant identifier unavailable"));
+          if (published?.id !== release.id)
+            return yield* Effect.fail(conflict("grant identifier unavailable"));
         }
         yield* db_run(() => withdraw.run(db, { vault_id: id, revision }));
         return { id };
@@ -132,6 +133,7 @@ export const remove_vault = (profile_id: string, target: typeof C.Remove.Type) =
   Effect.gen(function* () {
     const { db } = yield* DbTag;
     const removed = yield* db_run(() => remove.run(db, { ...target, profile_id }));
-    if (!removed) return yield* Effect.fail(conflict("vault changed or not owned by you"));
+    if (removed?.id !== target.id)
+      return yield* Effect.fail(conflict("vault changed or not owned by you"));
     return { id: target.id };
   });

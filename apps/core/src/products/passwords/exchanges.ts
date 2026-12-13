@@ -27,7 +27,7 @@ export const start = (input: typeof C.Exchange.Type, ip: string | null) =>
     }
     const expires_at = new Date(now + 5 * 60_000).toISOString();
     const created = yield* db_run(() => reserve.run(db, { ...input, expires_at }));
-    if (!created) return yield* Effect.fail(conflict("request exists"));
+    if (created?.id !== input.id) return yield* Effect.fail(conflict("request exists"));
     return { id: input.id };
   });
 
@@ -57,7 +57,7 @@ export const decide = (profile_id: string, input: typeof C.Decision.Type) =>
             revoked: response === null,
           }),
         );
-        if (!row) return yield* Effect.fail(expired());
+        if (row?.id !== id) return yield* Effect.fail(expired());
         if (device && response)
           yield* enroll_device(profile_id, device.id, device.label, pending.credential_hash);
         return { id };
@@ -99,7 +99,7 @@ export const poll = (input: typeof C.Poll.Type, ip: string | null) =>
         if (!row) return yield* Effect.fail(expired());
         if (row.response === null) return { response: null, revoked: false };
         const used = yield* db_run(() => consume.run(db, lookup));
-        if (!used) return yield* Effect.fail(expired());
+        if (used?.id !== input.id) return yield* Effect.fail(expired());
         const box = yield* Schema.decodeUnknown(Schema.parseJson(C.Reply.fields.response))(
           row.response,
         ).pipe(Effect.mapError(() => internal("response unavailable")));

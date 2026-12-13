@@ -42,7 +42,7 @@ export const enroll_device = (
   Effect.gen(function* () {
     const { db } = yield* DbTag;
     const created = yield* db_run(() => enroll.run(db, { profile_id, id, label, credential_hash }));
-    if (!created) return yield* Effect.fail(conflict("device already registered"));
+    if (created?.id !== id) return yield* Effect.fail(conflict("device already registered"));
     return { id };
   });
 
@@ -71,14 +71,14 @@ export const register_identity = (owner: string, input: typeof C.Enroll.Type, ap
           const used = yield* db_run(() =>
             claim.run(db, { id: approval, account: owner, label, now }),
           );
-          if (!used) return yield* Effect.fail(gone("sync approval expired"));
+          if (used?.id !== approval) return yield* Effect.fail(gone("sync approval expired"));
         }
         const existing = yield* load_account(owner);
         if (existing.profile_id && existing.profile_id !== profile.id)
           return yield* Effect.fail(forbidden("use an approved device or recovery kit"));
         if (!existing.profile_id) {
           const added = yield* db_run(() => register.run(db, { ...profile, account: owner }));
-          if (!added) return yield* Effect.fail(conflict("identity already registered"));
+          if (added?.id !== profile.id) return yield* Effect.fail(conflict("identity already registered"));
         }
         return yield* enroll_device(profile.id, device, label, credential_hash);
       }),
