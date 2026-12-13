@@ -134,12 +134,9 @@ export const Box = Schema.Struct({
 });
 export type Box = typeof Box.Type;
 
-const wrapping_key = (
-  shared: Uint8Array,
-  purpose: string,
-  recipient: string,
-  encapsulation: string,
-) => derive(shared, JSON.stringify(["wrap", purpose, recipient, encapsulation]));
+const wrapping_info = (purpose: string, recipient: string, encapsulation: string) =>
+  JSON.stringify(["wrap", purpose, recipient, encapsulation]);
+const compact_info = (info: string) => "wrap/" + base64.encode(sha512(utf8(info)));
 
 export const wrap = (recipient: string, purpose: string, data: Uint8Array) =>
   Effect.gen(function* () {
@@ -148,7 +145,7 @@ export const wrap = (recipient: string, purpose: string, data: Uint8Array) =>
       catch: crypto_error,
     });
     const encapsulation = base64.encode(ciphertext);
-    const k = wrapping_key(shared, purpose, recipient, encapsulation);
+    const k = derive(shared, compact_info(wrapping_info(purpose, recipient, encapsulation)));
     shared.fill(0);
     const body = yield* encrypt(k, purpose, data).pipe(
       Effect.ensuring(Effect.sync(() => k.fill(0))),
@@ -162,9 +159,17 @@ export const unwrap = (recipient: string, secret: Uint8Array, purpose: string, b
       try: () => kem.decapsulate(base64.decode(box.encapsulation), secret),
       catch: crypto_error,
     });
-    const k = wrapping_key(shared, purpose, recipient, box.encapsulation);
-    shared.fill(0);
-    return yield* decrypt(k, purpose, box.body).pipe(Effect.ensuring(Effect.sync(() => k.fill(0))));
+    const info = wrapping_info(purpose, recipient, box.encapsulation);
+    const open = (binding: string) =>
+      Effect.acquireUseRelease(
+        Effect.sync(() => derive(shared, binding)),
+        (key) => decrypt(key, purpose, box.body),
+        (key) => Effect.sync(() => key.fill(0)),
+      );
+    return yield* open(compact_info(info)).pipe(
+      Effect.catchTag("Integrity", () => open(info)),
+      Effect.ensuring(Effect.sync(() => shared.fill(0))),
+    );
   });
 
 export const project_keys = (seed: Uint8Array) => {
