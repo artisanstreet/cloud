@@ -1,6 +1,8 @@
 <script lang="ts" effect>
   import { Effect, Schema } from "effect"
   import { Change, totp, member_role, decode, type Entry, type Fields } from "@artisanstreet/passwords"
+  import { destinations } from "@artisanstreet/passwords/transfer"
+  import Relocate from "./relocate.svelte"
   import type { Desk } from "./desk.svelte.ts"
   import { contacts, contact_names } from "./draft.ts"
   import { Page } from "./navigation.ts"
@@ -13,6 +15,8 @@
   let { desk, entry }: { desk: Desk; entry: Entry } = $props()
   const write = $derived(member_role(desk.vault!.packet.access, desk.current!.user.profile.id) !== "Viewer")
   let confirm = $state(false)
+  let relocating = $state(false)
+  const targets = $derived(desk.current && desk.vault ? destinations(desk.current, desk.vault.packet.access.vault) : [])
   let previous = $state<number | null>(null)
   const selected = $derived(previous !== null ? entry.history[previous] : undefined)
   const fields = $derived(selected?.fields ?? entry.fields)
@@ -106,9 +110,14 @@
     {/each}
   </Section>
 {/if}
-{#if write}
+{#if write && !entry.trashed && !selected && relocating && targets.length && desk.vault}
+  <Relocate {desk} {entry} {targets} source={desk.vault} close={() => relocating=false} />
+{:else if write}
   <div class="actions">
     {#if !entry.trashed}
+      {#if !selected && targets.length}
+        <Button icon="folder" disabled={desk.busy} onclick={() => relocating=true}>Move or copy</Button>
+      {/if}
       <Button icon="trash" disabled={desk.busy} onclick={yield* change(Change.Trash({id:entry.id}))}>Move to Trash</Button>
     {:else if confirm}
       <p class="note">This removes the item and all its previous versions.</p>

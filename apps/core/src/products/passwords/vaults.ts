@@ -66,7 +66,7 @@ export const deletion = (profile_id: string, id: string) =>
     return { proof: proof ?? null };
   });
 
-export const write = (actor: string, input: typeof C.Write.Type) =>
+const prepare_write = (actor: string, input: typeof C.Write.Type) =>
   Effect.gen(function* () {
     const { packet, previous } = input;
     const proof = yield* Effect.try({
@@ -86,59 +86,82 @@ export const write = (actor: string, input: typeof C.Write.Type) =>
       certificate_hash: digest(certificate),
       packet: JSON.stringify(packet),
     };
-    const tx = yield* TxTag;
-    return yield* tx.transaction(
-      Effect.gen(function* () {
-        const { db } = yield* DbTag;
-        const prior = yield* db_run(() => current.run(db, { profile_id: actor, id }));
-        if (prior && prior.stamp === change.stamp) return { id };
-        if (prior) {
-          if (prior.role === "Viewer" || prior.owner_id !== owner_id)
-            return yield* Effect.fail(forbidden());
-          if (prior.stamp !== previous || revision <= prior.revision || access.epoch < prior.epoch)
-            return yield* Effect.fail(conflict("vault changed"));
-          if (
-            change.certificate_hash !== prior.certificate_hash &&
-            (actor !== owner_id || access.epoch <= prior.epoch)
-          ) {
-            return yield* Effect.fail(forbidden("owner approval required"));
-          }
-          const changed = yield* db_run(() => update.run(db, { ...change, previous }));
-          if (changed?.id !== id) return yield* Effect.fail(conflict("vault changed"));
-        } else {
-          if (previous !== null || owner_id !== actor)
-            return yield* Effect.fail(not_found("vault not found"));
-          const created = yield* db_run(() => create.run(db, change));
-          if (created?.id !== id) return yield* Effect.fail(conflict("vault already exists"));
-          if ((yield* deletion(owner_id, id)).proof)
-            return yield* Effect.fail(conflict("vault was deleted"));
+    return Effect.gen(function* () {
+      const { db } = yield* DbTag;
+      const prior = yield* db_run(() => current.run(db, { profile_id: actor, id }));
+      if (prior && prior.stamp === change.stamp) return { id };
+      if (prior) {
+        if (prior.role === "Viewer" || prior.owner_id !== owner_id)
+          return yield* Effect.fail(forbidden());
+        if (prior.stamp !== previous || revision <= prior.revision || access.epoch < prior.epoch)
+          return yield* Effect.fail(conflict("vault changed"));
+        if (
+          change.certificate_hash !== prior.certificate_hash &&
+          (actor !== owner_id || access.epoch <= prior.epoch)
+        ) {
+          return yield* Effect.fail(forbidden("owner approval required"));
         }
-        if (!prior || change.certificate_hash !== prior.certificate_hash) {
-          yield* db_run(() => clear.run(db, { id }));
-          for (const { profile, role } of access.members) {
-            const inserted = yield* db_run(() =>
-              member.run(db, { vault_id: id, profile_id: profile.id, role }),
-            );
-            if (inserted.length !== 1) return yield* Effect.fail(conflict("member unavailable"));
-          }
-        }
-        for (const release of packet.releases) {
-          const published = yield* db_run(() =>
-            publish.run(db, {
-              id: release.id,
-              vault_id: id,
-              revision,
-              expires_at: new Date(release.expires).toISOString(),
-              envelope: JSON.stringify(release),
-            }),
+        const changed = yield* db_run(() => update.run(db, { ...change, previous }));
+        if (changed?.id !== id) return yield* Effect.fail(conflict("vault changed"));
+      } else {
+        if (previous !== null || owner_id !== actor)
+          return yield* Effect.fail(not_found("vault not found"));
+        const created = yield* db_run(() => create.run(db, change));
+        if (created?.id !== id) return yield* Effect.fail(conflict("vault already exists"));
+        if ((yield* deletion(owner_id, id)).proof)
+          return yield* Effect.fail(conflict("vault was deleted"));
+      }
+      if (!prior || change.certificate_hash !== prior.certificate_hash) {
+        yield* db_run(() => clear.run(db, { id }));
+        for (const { profile, role } of access.members) {
+          const inserted = yield* db_run(() =>
+            member.run(db, { vault_id: id, profile_id: profile.id, role }),
           );
-          if (published?.id !== release.id)
-            return yield* Effect.fail(conflict("grant identifier unavailable"));
+          if (inserted.length !== 1) return yield* Effect.fail(conflict("member unavailable"));
         }
-        yield* db_run(() => withdraw.run(db, { vault_id: id, revision }));
-        return { id };
-      }),
-    );
+      }
+      for (const release of packet.releases) {
+        const published = yield* db_run(() =>
+          publish.run(db, {
+            id: release.id,
+            vault_id: id,
+            revision,
+            expires_at: new Date(release.expires).toISOString(),
+            envelope: JSON.stringify(release),
+          }),
+        );
+        if (published?.id !== release.id)
+          return yield* Effect.fail(conflict("grant identifier unavailable"));
+      }
+      yield* db_run(() => withdraw.run(db, { vault_id: id, revision }));
+      return { id };
+    });
+  });
+
+export const write = (actor: string, input: typeof C.Write.Type) =>
+  Effect.gen(function* () {
+    const tx = yield* TxTag;
+    return yield* tx.transaction(yield* prepare_write(actor, input));
+  });
+
+export const transfer = (actor: string, input: typeof C.Transfer.Type) =>
+  Effect.gen(function* () {
+    const source = input.source.packet;
+    const target = input.target.packet;
+    if (source.access.vault === target.access.vault)
+      return yield* Effect.fail(conflict("choose different vaults"));
+    const ordered =
+      source.access.vault < target.access.vault
+        ? ([input.source, input.target] as const)
+        : ([input.target, input.source] as const);
+    const first = yield* prepare_write(actor, ordered[0]);
+    const second = yield* prepare_write(actor, ordered[1]);
+    const tx = yield* TxTag;
+    yield* tx.transaction(Effect.zipRight(first, second));
+    return {
+      source: { id: source.access.vault, stamp: digest(source.signature) },
+      target: { id: target.access.vault, stamp: digest(target.signature) },
+    };
   });
 
 export const remove_vault = (profile_id: string, target: typeof C.Remove.Type) =>

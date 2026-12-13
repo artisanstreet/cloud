@@ -139,6 +139,10 @@ export const Packet = Schema.Struct({
   signature,
 });
 export const Write = Schema.Struct({ previous: Schema.NullOr(fingerprint), packet: Packet });
+const Revision = Schema.Struct({ previous: fingerprint, packet: Packet });
+export const Transfer = Schema.Struct({ source: Revision, target: Revision });
+const Published = Schema.Struct({ id: uuid, stamp: fingerprint });
+export const Transferred = Schema.Struct({ source: Published, target: Published });
 export const Exchange = Schema.Struct({
   id: fingerprint,
   recipient: kem,

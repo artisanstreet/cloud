@@ -129,6 +129,9 @@ export const Exchange = Schema.Struct({
 export type Exchange = typeof Exchange.Type;
 const Reply = Schema.Struct({ response: Schema.NullOr(Box), revoked: Schema.Boolean });
 const Receipt = Schema.Struct({ id: uuid });
+const Published = Schema.Struct({ id: uuid, stamp: fingerprint });
+const Transferred = Schema.Struct({ source: Published, target: Published });
+type Revision = { readonly packet: Packet; readonly previous: string };
 const Reference = Schema.Struct({ id: fingerprint });
 
 const failure = (status: number) => {
@@ -280,6 +283,8 @@ export const api = (origin: string, transport: Transport, selected_account?: str
     profile: (connection: Connection, id: string) => send("profile", Public, connection, { id }),
     release: (credential: string) => send("release", Release, null, { credential }),
     read: (connection: Connection, id: string) => send("read", Packet, connection, { id }),
+    transfer: (connection: Connection, source: Revision, target: Revision) =>
+      send("transfer", Transferred, connection, { source, target }),
     write: (connection: Connection, packet: Packet, previous: string | null) =>
       send("write", Receipt, connection, { packet, previous }),
     remove: (connection: Connection, proof: typeof Removal.Type) =>

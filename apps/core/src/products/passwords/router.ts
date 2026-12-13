@@ -25,7 +25,7 @@ import {
   revoke_device,
   status,
 } from "./devices.ts";
-import { read, write, remove_vault, deletion } from "./vaults.ts";
+import { read, write, transfer, remove_vault, deletion } from "./vaults.ts";
 import { authorize, approved, connect } from "./links.ts";
 import { start, details, decide, poll, release, requests } from "./exchanges.ts";
 
@@ -119,6 +119,12 @@ const write_handler = Effect.gen(function* () {
   return encode_ok(C.Receipt, yield* write(principal.profile_id, input));
 });
 
+const transfer_handler = Effect.gen(function* () {
+  const principal = yield* device;
+  const input = yield* decode_request(C.Transfer, (yield* read_json_body).json);
+  return encode_ok(C.Transferred, yield* transfer(principal.profile_id, input));
+});
+
 const deletion_handler = Effect.gen(function* () {
   const principal = yield* device;
   const input = yield* decode_request(C.Target, (yield* read_json_body).json);
@@ -183,6 +189,7 @@ export const router = HttpRouter.empty
     register_route(R.passwords_profile, profile_handler),
     register_route(R.passwords_read, read_handler),
     register_route(R.passwords_write, write_handler),
+    register_route(R.passwords_transfer, transfer_handler),
     register_route(R.passwords_remove, remove_handler),
     register_route(R.passwords_deletion, deletion_handler),
     register_route(R.passwords_exchange, exchange_handler),

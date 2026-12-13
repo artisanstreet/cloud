@@ -38,6 +38,10 @@ The vault purpose is `vault/<digest of access description>/<revision>`. A member
 
 Writes compare the previous signature digest in a database transaction. A device with a known revision rejects a rollback or same-version fork. A deletion requires an owner signature over owner ID, vault ID, revision and signature digest. The owner’s other devices check this proof before discarding an unchanged copy. Conflicting offline edits require review and can be kept as a separate private vault. Revoked members lose access to shared records during sync. A new device has no independent global checkpoint. A malicious storage provider can withhold changes or show separate histories.
 
+When you move or copy an item, the destination receives a new ID, its current fields, tags, attachments and favorite status. Its agent permissions are limited to the stricter of the source item and destination vault. History and active grants never travel with the copy. Moving leaves the original in the original vault’s Trash, where previous members with retained copies can still know its contents. Rotate shared credentials if they need to become private. A phone-only verification key stays bound to its original vault and entry.
+
+A transfer between local vaults saves one encrypted snapshot. A transfer between synced vaults checks both previous revisions and publishes both signed replacements in one database transaction, in vault ID order. A change in either vault, including a membership change during review, blocks the entire operation. The request has the same 24 MiB limit as a single write. The service can tell which vaults changed together. It does not receive an item ID, a move or copy instruction or plaintext fields.
+
 ## Devices and sign-in
 
 Enrollment combines an authenticated Artisan account with an identity signature over account, device, label and the digest of a random device credential. Core stores the digest. This bearer credential is scoped to Passwords. A browser tab can authorize a pending enrollment for a native client without transferring the browser's account cookie.

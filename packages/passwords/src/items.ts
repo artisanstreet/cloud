@@ -120,6 +120,8 @@ export type Change = Data.TaggedEnum<{
   RevokeAgents: {};
   Grants: { readonly grants: readonly Grant[]; readonly action: string; readonly subject: string };
   Add: { readonly fields: readonly Fields[] };
+  Receive: { readonly fields: Fields; readonly favorite: boolean; readonly moved: boolean };
+  Move: { readonly id: string };
   Edit: { readonly id: string; readonly fields: Fields };
   Favorite: { readonly id: string };
   Trash: { readonly id: string };
@@ -154,6 +156,14 @@ export const change_vault = (
           { ...vault, entries: [...vault.entries, ...added] },
           "Added",
           added.length === 1 ? added[0]!.fields.title : String(added.length) + " items",
+        );
+      }
+      case "Receive": {
+        const entry = { ...(yield* new_entry(change.fields, at)), favorite: change.favorite };
+        return yield* record(
+          { ...vault, entries: [...vault.entries, entry] },
+          change.moved ? "Moved in" : "Copied in",
+          change.fields.title,
         );
       }
       case "Rename":
@@ -226,6 +236,8 @@ export const change_vault = (
               { ...current, favorite: !current.favorite },
               current.favorite ? "Unfavorited" : "Favorited",
             );
+          case "Move":
+            return yield* update({ ...current, trashed: at }, "Moved to another vault");
           case "Trash":
             return yield* update({ ...current, trashed: at }, "Moved to Trash");
           default:
