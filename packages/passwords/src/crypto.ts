@@ -1,3 +1,5 @@
+import { identity_id, suite, context, valid_signature } from "./protocol.ts";
+export { identity_id, suite, digest } from "./protocol.ts";
 import { gcm } from "@noble/ciphers/aes.js";
 import { argon2idAsync as argon2id } from "@noble/hashes/argon2.js";
 import { hkdf } from "@noble/hashes/hkdf.js";
@@ -13,8 +15,6 @@ import { base32nopad as base32, base64urlnopad as base64 } from "@scure/base";
 import { Effect, Redacted, Schema } from "effect";
 import { Integrity, Invalid, Unavailable, integrity, invalid } from "./error.ts";
 
-export const suite = "artisan-passwords-v1";
-export const digest = (value: string) => base64.encode(sha256(utf8(value)));
 export const key = Effect.sync(() => random(32));
 export const token = Effect.map(key, base64.encode);
 export const id = Effect.sync(() => crypto.randomUUID());
@@ -27,8 +27,6 @@ export const Public = Schema.Struct({
   signer: encoded(3456, 3456),
 });
 export type Public = typeof Public.Type;
-export const identity_id = ({ kem, signer }: Omit<Public, "id">) =>
-  digest([suite, kem, signer].join(":"));
 export type Identity = {
   readonly profile: Public;
   readonly seed: Redacted.Redacted<Uint8Array>;
@@ -59,9 +57,6 @@ export const forget_identity = (user: Identity) => {
 };
 
 export const create_identity = Effect.map(key, identity);
-export const enrollment_proof = (user: Identity) =>
-  base64.encode(derive(Redacted.value(user.seed), "core/device-enrollment"));
-
 export const recovery_code = (user: Identity) => {
   const bytes = Redacted.value(user.seed);
   return (
@@ -94,7 +89,6 @@ export const recover = (code: string) =>
 
 const crypto_error = () =>
   new Integrity({ message: "Passwords couldn’t verify the encrypted data." });
-const context = (purpose: string) => utf8(suite + "/" + purpose);
 export const encrypt = (secret: Uint8Array, purpose: string, plaintext: Uint8Array) =>
   Effect.try({
     try: () => {
@@ -125,11 +119,7 @@ export const sign = (user: Identity, purpose: string, text: string) =>
 export const verify = (profile: Public, purpose: string, text: string, signature: string) =>
   Effect.gen(function* () {
     const valid = yield* Effect.try({
-      try: () =>
-        identity_id(profile) === profile.id &&
-        dsa.verify(base64.decode(signature), utf8(text), base64.decode(profile.signer), {
-          context: context(purpose),
-        }),
+      try: () => valid_signature(profile, purpose, text, signature),
       catch: crypto_error,
     });
     if (!valid) return yield* integrity();

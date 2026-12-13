@@ -4,6 +4,7 @@ import { ErrorBody, json_schema_for } from "./v1.ts";
 const STATUS_BY_AUTH: Record<RouteDef["auth"], string[]> = {
   none: ["400", "429"],
   session: ["400", "401", "403", "429"],
+  passwords: ["400", "401", "403", "404", "409", "410", "413", "429"],
   machine: ["400", "401", "403"],
   either: ["400", "401", "403"],
   admin: ["400", "404"],
@@ -13,13 +14,8 @@ function openapi_path(hono_path: string): string {
   return hono_path.replace(/:([A-Za-z0-9_]+)/g, "{$1}");
 }
 
-// Routes with checksum-based invalidation: authenticated conditional GET
-// via If-None-Match against the content-hash ETag; see docs/contracts.md.
 const CONDITIONAL_GET = new Set(["/v1/config/bundles/latest", "/v1/config/bundles/{version}/manifest"]);
 
-// Generated from the runtime route registry (same Effect Schemas the HTTP
-// boundary decodes/encodes). The committed contracts/v1.openapi.json must
-// equal this output; tests enforce it.
 export function build_open_api() {
   const paths: Record<string, Record<string, unknown>> = {};
   for (const r of ROUTES) {

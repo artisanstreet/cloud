@@ -40,11 +40,12 @@ export const assemble_bytes = (total: number, parts: Iterable<Uint8Array>): Uint
 
 export const read_raw_body = Effect.gen(function* () {
   const req = yield* HttpServerRequest.HttpServerRequest;
+  const limit = req.url === "/v1/passwords/write" ? 18 << 20 : max_body_bytes;
   const source = req.source as unknown as Request;
   if (!source.body) return "";
   const acc = yield* Stream.runFoldEffect(req.stream, { total: 0, chunks: Chunk.empty<Uint8Array>() }, (state, chunk) => {
     const total = state.total + chunk.byteLength;
-    if (total > max_body_bytes) return Effect.fail(payload_too_large());
+    if (total > limit) return Effect.fail(payload_too_large());
     return Effect.succeed({ total, chunks: Chunk.append(state.chunks, chunk) });
   }).pipe(
     Effect.mapError((e) => (e instanceof CoreError ? e : new CoreError("bad_request", "invalid body"))),

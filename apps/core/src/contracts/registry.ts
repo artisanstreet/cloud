@@ -1,3 +1,4 @@
+import * as P from "./passwords.ts";
 import { Schema } from "effect";
 import * as C from "./v1.ts";
 
@@ -8,7 +9,7 @@ export interface RouteDef {
   readonly path: `/${string}`;
   readonly summary: string;
   readonly tags: string[];
-  readonly auth: "none" | "session" | "machine" | "either" | "admin" | "internal";
+  readonly auth: "none" | "session" | "machine" | "either" | "passwords" | "admin" | "internal";
   readonly request_schema?: AnySchema;
   readonly response_schema: AnySchema;
 }
@@ -20,6 +21,18 @@ const reg = <R extends RouteDef>(r: R): R => {
 };
 
 export const R = {
+  passwords_account: reg({ method: "GET", path: "/v1/passwords/account", summary: "Retrieve the signed-in Artisan account and Passwords fingerprint", tags: ["passwords"], auth: "session", response_schema: P.Account }),
+  passwords_enroll: reg({ method: "POST", path: "/v1/passwords/enroll", summary: "Register a Passwords identity or recover a device", tags: ["passwords"], auth: "session", request_schema: P.Enroll, response_schema: P.Receipt }),
+  passwords_status: reg({ method: "GET", path: "/v1/passwords/status", summary: "List authorized vault revisions and enrolled devices", tags: ["passwords"], auth: "passwords", response_schema: P.Status }),
+  passwords_revoke: reg({ method: "POST", path: "/v1/passwords/revoke", summary: "Revoke a Passwords device", tags: ["passwords"], auth: "passwords", request_schema: P.Target, response_schema: P.Receipt }),
+  passwords_profile: reg({ method: "POST", path: "/v1/passwords/profile", summary: "Resolve a member by verified sharing fingerprint", tags: ["passwords"], auth: "passwords", request_schema: P.Lookup, response_schema: P.Profile }),
+  passwords_read: reg({ method: "POST", path: "/v1/passwords/read", summary: "Read an encrypted vault revision", tags: ["passwords"], auth: "passwords", request_schema: P.Target, response_schema: P.Packet }),
+  passwords_write: reg({ method: "POST", path: "/v1/passwords/write", summary: "Publish a signed vault revision atomically", tags: ["passwords"], auth: "passwords", request_schema: P.Write, response_schema: P.Receipt }),
+  passwords_remove: reg({ method: "POST", path: "/v1/passwords/remove", summary: "Delete an owned vault at a specific revision", tags: ["passwords"], auth: "passwords", request_schema: P.Remove, response_schema: P.Receipt }),
+  passwords_exchange: reg({ method: "POST", path: "/v1/passwords/exchange", summary: "Request a five-minute encrypted handoff", tags: ["passwords"], auth: "none", request_schema: P.Exchange, response_schema: P.Lookup }),
+  passwords_request: reg({ method: "POST", path: "/v1/passwords/request", summary: "Review a pending handoff", tags: ["passwords"], auth: "passwords", request_schema: P.Lookup, response_schema: P.Exchange }),
+  passwords_decide: reg({ method: "POST", path: "/v1/passwords/decide", summary: "Approve or deny a pending handoff", tags: ["passwords"], auth: "passwords", request_schema: P.Decision, response_schema: P.Lookup }),
+  passwords_poll: reg({ method: "POST", path: "/v1/passwords/poll", summary: "Receive a one-time encrypted response", tags: ["passwords"], auth: "none", request_schema: P.Poll, response_schema: P.Reply }),
   version: reg({ method: "GET", path: "/v1/version", summary: "Protocol version", tags: ["meta"], auth: "none", response_schema: C.VersionResp }),
   openapi: reg({ method: "GET", path: "/v1/openapi.json", summary: "Machine-readable contracts", tags: ["meta"], auth: "none", response_schema: Schema.Unknown }),
   magic_request: reg({ method: "POST", path: "/v1/auth/magic/request", summary: "Request magic link", tags: ["auth"], auth: "none", request_schema: C.MagicRequest, response_schema: C.MagicRequestResp }),

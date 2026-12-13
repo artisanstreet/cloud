@@ -1,0 +1,115 @@
+import { Effect, Schema } from "effect";
+import {
+  describe_access,
+  digest,
+  identity_id,
+  transcript,
+  valid_signature,
+} from "@artisanstreet/passwords/protocol";
+import * as C from "../../contracts/passwords.ts";
+import { DbTag, TxTag, db_run } from "../../services/deps.ts";
+import { conflict, forbidden, internal, not_found } from "../../errors.ts";
+import packet from "../../db/queries/passwords/packet.sql";
+import current from "../../db/queries/passwords/current.sql";
+import create from "../../db/queries/passwords/create.sql";
+import update from "../../db/queries/passwords/update.sql";
+import clear from "../../db/queries/passwords/clear.sql";
+import member from "../../db/queries/passwords/member.sql";
+import remove from "../../db/queries/passwords/remove.sql";
+
+export const read = (profile_id: string, id: string) =>
+  Effect.gen(function* () {
+    const { db } = yield* DbTag;
+    const result = yield* db_run(() => packet.run(db, { profile_id, id }));
+    if (!result) return yield* Effect.fail(not_found("vault not found"));
+    return yield* Schema.decodeUnknown(Schema.parseJson(C.Packet))(result.packet).pipe(
+      Effect.mapError(() => internal("vault unavailable")),
+    );
+  });
+
+const valid = (actor: string, packet: typeof C.Packet.Type) => {
+  const { access, revision, author, certificate, signature, keys } = packet;
+  const owner = access.members[0]!.profile;
+  const writer = access.members.find((member) => member.profile.id === author);
+  return (
+    author === actor &&
+    writer &&
+    writer.role !== "Viewer" &&
+    revision >= access.epoch &&
+    keys.length === access.members.length &&
+    new Set(access.members.map((member) => member.profile.id)).size === access.members.length &&
+    access.members.every(
+      ({ role, profile }, index) =>
+        (role === "Owner") === (index === 0) && identity_id(profile) === profile.id,
+    ) &&
+    valid_signature(owner, "access", describe_access(access), certificate) &&
+    valid_signature(writer.profile, "revision", transcript(packet), signature)
+  );
+};
+
+export const write = (actor: string, input: typeof C.Write.Type) =>
+  Effect.gen(function* () {
+    const { packet, previous } = input;
+    const proof = yield* Effect.try({
+      try: () => valid(actor, packet),
+      catch: () => forbidden("invalid vault signature"),
+    });
+    if (!proof) return yield* Effect.fail(forbidden("invalid vault signature"));
+    const { access, revision, certificate, signature } = packet;
+    const id = access.vault;
+    const owner_id = access.members[0]!.profile.id;
+    const change = {
+      id,
+      owner_id,
+      revision,
+      epoch: access.epoch,
+      stamp: digest(signature),
+      certificate_hash: digest(certificate),
+      packet: JSON.stringify(packet),
+    };
+    const tx = yield* TxTag;
+    return yield* tx.transaction(
+      Effect.gen(function* () {
+        const { db } = yield* DbTag;
+        const prior = yield* db_run(() => current.run(db, { profile_id: actor, id }));
+        if (prior && prior.stamp === change.stamp) return { id };
+        if (prior) {
+          if (prior.role === "Viewer" || prior.owner_id !== owner_id)
+            return yield* Effect.fail(forbidden());
+          if (prior.stamp !== previous || revision <= prior.revision || access.epoch < prior.epoch)
+            return yield* Effect.fail(conflict("vault changed"));
+          if (
+            change.certificate_hash !== prior.certificate_hash &&
+            (actor !== owner_id || access.epoch <= prior.epoch)
+          ) {
+            return yield* Effect.fail(forbidden("owner approval required"));
+          }
+          const changed = yield* db_run(() => update.run(db, { ...change, previous }));
+          if (!changed) return yield* Effect.fail(conflict("vault changed"));
+        } else {
+          if (previous !== null || owner_id !== actor)
+            return yield* Effect.fail(not_found("vault not found"));
+          const created = yield* db_run(() => create.run(db, change));
+          if (!created) return yield* Effect.fail(conflict("vault already exists"));
+        }
+        if (!prior || change.certificate_hash !== prior.certificate_hash) {
+          yield* db_run(() => clear.run(db, { id }));
+          for (const { profile, role } of access.members) {
+            const inserted = yield* db_run(() =>
+              member.run(db, { vault_id: id, profile_id: profile.id, role }),
+            );
+            if (inserted.length !== 1) return yield* Effect.fail(conflict("member unavailable"));
+          }
+        }
+        return { id };
+      }),
+    );
+  });
+
+export const remove_vault = (profile_id: string, target: typeof C.Remove.Type) =>
+  Effect.gen(function* () {
+    const { db } = yield* DbTag;
+    const removed = yield* db_run(() => remove.run(db, { ...target, profile_id }));
+    if (!removed) return yield* Effect.fail(conflict("vault changed or not owned by you"));
+    return { id: target.id };
+  });

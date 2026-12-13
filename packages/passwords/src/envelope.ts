@@ -1,3 +1,5 @@
+import { describe_access, transcript } from "./protocol.ts";
+export { describe_access } from "./protocol.ts";
 import { utf8ToBytes as utf8 } from "@noble/hashes/utils.js";
 import { Effect, Redacted, Schema } from "effect";
 import {
@@ -35,26 +37,6 @@ export type Packet = typeof Packet.Type;
 export type Opened = { readonly packet: Packet; readonly vault: Vault };
 
 export const owner_of = (access: Access) => access.members[0]!.profile.id;
-export const describe_access = (access: Access) =>
-  JSON.stringify([
-    access.vault,
-    access.epoch,
-    access.policy.credentials,
-    access.policy.factors,
-    access.members.map(({ profile, role }) => [profile.id, role]),
-  ]);
-
-const transcript = (packet: Omit<Packet, "signature">) =>
-  JSON.stringify([
-    packet.version,
-    describe_access(packet.access),
-    packet.certificate,
-    packet.revision,
-    packet.author,
-    packet.keys.map((box) => [box.encapsulation, box.body]),
-    digest(packet.ciphertext),
-  ]);
-
 const validate_access = (access: Access) =>
   Effect.gen(function* () {
     const checked = yield* decode(
