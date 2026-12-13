@@ -7,12 +7,12 @@
   const ser = organization + "/svelte-effect-runtime";
   const menus = {
     Products: [
-      { heading: "Products", links: [
+      { heading: "Apps", links: [
         ["Artisan Editor", "One place for all your robot friends", editor],
         ["Artisan Passwords", "Coming soon"],
         ["Artisan Mail", "Coming soon"],
       ] },
-      { heading: "For developers", links: [
+      { heading: "Libraries", links: [
         ["Aqua", "Performant GUI framework for both the computer and the web", aqua],
         ["SER", "Effect Runtime for Svelte", ser],
       ] },
