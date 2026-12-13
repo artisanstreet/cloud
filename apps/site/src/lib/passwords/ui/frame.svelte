@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte"
-  let { heading, actions, children }: { heading: Snippet; actions: Snippet; children: Snippet } = $props()
+  let { caption, heading, actions, children }: { caption: string; heading: Snippet; actions: Snippet; children: Snippet } = $props()
   const id = $props.id()
   let width = $state(0)
   let height = $state(0)
@@ -43,9 +43,9 @@
     <div class="title" bind:offsetWidth={lip}>{@render heading()}</div>
     <div class="controls">{@render actions()}</div>
   </div>
-  <main>
+  <div class="content" tabindex="0" role="region" aria-label={caption}>
     <div class="page">{@render children()}</div>
-  </main>
+  </div>
 </div>
 
 <style>
@@ -55,7 +55,7 @@
   .strip .controls { gap: 0; padding-bottom: 4px; flex-wrap: nowrap; }
   .controls :global(button.square) { width: 34px; height: 30px; min-height: 30px; }
   .title { height: 34px; display: flex; gap: 8px; align-items: center; padding: 0 16px 1px 14px; font: 400 14px/21px var(--font-sans); min-width: 0; white-space: nowrap; }
-  main { position: relative; overflow: auto; min-height: 0; border-radius: 0 16px 16px 16px; scrollbar-width: thin; }
+  .content { position: relative; overflow: auto; min-height: 0; border-radius: 0 16px 16px 16px; scrollbar-width: thin; }
   .page { max-width: 952px; padding: 28px 36px 40px; margin-inline: auto; display: flex; flex-direction: column; gap: 30px; }
   @media (max-width: 720px) {
     .page { padding: 18px 12px 28px; gap: 22px; }

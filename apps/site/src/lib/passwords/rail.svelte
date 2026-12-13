@@ -21,7 +21,7 @@
   </button>
 {/snippet}
 
-<aside>
+<div class="rail">
   <div class="rail-head">
     <div class="brand">
       <h1>Passwords</h1>
@@ -48,10 +48,10 @@
       {/each}
     </div>
   </nav>
-</aside>
+</div>
 
 <style>
-  aside { display: flex; flex-direction: column; gap: 12px; padding: 6px 12px 6px 0; min-width: 0; min-height: 0; }
+  .rail { display: flex; flex-direction: column; gap: 12px; padding: 6px 12px 6px 0; min-width: 0; min-height: 0; }
   .rail-head { display: flex; flex-direction: column; gap: 12px; padding-left: 16px; }
   .brand { padding-left: 10px; display: flex; align-items: center; justify-content: space-between; min-height: 38px; }
   nav { overflow-y: auto; padding-left: 16px; scrollbar-width: thin; }

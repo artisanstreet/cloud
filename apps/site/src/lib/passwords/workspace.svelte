@@ -38,7 +38,7 @@
     if (event.key.toLowerCase() === "k") {
       event.preventDefault()
       if (matchMedia("(max-width: 720px)").matches) desk.menu = true
-      requestAnimationFrame(() => document.querySelector<HTMLInputElement>(".passwords aside input[type=search]")?.select())
+      requestAnimationFrame(() => document.querySelector<HTMLInputElement>(".passwords .rail input[type=search]")?.select())
     }
     if (event.shiftKey && event.key.toLowerCase() === "l") {
       event.preventDefault()
@@ -54,20 +54,20 @@
 </script>
 
 <svelte:window onkeydown={shortcuts} />
-<div class="shell" class:menu={desk.menu}>
+<main class="shell" class:menu={desk.menu}>
   <Outline responsive radius={20} />
   <Rail {desk} />
-  <Frame>
+  <Frame {caption}>
     {#snippet heading()}
-      <button type="button" class="mobile" aria-label="Navigation" onclick={() => desk.menu = true}>Passwords</button>
+      <button type="button" class="mobile" aria-label="Passwords navigation" onclick={() => desk.menu = true}>Passwords</button>
       {#if vault}
-        <button type="button" class="scope" onclick={() => desk.go(Page.Section({ name:"Vaults" }))} aria-label="Switch vault">
-          <span class="letter">{vault.vault.name.slice(0, 1).toUpperCase()}</span>
+        <button type="button" class="scope" onclick={() => desk.go(Page.Section({ name:"Vaults" }))} aria-label={"Switch vault, " + vault.vault.name}>
+          <span aria-hidden="true" class="letter" data-initial={Array.from(vault.vault.name)[0]?.toUpperCase()}></span>
           <span class="ellipsis">{vault.vault.name}</span>
         </button>
       {/if}
-      <span class="slash">/</span>
-      <span class="ellipsis">{caption}</span>
+      <span aria-hidden="true" class="slash">/</span>
+      <h1 class="ellipsis">{caption}</h1>
     {/snippet}
     {#snippet actions()}
       {#if popup}
@@ -138,7 +138,7 @@
       {/key}
     {/if}
   </Frame>
-</div>
+</main>
 
 <style>
   .shell {
@@ -154,14 +154,16 @@
     border-radius: 20px;
     overflow: clip;
   }
+  h1 { font: inherit; }
   .scope { display: flex; gap: 7px; align-items: center; min-width: 0; }
   .scope, .slash, .mobile { color: var(--secondary); }
   .scope:hover, .mobile:hover { color: var(--ink); }
   .letter { width: 18px; height: 18px; display: grid; place-items: center; border-radius: 9px; font: 600 10px/15px var(--font-sans); color: var(--white); background: var(--polar-face); flex: none; }
+  .letter::before { content: attr(data-initial); }
   .mobile { display: none; }
   @media (max-width: 720px) {
     .shell { width: 100%; height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); grid-template-columns: minmax(0,1fr); padding: 4px 6px 6px; }
     .mobile { display: block; }
-    .shell:not(.menu) :global(aside), .menu :global(.frame), .scope { display: none; }
+    .shell:not(.menu) :global(.rail), .menu :global(.frame), .scope { display: none; }
   }
 </style>

@@ -125,7 +125,11 @@ export class Desk {
     if (!this.offline) this.error = "";
     this.message = "";
     this.page = page;
-    document.querySelector(".passwords .frame main")?.scrollTo(0, 0);
+    requestAnimationFrame(() => {
+      const content = document.querySelector<HTMLElement>(".passwords .frame .content");
+      content?.scrollTo(0, 0);
+      content?.focus({ preventScroll: true });
+    });
   };
 
   list = (category: Category = this.category) => {
