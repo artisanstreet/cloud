@@ -28,6 +28,7 @@ const parse = (argv: readonly string[]) =>
           thread: { type: "string" },
           minutes: { type: "string" },
           manual: { type: "boolean" },
+          scripts: { type: "string" },
           once: { type: "boolean" },
           output: { type: "string", short: "o" },
           "remove-source": { type: "boolean" },
@@ -54,6 +55,7 @@ export const arguments_of = (argv: readonly string[]) =>
         "status",
         "grant",
         "logout",
+        "restore-scripts",
         "mcp",
       ]),
       command,
@@ -65,6 +67,8 @@ export const arguments_of = (argv: readonly string[]) =>
     if (action !== "run" && child.length) return yield* invalid("Only run accepts a command.");
     if (action !== "init" && (values.file || values["remove-source"]))
       return yield* invalid("File options only apply during init.");
+    if (action !== "init" && values.scripts !== undefined)
+      return yield* invalid("Use --scripts with init.");
     if (action === "grant" && (!values.output || values.once))
       return yield* invalid("Choose a new private grant file with --output.");
     const duration = values.once ? 0 : Number(values.minutes ?? (action === "grant" ? 1440 : 480));
@@ -100,14 +104,16 @@ export const configuration = (args: Arguments, root: string, manifest: Configura
 export const usage = [
   "Artisan Passwords",
   "",
-  "  artisan-passwords init [--file .env] [--project name] [--environment Development]",
+  "  artisan-passwords init [--file .env] [--project name] [--environment Development] [--scripts dev,start]",
   "  artisan-passwords run [--only KEY,OTHER] [--once] -- <command> [args]",
   "  artisan-passwords types",
   "  artisan-passwords status",
   "  artisan-passwords grant --minutes 1440 --output <private file outside the project>",
   "  artisan-passwords logout",
+  "  artisan-passwords restore-scripts",
   "  artisan-passwords mcp",
   "",
+  "Setup offers to connect existing dev and start package scripts. Use --scripts none to skip or name up to eight scripts. Restore them with restore-scripts.",
   "Use --manual to open the private approval link on another device.",
   "Use --agent and --thread to identify the requesting task.",
   "Use init --remove-source only after reviewing the file. It removes an unmodified source after every value is verified.",

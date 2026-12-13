@@ -25,6 +25,7 @@
   let password = $state("")
   let selected = $state("")
   let minutes = $state(0)
+  let connect_scripts = $state(false)
   let remember = $state(false)
   let codes = $state(false)
   let account = $state("")
@@ -94,6 +95,7 @@
       proposed=yield* private_project(session,next,uploaded,Date.now())
       const suggested=matches.length===1?matches[0]:proposed ?? (desk.vaults.length===1?desk.vaults[0]:null)
       selected = suggested?.packet.access.vault ?? ""
+      connect_scripts=!!intent.scripts?.length
       minutes = proposed && selected===proposed.packet.access.vault ? Math.min(intent.duration,480):0
     }
     request = next
@@ -122,6 +124,7 @@
     const reviewed = local?.packet.signature
     const target = selected
     const duration = ongoing ? minutes : 0
+    const attach_scripts = connect_scripts
     const consent={credentials:remember,factors:codes}
     if(!direct) yield* desk.confirm(password,biometric)
     password = ""
@@ -178,7 +181,7 @@
     if(creating && environment_secrets(desk.vaults.flatMap(vault=>vault.vault.entries),intent.project,intent.environment).length)
       return yield* invalid("This project was added on another device. Open the request again.")
     const approving=creating?{...desk.current,vaults:[...desk.current.vaults,creating]}:desk.current
-    const { next, box } = yield* prepare(approving,target,pending,duration,Date.now())
+    const { next, box } = yield* prepare(approving,target,pending,duration,Date.now(),attach_scripts)
     yield* desk.save(next)
     if (!desk.synced || desk.page._tag !== "Request" || !desk.current) return
     yield* remote.decide(link,exchange.id,box)
@@ -293,6 +296,10 @@
         {#if isolated}
           <p class="note">Only you will be a member. This vault allows ongoing credential grants, including for later items. Agents cannot request verification codes here. Your other vaults keep their settings.</p>
         {:else if uploaded.length}<p class="note">New variables will be saved in this vault. Existing values stay unchanged. Everyone in the vault can read imported variables.</p>{/if}
+        {#if intent.scripts?.length}
+          <label class="check"><input type="checkbox" disabled={desk.busy} bind:checked={connect_scripts} />Use Passwords with {intent.scripts.map(name=>"pnpm "+name).join(", ")}</label>
+          <p class="note">This updates the selected scripts in package.json. Keep using the same commands. To undo, run <code>pnpm exec artisan-passwords restore-scripts</code>.</p>
+        {/if}
         {#if intent.duration && ongoing}
           <Field label="Access">
             <select bind:value={minutes} disabled={desk.busy}>

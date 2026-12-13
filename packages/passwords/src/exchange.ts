@@ -47,6 +47,11 @@ export const Intent = Schema.TaggedUnion({
     agent: label,
     thread: label,
     variables: Schema.Array(label).check(Schema.isMaxLength(128)),
+    scripts: Schema.optionalKey(
+      Schema.Array(
+        Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,63}$/)),
+      ).check(Schema.isBetweenLength(1, 8)),
+    ),
     duration: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 525600 })),
     binding: Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{43}$/)),
     upload: Schema.NullOr(Schema.String.check(Schema.isBetweenLength(1, 1400000))),

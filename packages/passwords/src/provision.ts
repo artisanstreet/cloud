@@ -38,10 +38,11 @@ const receipt = Schema.Struct({
   scope: Schema.NullOr(fingerprint),
   expires: counter,
   secrets: variables,
+  connect: Schema.optionalKey(Schema.Boolean),
 });
 type Target = Pick<
   typeof Environment.Type,
-  "project" | "environment" | "agent" | "thread" | "variables" | "duration"
+  "project" | "environment" | "agent" | "thread" | "variables" | "duration" | "scripts"
 >;
 export type Application = Pending & {
   readonly seed: Redacted.Redacted<string>;
@@ -177,6 +178,7 @@ export const prepare = (
   request: Request,
   minutes: number,
   now: number,
+  connect = false,
 ) =>
   Effect.gen(function* () {
     const { intent, exchange, binding } = request;
@@ -268,6 +270,7 @@ export const prepare = (
         scope,
         expires,
         secrets: chosen,
+        ...(intent.scripts?.length ? { connect } : {}),
       }),
     );
     if (bytes.length > 1400000) return yield* invalid("Select fewer variables.");
@@ -304,7 +307,8 @@ export const accept = (application: Application, box: Box) =>
           revision: reply.revision,
         })
       : null;
-    return { secrets: reply.secrets, license };
+    if (reply.connect && !application.intent.scripts?.length) return yield* integrity();
+    return { secrets: reply.secrets, license, connect: reply.connect ?? false };
   });
 
 export const refresh_project = (remote: Api, license: License, now: number) =>

@@ -88,10 +88,34 @@ it("keeps uploads encrypted and grants exactly the requested names until withdra
           policy: { credentials: "Always", factors: "Never" },
         },
       );
+      const scripts = yield* request_project(
+        client,
+        {
+          project: "Site",
+          environment: "Local",
+          agent: "Tests",
+          thread: "Connect dev",
+          variables: ["SESSION_KEY"],
+          duration: 0,
+          scripts: ["dev"],
+        },
+        [variable("SESSION_KEY", "a synthetic environment variable")],
+      );
+      const review = yield* lookup(
+        client,
+        connection,
+        request_link("https://example.org", scripts),
+      );
+      const skip = yield* prepare(enabled, id, review, 0, now);
+      const connect = yield* prepare(enabled, id, review, 0, now, true);
+      expect((yield* accept(scripts, skip.box)).connect).toBe(false);
+      expect((yield* accept(scripts, connect.box)).connect).toBe(true);
+      expect(yield* Effect.flip(accept(pending, connect.box))).toHaveProperty("_tag", "Integrity");
       const { next, box } = yield* prepare(enabled, id, request, 60, now);
       const published = yield* sync(next, client);
       yield* client.decide(connection, pending.exchange.id, box);
       const received = yield* accept(pending, (yield* receive(client, pending))!);
+      expect(received.connect).toBe(false);
       const license = yield* parse_license(encode_license(received.license!));
       const initial = yield* refresh_project(client, license, now);
       expect(initial.secrets.map((item) => item.value)).toEqual([

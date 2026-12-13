@@ -23,6 +23,9 @@ import {
   read_grant,
   store_grant,
   write_workload,
+  script_plan,
+  update_scripts,
+  detach_scripts,
 } from "./storage.ts";
 import { environment, execute, open_link } from "./process.ts";
 
@@ -55,6 +58,7 @@ const ask = (
   upload: readonly Secret[],
   log: Log,
   approve: Approve | undefined,
+  scripts: readonly string[],
 ) =>
   Effect.gen(function* () {
     const agent = args.values.agent || (args.action === "grant" ? "Workload" : "Artisan CLI");
@@ -63,7 +67,7 @@ const ask = (
       return yield* invalid("Use an agent and thread name of up to 120 characters.");
     const application = yield* request_project(
       host.remote,
-      { ...target, agent, thread, duration: args.duration },
+      { ...target, agent, thread, duration: args.duration, ...(scripts.length ? { scripts } : {}) },
       upload,
     );
     if (approve) {
@@ -75,7 +79,7 @@ const ask = (
     if (opened) log("Approve access in Artisan Passwords. The request expires in five minutes.");
     else if (!args.values.manual && !process.stderr.isTTY)
       return yield* denied(
-        "Couldn’t open a browser here. Run pnpm exec artisan-passwords init --manual in a private terminal.",
+        "Couldn’t open a browser here. Retry with --manual before any double dash in a private terminal.",
       );
     else
       log(
@@ -112,6 +116,7 @@ const resolve_values = (
   items: readonly Secret[],
   log: Log,
   approve: Approve | undefined,
+  scripts: readonly string[],
 ) =>
   Effect.gen(function* () {
     const workload = process.env.ARTISAN_PASSWORDS_TOKEN;
@@ -121,7 +126,7 @@ const resolve_values = (
         yield* parse_license(workload.trim()),
         Date.now(),
       );
-      return yield* check_target(target, response.secrets);
+      return { secrets: yield* check_target(target, response.secrets), connect: false };
     }
     if (license && args.action !== "init" && args.action !== "grant" && !args.values.once) {
       const response = yield* refresh_project(host.remote, license, Date.now()).pipe(
@@ -134,9 +139,9 @@ const resolve_values = (
       );
       const secrets = yield* check_target(target, response.secrets);
       if (response.license.revision > license.revision) yield* store_grant(path, response.license);
-      return secrets;
+      return { secrets, connect: false };
     }
-    const result = yield* ask(host, target, args, items, log, approve);
+    const result = yield* ask(host, target, args, items, log, approve, scripts);
     const secrets = yield* check_target(target, result.secrets);
     if (args.action === "grant") {
       if (!result.license)
@@ -154,7 +159,7 @@ const resolve_values = (
           : path;
       yield* store_grant(destination, result.license);
     }
-    return secrets;
+    return { secrets, connect: result.connect };
   });
 
 export const workspace = (args: Arguments, log: Log, approve?: Approve) =>
@@ -164,6 +169,15 @@ export const workspace = (args: Arguments, log: Log, approve?: Approve) =>
       return 0;
     }
     const root = process.cwd();
+    if (args.action === "restore-scripts") {
+      const restored = yield* detach_scripts(root);
+      log(
+        restored.length
+          ? "Restored " + restored.join(", ") + " in package.json."
+          : "No managed package scripts found.",
+      );
+      return 0;
+    }
     const config = yield* configuration(args, root, yield* manifest(root));
     const host = yield* endpoints;
     const source =
@@ -195,7 +209,18 @@ export const workspace = (args: Arguments, log: Log, approve?: Approve) =>
       return 0;
     }
     const upload = items.filter((item) => target.variables.includes(item.variable));
-    const secrets = yield* resolve_values(host, target, args, path, license, upload, log, approve);
+    const plan = args.action === "init" ? yield* script_plan(root, args.values.scripts) : null;
+    const { secrets, connect } = yield* resolve_values(
+      host,
+      target,
+      args,
+      path,
+      license,
+      upload,
+      log,
+      approve,
+      plan?.names ?? [],
+    );
     if (args.action === "run")
       return yield* execute(args.child, yield* environment(process.env, secrets));
     if (args.action === "grant") {
@@ -205,6 +230,14 @@ export const workspace = (args: Arguments, log: Log, approve?: Approve) =>
     if (source) {
       const scoped = { ...target, variables: secrets.map((item) => item.variable) };
       yield* initialize(root, scoped, secrets);
+      if (plan && connect) {
+        yield* update_scripts(root, plan);
+        log(
+          "Connected " +
+            plan.names.map((name) => "pnpm " + name).join(", ") +
+            ". Undo with pnpm exec artisan-passwords restore-scripts.",
+        );
+      }
       if (path !== private_path(root, host.server, scoped) && license) yield* forget_grant(path);
       yield* finish_source(root, source, !!args.values["remove-source"], items, secrets);
       if (source.raw && !args.values["remove-source"])

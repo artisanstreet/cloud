@@ -12,6 +12,7 @@ import {
 } from "@artisanstreet/passwords";
 import { declarations } from "@artisanstreet/passwords/project";
 import { type License, parse_license, encode_license } from "@artisanstreet/passwords/grants";
+import { plan_scripts, restore_scripts, type ScriptPlan } from "./scripts.ts";
 import { Configuration } from "./arguments.ts";
 
 const missing = (e: unknown) =>
@@ -47,13 +48,45 @@ const load = (path: string, secret = false) =>
       return yield* denied("The grant file must be private to this user.");
     return yield* io(() => readFile(path, "utf8"));
   });
-const save = (path: string, text: string) =>
+const save = (path: string, text: string, mode = 0o600) =>
   Effect.gen(function* () {
     const temporary = path + "." + (yield* Crypto.id);
-    yield* io(() => writeFile(temporary, text, { mode: 0o600, flag: "wx" }));
+    yield* io(() => writeFile(temporary, text, { mode, flag: "wx" }));
     yield* io(() => rename(temporary, path)).pipe(
       Effect.onError(() => Effect.ignore(io(() => unlink(temporary)))),
     );
+  });
+
+export const script_plan = (root: string, chosen?: string) =>
+  Effect.gen(function* () {
+    if (chosen === "none") return null;
+    const text = yield* load(join(root, "package.json"));
+    if (text === null && chosen !== undefined)
+      return yield* invalid("Choose a project containing a package.json file.");
+    if (text === null) return null;
+    const plan = yield* plan_scripts(text, chosen);
+    return plan.names.length ? plan : null;
+  });
+
+export const update_scripts = (root: string, plan: ScriptPlan) =>
+  Effect.gen(function* () {
+    if (plan.before === plan.after) return;
+    const path = join(root, "package.json");
+    const info = yield* inspect(path);
+    if (!info || !info.isFile() || (yield* load(path)) !== plan.before)
+      return yield* denied(
+        "package.json changed during review. Run setup again to connect its scripts.",
+      );
+    yield* save(path, plan.after, info.mode & 0o777);
+  });
+
+export const detach_scripts = (root: string) =>
+  Effect.gen(function* () {
+    const text = yield* load(join(root, "package.json"));
+    if (!text) return [];
+    const edit = yield* restore_scripts(text);
+    yield* update_scripts(root, edit);
+    return edit.names;
   });
 
 const config_path = (root: string) => join(root, ".artisan", "passwords.json");
