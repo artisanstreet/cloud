@@ -17,6 +17,7 @@
     "@noble/hashes": "2.5.0",
     "@noble/post-quantum": "0.8.0",
     "@scure/base": "2.4.0",
+    "csv-parse": "7.0.3",
     "effect": "4.0.6",
     "fflate": "0.8.3"
   },

@@ -1,0 +1,74 @@
+import { Effect } from "effect-next";
+import { expect, it } from "vitest";
+import { api } from "@artisanstreet/passwords/api";
+import { Change, Note, fields, Crypto } from "@artisanstreet/passwords";
+import {
+  approve_device,
+  pair,
+  lookup,
+  receive,
+  finish_pair,
+} from "@artisanstreet/passwords/exchange";
+import {
+  add_vault,
+  sync,
+  snapshot,
+  restore,
+  initial_session,
+  edit,
+} from "@artisanstreet/passwords/session";
+import { setup_rig, signup } from "../../helpers/http.ts";
+
+it("enrolls an identity, pairs a browser, syncs offline changes and preserves concurrent copies", async () => {
+  const rig = await setup_rig();
+  const account = await signup(rig, "owner@example.net");
+  const client = api("https://api.example.net", (url, init) => {
+    const request = new Request(url, init);
+    if (init.credentials === "include")
+      request.headers.set("authorization", "Bearer " + account.token);
+    return rig.app.fetch(request);
+  });
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      const profile = yield* client.account;
+      const user = yield* Crypto.create_identity;
+      const connection = yield* client.enroll(user, profile, "Personal");
+      const lock = yield* Crypto.lock(user, "my test passphrase");
+      const original = yield* add_vault(initial_session(user, lock, connection), "Personal", 1);
+      const first = yield* sync(original, client);
+      const stored = yield* snapshot(first);
+      const raw = JSON.stringify(stored);
+      for (const secret of [connection.credential, "Personal", Crypto.recovery_code(user)])
+        expect(raw).not.toContain(secret);
+      const restored = yield* restore(user, stored);
+      expect(yield* Effect.flip(restore(user, { ...stored, vaults: [] }))).toMatchObject({
+        _tag: "Integrity",
+      });
+      const pending = yield* pair(client, "Chrome");
+      const review = yield* lookup(client, connection, pending.exchange.id);
+      expect(review.intent).toMatchObject({ _tag: "Device", label: "Chrome" });
+      yield* approve_device(client, connection, user, review);
+      const response = yield* receive(client, pending);
+      const linked = yield* finish_pair(client, pending, response!);
+      expect(linked.user.profile.id).toBe(user.profile.id);
+      const other = yield* sync(initial_session(linked.user, lock, linked.connection), client);
+      const id = other.vaults[0]!.packet.access.vault;
+      const note = (title: string) =>
+        Change.Add({ fields: [fields(title, Note.make({}), "Local private text")] });
+      const offline = yield* edit(restored, id, note("local"), 2);
+      const competing = yield* edit(other, id, note("remote"), 3);
+      yield* sync(competing, client);
+      expect(yield* Effect.flip(sync(offline, client))).toMatchObject({ _tag: "Conflict" });
+      const both = yield* sync(offline, client, true);
+      expect(both.vaults.map((vault) => vault.vault.entries[0]?.fields.title).sort()).toEqual([
+        "local",
+        "remote",
+      ]);
+      yield* sync(both, client);
+      expect((yield* sync(other, client)).vaults).toHaveLength(2);
+      yield* client.revoke(connection, linked.connection.device);
+      expect(yield* Effect.flip(sync(other, client))).toMatchObject({ _tag: "Denied" });
+    }),
+  );
+  await rig.db.close();
+});

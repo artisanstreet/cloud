@@ -1,0 +1,164 @@
+import { Effect, Schema } from "effect";
+import { Box, Public, encoded, fingerprint, id, sign, token, type Identity } from "./crypto.ts";
+import { Packet } from "./envelope.ts";
+import { Conflict, Denied, Invalid, Unavailable, decode, denied, integrity } from "./error.ts";
+import { counter, uuid } from "./model.ts";
+import { digest, enrollment, request_id } from "./protocol.ts";
+
+export const Account = Schema.Struct({
+  id: Schema.String,
+  email: Schema.String,
+  profile_id: Schema.NullOr(fingerprint),
+});
+export type Account = typeof Account.Type;
+export const Head = Schema.Struct({
+  id: uuid,
+  owner_id: fingerprint,
+  revision: counter,
+  stamp: fingerprint,
+});
+export type Head = typeof Head.Type;
+export const Status = Schema.Struct({
+  device: uuid,
+  profile_id: fingerprint,
+  devices: Schema.Array(
+    Schema.Struct({
+      id: uuid,
+      label: Schema.String,
+      created_at: Schema.String,
+      last_seen_at: Schema.String,
+    }),
+  ),
+  vaults: Schema.Array(Head),
+});
+export type Status = typeof Status.Type;
+export const Connection = Schema.Struct({ credential: fingerprint, device: uuid });
+export type Connection = typeof Connection.Type;
+export const Exchange = Schema.Struct({
+  id: fingerprint,
+  recipient: encoded(2091, 2091),
+  credential_hash: fingerprint,
+  intent: Schema.String.check(Schema.isBetweenLength(1, 8192)),
+});
+export type Exchange = typeof Exchange.Type;
+const Reply = Schema.Struct({ response: Schema.NullOr(Box), revoked: Schema.Boolean });
+const Receipt = Schema.Struct({ id: uuid });
+const Reference = Schema.Struct({ id: fingerprint });
+
+const failure = (status: number) => {
+  switch (status) {
+    case 401:
+      return new Denied({ message: "Sign in or link this device again." });
+    case 403:
+      return new Denied({ message: "You don’t have permission for this change." });
+    case 404:
+      return new Invalid({
+        message: "Passwords couldn’t find that vault, device or sharing code.",
+      });
+    case 409:
+      return new Conflict({
+        message: "Another device changed the vault. Sync to review the changes.",
+      });
+    case 410:
+      return new Invalid({ message: "That request expired or has already been answered." });
+    case 413:
+      return new Invalid({ message: "That vault is too large to sync." });
+    case 429:
+      return new Unavailable({ message: "Too many requests. Try again in a minute." });
+    default:
+      return new Unavailable({
+        message: "Passwords couldn’t reach Artisan Street. Check your connection and try again.",
+      });
+  }
+};
+
+export type Transport = (url: string, init: RequestInit) => Promise<Response>;
+export const api = (origin: string, transport: Transport, selected_account?: string) => {
+  const send = <S extends Schema.ConstraintDecoder<unknown>>(
+    path: string,
+    schema: S,
+    auth: Connection | "session" | null,
+    body?: unknown,
+  ) =>
+    Effect.gen(function* () {
+      const headers = new Headers({ accept: "application/json" });
+      if (auth === "session" && selected_account) headers.set("X-AST-Account", selected_account);
+      if (auth && auth !== "session") headers.set("Authorization", "Passwords " + auth.credential);
+      if (body !== undefined) headers.set("Content-Type", "application/json");
+      const response = yield* Effect.tryPromise({
+        try: (signal) =>
+          transport(origin + "/v1/passwords/" + path, {
+            method: body === undefined ? "GET" : "POST",
+            headers,
+            credentials: auth === "session" ? "include" : "omit",
+            redirect: "error",
+            cache: "no-store",
+            referrerPolicy: "no-referrer",
+            signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]),
+            ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+          }),
+        catch: () => failure(0),
+      });
+      if (!response.ok) return yield* Effect.fail(failure(response.status));
+      const value = yield* Effect.tryPromise({
+        try: () => response.json(),
+        catch: () => failure(0),
+      });
+      return yield* decode(schema, value, "Passwords received an unreadable response.");
+    });
+
+  return {
+    account: send("account", Account, "session"),
+    enroll: (user: Identity, account: Account, label: string) =>
+      Effect.gen(function* () {
+        if (account.profile_id && account.profile_id !== user.profile.id)
+          return yield* denied(
+            "This account has a different vault. Use the recovery key or link an existing device.",
+          );
+        const device = yield* id;
+        const credential = yield* token;
+        const credential_hash = digest(credential);
+        const signature = yield* sign(
+          user,
+          "enroll",
+          enrollment(account.id, device, label, credential_hash),
+        );
+        const reply = yield* send("enroll", Receipt, "session", {
+          device,
+          credential_hash,
+          label,
+          signature,
+          profile: user.profile,
+        });
+        if (reply.id !== device) return yield* integrity();
+        return { device, credential };
+      }),
+    status: (connection: Connection) => send("status", Status, connection),
+    revoke: (connection: Connection, id: string) => send("revoke", Receipt, connection, { id }),
+    profile: (connection: Connection, id: string) => send("profile", Public, connection, { id }),
+    read: (connection: Connection, id: string) => send("read", Packet, connection, { id }),
+    write: (connection: Connection, packet: Packet, previous: string | null) =>
+      send("write", Receipt, connection, { packet, previous }),
+    remove: (connection: Connection, id: string, stamp: string) =>
+      send("remove", Receipt, connection, { id, stamp }),
+    start: (exchange: Exchange) => send("exchange", Reference, null, exchange),
+    details: (connection: Connection, id: string) =>
+      Effect.gen(function* () {
+        const exchange = yield* send("request", Exchange, connection, { id });
+        if (
+          exchange.id !== id ||
+          id !== request_id(exchange.recipient, exchange.credential_hash, exchange.intent)
+        )
+          return yield* integrity();
+        return exchange;
+      }),
+    decide: (
+      connection: Connection,
+      id: string,
+      response: Box | null,
+      device: { id: string; label: string } | null = null,
+    ) => send("decide", Reference, connection, { id, response, device }),
+    poll: (id: string, credential: string) => send("poll", Reply, null, { id, credential }),
+  };
+};
+export type Api = ReturnType<typeof api>;

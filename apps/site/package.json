@@ -17,6 +17,8 @@
     "test": "vp test run"
   },
   "dependencies": {
+    "@artisanstreet/passwords": "workspace:*",
+    "idb-keyval": "6.3.0",
     "@artisanstreet/core-client": "workspace:*",
     "@artisanstreet/ui": "workspace:*",
     "@internationalized/date": "3.12.4",
