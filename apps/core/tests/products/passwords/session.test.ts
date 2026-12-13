@@ -11,6 +11,7 @@ import {
 } from "@artisanstreet/passwords/exchange";
 import {
   add_vault,
+  remove_vault,
   sync,
   snapshot,
   restore,
@@ -66,6 +67,35 @@ it("enrolls an identity, pairs a browser, syncs offline changes and preserves co
       ]);
       yield* sync(both, client);
       expect((yield* sync(other, client)).vaults).toHaveLength(2);
+      const present = yield* sync(other, client);
+      const missing = {
+        ...client,
+        status: () => Effect.succeed({ ...present.status!, vaults: [] }),
+      };
+      expect(yield* Effect.flip(sync(present, missing))).toMatchObject({ _tag: "Integrity" });
+      const owner = yield* sync(both, client);
+      const deleted = yield* remove_vault(owner, client, id);
+      const proof = yield* client.deletion(connection, id);
+      expect(deleted.vaults).toHaveLength(1);
+      const invalid = {
+        ...client,
+        deletion: () =>
+          Effect.succeed({ proof: { ...proof.proof!, revision: proof.proof!.revision + 1 } }),
+      };
+      expect(yield* Effect.flip(sync(present, invalid))).toMatchObject({ _tag: "Integrity" });
+      expect((yield* sync(present, client)).vaults.map((v) => v.packet.access.vault)).toEqual(
+        deleted.vaults.map((v) => v.packet.access.vault),
+      );
+      expect(yield* Effect.flip(sync(offline, client))).toMatchObject({ _tag: "Conflict" });
+      const recovered = yield* sync(offline, client, true);
+      expect(
+        recovered.vaults.some(
+          (v) =>
+            v.base === null &&
+            v.packet.access.vault !== id &&
+            v.vault.entries[0]?.fields.title === "local",
+        ),
+      ).toBe(true);
       yield* client.revoke(connection, linked.connection.device);
       expect(yield* Effect.flip(sync(other, client))).toMatchObject({ _tag: "Denied" });
     }),

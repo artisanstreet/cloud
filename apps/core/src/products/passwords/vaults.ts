@@ -1,5 +1,6 @@
 import { Effect, Schema } from "effect";
 import {
+  deletion_message,
   describe_access,
   digest,
   identity_id,
@@ -17,6 +18,8 @@ import create from "../../db/queries/passwords/create.sql";
 import update from "../../db/queries/passwords/update.sql";
 import clear from "../../db/queries/passwords/clear.sql";
 import member from "../../db/queries/passwords/member.sql";
+import { load_profile } from "./devices.ts";
+import deleted from "../../db/queries/passwords/deletion.sql";
 import remove from "../../db/queries/passwords/remove.sql";
 
 export const read = (profile_id: string, id: string) =>
@@ -55,6 +58,13 @@ const valid = (actor: string, packet: typeof C.Packet.Type) => {
     valid_signature(writer.profile, "revision", transcript(packet), signature)
   );
 };
+
+export const deletion = (profile_id: string, id: string) =>
+  Effect.gen(function* () {
+    const { db } = yield* DbTag;
+    const proof = yield* db_run(() => deleted.run(db, { id, profile_id }));
+    return { proof: proof ?? null };
+  });
 
 export const write = (actor: string, input: typeof C.Write.Type) =>
   Effect.gen(function* () {
@@ -100,6 +110,8 @@ export const write = (actor: string, input: typeof C.Write.Type) =>
             return yield* Effect.fail(not_found("vault not found"));
           const created = yield* db_run(() => create.run(db, change));
           if (created?.id !== id) return yield* Effect.fail(conflict("vault already exists"));
+          if ((yield* deletion(owner_id, id)).proof)
+            return yield* Effect.fail(conflict("vault was deleted"));
         }
         if (!prior || change.certificate_hash !== prior.certificate_hash) {
           yield* db_run(() => clear.run(db, { id }));
@@ -132,8 +144,15 @@ export const write = (actor: string, input: typeof C.Write.Type) =>
 export const remove_vault = (profile_id: string, target: typeof C.Remove.Type) =>
   Effect.gen(function* () {
     const { db } = yield* DbTag;
+    const owner = yield* load_profile(profile_id);
+    const valid = yield* Effect.try({
+      try: () =>
+        valid_signature(owner, "delete", deletion_message(profile_id, target), target.signature),
+      catch: () => forbidden("invalid deletion signature"),
+    });
+    if (!valid) return yield* Effect.fail(forbidden("invalid deletion signature"));
     const removed = yield* db_run(() => remove.run(db, { ...target, profile_id }));
-    if (removed?.id !== target.id)
+    if (removed.length !== 1 || removed[0]?.id !== target.id)
       return yield* Effect.fail(conflict("vault changed or not owned by you"));
     return { id: target.id };
   });

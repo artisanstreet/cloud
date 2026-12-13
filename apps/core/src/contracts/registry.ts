@@ -36,6 +36,7 @@ export const R = {
   passwords_profile: reg({ method: "POST", path: "/v1/passwords/profile", summary: "Resolve a member by verified sharing fingerprint", tags: ["passwords"], auth: "passwords", request_schema: P.Lookup, response_schema: P.Profile }),
   passwords_read: reg({ method: "POST", path: "/v1/passwords/read", summary: "Read an encrypted vault revision", tags: ["passwords"], auth: "passwords", request_schema: P.Target, response_schema: P.Packet }),
   passwords_write: reg({ method: "POST", path: "/v1/passwords/write", summary: "Publish a signed vault revision atomically", tags: ["passwords"], auth: "passwords", request_schema: P.Write, response_schema: P.Receipt }),
+  passwords_deletion: reg({ method: "POST", path: "/v1/passwords/deletion", summary: "Read signed deletion proof for an owned vault", tags: ["passwords"], auth: "passwords", request_schema: P.Target, response_schema: P.Deletion }),
   passwords_remove: reg({ method: "POST", path: "/v1/passwords/remove", summary: "Delete an owned vault at a specific revision", tags: ["passwords"], auth: "passwords", request_schema: P.Remove, response_schema: P.Receipt }),
   passwords_exchange: reg({ method: "POST", path: "/v1/passwords/exchange", summary: "Request a five-minute encrypted handoff", tags: ["passwords"], auth: "none", request_schema: P.Exchange, response_schema: P.Lookup }),
   passwords_request: reg({ method: "POST", path: "/v1/passwords/request", summary: "Review a pending handoff", tags: ["passwords"], auth: "passwords", request_schema: P.Lookup, response_schema: P.Exchange }),

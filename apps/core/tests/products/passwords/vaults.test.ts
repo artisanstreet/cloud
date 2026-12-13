@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { Effect } from "effect-next";
 import { Crypto, create_vault, change_access, revise, open_vault } from "@artisanstreet/passwords";
-import { digest, enrollment, request_id } from "@artisanstreet/passwords/protocol";
+import {
+  deletion_message,
+  digest,
+  enrollment,
+  request_id,
+} from "@artisanstreet/passwords/protocol";
 import { api, bearer, setup_rig, signup, type TestRig } from "../../helpers/http.ts";
 
 const enroll = (rig: TestRig, name: string) =>
@@ -121,7 +126,16 @@ describe("Passwords authority", () => {
     const concurrent = await Effect.runPromise(revise(alice.user, shared.packet, first.vault));
     expect((await write(concurrent.packet, stamp)).status).toBe(409);
     const latest = digest(edited.packet.signature);
-    expect((await carol.send("remove", { id, stamp: latest })).status).toBe(409);
+    const proof = async (actor: typeof alice, packet: typeof first.packet) => {
+      const target = { id, stamp: digest(packet.signature), revision: packet.revision };
+      const signature = await Effect.runPromise(
+        Crypto.sign(actor.user, "delete", deletion_message(actor.user.profile.id, target)),
+      );
+      return { ...target, signature };
+    };
+    const unauthorized = await proof(carol, edited.packet);
+    expect((await carol.send("remove", unauthorized)).status).toBe(409);
+    expect((await alice.send("remove", unauthorized)).status).toBe(403);
     const unknown = await Effect.runPromise(Crypto.create_identity);
     const missing = await Effect.runPromise(
       change_access(alice.user, edited.packet, edited.vault, {
@@ -137,9 +151,15 @@ describe("Passwords authority", () => {
     expect((await write(private_again.packet, latest)).status).toBe(200);
     expect((await bob.send("read", { id })).status).toBe(404);
     expect((await carol.send("status")).json).toMatchObject({ vaults: [] });
-    expect(
-      (await alice.send("remove", { id, stamp: digest(private_again.packet.signature) })).status,
-    ).toBe(200);
+    expect((await alice.send("remove", await proof(alice, edited.packet))).status).toBe(409);
+    const signed = await proof(alice, private_again.packet);
+    expect((await alice.send("remove", { ...signed, revision: signed.revision + 1 })).status).toBe(
+      403,
+    );
+    expect((await alice.send("remove", signed)).status).toBe(200);
+    expect((await alice.send("deletion", { id })).json).toEqual({ proof: signed });
+    expect((await carol.send("deletion", { id })).json).toEqual({ proof: null });
+    expect((await write(first.packet, null)).status).toBe(409);
     expect((await alice.send("read", { id })).status).toBe(404);
     await rig.db.close();
   });

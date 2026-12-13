@@ -95,7 +95,8 @@ export const Device = Schema.Struct({
 });
 export const Lookup = Schema.Struct({ id: fingerprint });
 export const Target = Schema.Struct({ id: uuid });
-export const Remove = Schema.Struct({ id: uuid, stamp: fingerprint });
+export const Remove = Schema.Struct({ id: uuid, stamp: fingerprint, revision: counter, signature });
+export const Deletion = Schema.Struct({ proof: Schema.NullOr(Remove) });
 export const Receipt = Schema.Struct({ id: uuid });
 export const Status = Schema.Struct({
   device: uuid,

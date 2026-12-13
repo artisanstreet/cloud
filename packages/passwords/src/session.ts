@@ -1,6 +1,15 @@
 import { Effect, Schema } from "effect";
 import { Connection, Head, type Api, type Status } from "./api.ts";
-import { Lock, fingerprint, id, open_private, seal_private, type Identity } from "./crypto.ts";
+import {
+  Lock,
+  fingerprint,
+  id,
+  open_private,
+  seal_private,
+  sign,
+  verify,
+  type Identity,
+} from "./crypto.ts";
 import {
   type Opened,
   Packet,
@@ -13,7 +22,7 @@ import {
 import { Conflict, decode, denied, integrity, invalid } from "./error.ts";
 import { change_vault, Change } from "./items.ts";
 import { type Access, type Entry, type Vault, uuid, member_role } from "./model.ts";
-import { digest } from "./protocol.ts";
+import { deletion_message, digest } from "./protocol.ts";
 
 export const Preferences = Schema.Struct({
   connection: Schema.NullOr(Connection),
@@ -214,7 +223,14 @@ export const remove_vault = (session: Session, remote: Api, id: string) =>
     if (local.base) {
       const connection = session.preferences.connection;
       if (!connection) return yield* denied("Connect before deleting a synced vault.");
-      yield* remote.remove(connection, id, local.base.stamp);
+      const target = { id, stamp: local.base.stamp, revision: local.base.revision };
+      const signature = yield* sign(
+        session.user,
+        "delete",
+        deletion_message(session.user.profile.id, target),
+      );
+      const receipt = yield* remote.remove(connection, { ...target, signature });
+      if (receipt.id !== id) return yield* integrity();
     }
     return { ...session, vaults: session.vaults.filter((vault) => vault !== local) };
   });
@@ -264,6 +280,24 @@ export const sync = (session: Session, remote: Api, keep_conflicts = false) =>
       const { base, packet } = local;
       const current = active.get(packet.access.vault);
       if (base && !current) {
+        if (owner_of(packet.access) === session.user.profile.id) {
+          const { proof } = yield* remote.deletion(connection, packet.access.vault);
+          if (
+            !proof ||
+            proof.id !== packet.access.vault ||
+            proof.revision < base.revision ||
+            (proof.revision === base.revision && proof.stamp !== base.stamp)
+          )
+            return yield* integrity(
+              "The server couldn’t confirm deletion. Your local vault was kept.",
+            );
+          yield* verify(
+            session.user.profile,
+            "delete",
+            deletion_message(session.user.profile.id, proof),
+            proof.signature,
+          );
+        }
         if (changed(local)) yield* local_copy(local);
         continue;
       }

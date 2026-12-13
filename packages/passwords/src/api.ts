@@ -56,6 +56,13 @@ export const Head = Schema.Struct({
   stamp: fingerprint,
 });
 export type Head = typeof Head.Type;
+const Removal = Schema.Struct({
+  id: uuid,
+  stamp: fingerprint,
+  revision: counter,
+  signature: encoded(6170, 6170),
+});
+const Deletion = Schema.Struct({ proof: Schema.NullOr(Removal) });
 export const Status = Schema.Struct({
   device: uuid,
   profile_id: fingerprint,
@@ -230,8 +237,10 @@ export const api = (origin: string, transport: Transport, selected_account?: str
     read: (connection: Connection, id: string) => send("read", Packet, connection, { id }),
     write: (connection: Connection, packet: Packet, previous: string | null) =>
       send("write", Receipt, connection, { packet, previous }),
-    remove: (connection: Connection, id: string, stamp: string) =>
-      send("remove", Receipt, connection, { id, stamp }),
+    remove: (connection: Connection, proof: typeof Removal.Type) =>
+      send("remove", Receipt, connection, proof),
+    deletion: (connection: Connection, id: string) =>
+      send("deletion", Deletion, connection, { id }),
     waiting: (connection: Connection, recipient: string) =>
       send("waiting", Schema.Array(Reference), connection, { recipient }),
     start: (exchange: Exchange) => send("exchange", Reference, null, exchange),

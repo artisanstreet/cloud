@@ -49,6 +49,11 @@ export const describe_access = (access: Access) =>
     access.members.map(({ profile, role }) => [profile.id, role]),
   ]);
 
+export const deletion_message = (
+  owner: string,
+  target: { readonly id: string; readonly stamp: string; readonly revision: number },
+) => JSON.stringify([owner, target.id, target.revision, target.stamp]);
+
 export const transcript = (packet: Omit<Packet, "signature">) =>
   JSON.stringify([
     packet.version,
