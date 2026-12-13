@@ -10,7 +10,7 @@
   <span class="well">
     {#if search}<Icon name="search" size={15} />{/if}
     {@render children()}
-    <Outline radius={search ? 6 : 9} />
+    <Outline responsive radius={search ? 6 : 9} />
   </span>
 </label>
 

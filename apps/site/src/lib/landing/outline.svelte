@@ -1,9 +1,17 @@
 <script lang="ts">
   const id = $props.id();
-  let { radius, inset = 0 }: { radius: number; inset?: number } = $props();
+  let { radius, inset = 0, responsive = false }: { radius: number; inset?: number; responsive?: boolean } = $props();
+  let bounds = $state.raw<DOMRectReadOnly | null>(null);
+  const measure = (element: SVGSVGElement) => {
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) bounds = entry.contentRect;
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  };
 </script>
 
-<svg aria-hidden="true" focusable="false" style:--inset="{inset}px">
+<svg {@attach responsive ? measure : undefined} aria-hidden="true" focusable="false" style:--inset="{inset}px">
   <defs>
     <linearGradient id="{id}-rim" x2="0" y2="1">
       <stop stop-color="var(--rim)" stop-opacity="var(--rim-top)" />
@@ -19,8 +27,8 @@
     <rect
       x={offset}
       y={offset}
-      width="calc(100% - {2 * offset}px)"
-      height="calc(100% - {2 * offset}px)"
+      width={bounds ? Math.max(0, bounds.width - 2 * offset) : `calc(100% - ${2 * offset}px)`}
+      height={bounds ? Math.max(0, bounds.height - 2 * offset) : `calc(100% - ${2 * offset}px)`}
       rx={radius - offset}
       stroke="url(#{id}-{layer})"
     />

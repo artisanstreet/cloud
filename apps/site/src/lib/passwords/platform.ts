@@ -44,7 +44,30 @@ export interface Passkeys {
   readonly cancel: Operation<void>;
 }
 
+export type Application = {
+  name: string;
+  package: string;
+  certificate: string;
+  action: "login" | "factor";
+};
+export interface Device {
+  readonly label: string;
+  readonly theme: (dark: boolean) => Operation<void>;
+  readonly context: Operation<{ test: boolean; application?: Application | undefined }>;
+  readonly biometric: Biometric;
+  readonly link: (url: string) => Operation<void>;
+  readonly copy: (value: string) => Operation<void>;
+  readonly download: (name: string, file: Blob) => Operation<void>;
+  readonly autofill: Operation<void>;
+  readonly cancel: Operation<void>;
+  readonly fill: (
+    login: import("@artisanstreet/passwords").Login,
+    code: string | null,
+  ) => Operation<void>;
+}
+
 export interface Platform {
+  readonly device?: Device;
   readonly passkeys?: Passkeys;
   readonly agents?: Agents;
   readonly memory?: Memory;

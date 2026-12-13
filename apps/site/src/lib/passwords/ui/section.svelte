@@ -13,7 +13,7 @@
   {/if}
   <div class="block">
     <div class="rows">{@render children()}</div>
-    <Outline radius={9} />
+    <Outline responsive radius={9} />
   </div>
 </section>
 

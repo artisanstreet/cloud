@@ -12,6 +12,9 @@
 
   let { desk, session }: { desk: Desk; session: Session } = $props()
   type Prompt = "password" | "forget" | "key" | "biometric" | null
+  const forget_application = (id:string) => desk.handle(desk.persist({...session,preferences:{
+    ...session.preferences,applications:(session.preferences.applications??[]).filter(item=>item.package!==id),
+  }}))
   const link = $derived(session.preferences.connection)
   const devices = $derived(session.status?.devices ?? [])
   const name = $derived(desk.account?.profile_id === session.user.profile.id ? desk.account.email : "Artisan Street")
@@ -141,6 +144,16 @@
       </Field>
     {/snippet}
   </Row>
+  {#if desk.platform.device}
+    <Row title="Autofill" detail="Choose Artisan Passwords in your device settings." icon="key">
+      {#snippet action()}<Button onclick={yield* desk.handle(desk.platform.device.autofill)}>Open settings</Button>{/snippet}
+    </Row>
+    {#each session.preferences.applications??[] as app (app.package)}
+      <Row title={app.package} detail="Remembered autofill account">
+        {#snippet action()}<Button onclick={yield* forget_application(app.package)}>Forget</Button>{/snippet}
+      </Row>
+    {/each}
+  {/if}
   {#if desk.biometrics}
     <Row title="Biometric unlock" detail={desk.enrolled ? "On" : "Off"} icon="shield-lock" onclick={() => reset("biometric")} />
   {/if}

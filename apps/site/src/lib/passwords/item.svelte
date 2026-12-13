@@ -4,7 +4,6 @@
   import type { Desk } from "./desk.svelte.ts"
   import { contacts, contact_names } from "./draft.ts"
   import { Page } from "./navigation.ts"
-  import { download } from "./storage.ts"
   import Section from "./ui/section.svelte"
   import Value from "./ui/value.svelte"
   import Row from "./ui/row.svelte"
@@ -26,7 +25,7 @@
   }))
   const attachment = (name: string, data: string) => desk.handle(Effect.gen(function* () {
     const bytes = yield* decode(Schema.Uint8ArrayFromBase64, data, "Passwords couldn’t read this attachment.")
-    yield* download(name, new Blob([new Uint8Array(bytes)], { type: "application/octet-stream" }))
+    yield* desk.download(name, new Blob([new Uint8Array(bytes)], { type: "application/octet-stream" }))
   }))
 </script>
 

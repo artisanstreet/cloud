@@ -20,6 +20,11 @@ export const Preferences = Schema.Struct({
   auto_lock: Schema.Literals([1, 5, 15, 30, 60]),
   accepted: Schema.Array(Schema.Struct({ id: uuid, owner: fingerprint })),
   hidden: Schema.Array(uuid),
+  applications: Schema.optional(
+    Schema.Array(
+      Schema.Struct({ package: Schema.String, certificate: fingerprint, vault: uuid, entry: uuid }),
+    ),
+  ),
 });
 export type Preferences = typeof Preferences.Type;
 export const Snapshot = Schema.Struct({

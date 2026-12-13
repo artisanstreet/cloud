@@ -11,7 +11,7 @@
 </script>
 
 <button type="button" class={tone} class:square={!children} {...attributes}>
-  {#if tone !== "quiet"}<Outline radius={6} />{/if}
+  {#if tone !== "quiet"}<Outline responsive radius={6} />{/if}
   {#if icon}<Icon name={icon} />{/if}
   {@render children?.()}
 </button>

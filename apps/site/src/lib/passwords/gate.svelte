@@ -4,7 +4,7 @@
   import { Crypto, decode, invalid } from "@artisanstreet/passwords"
   import { restore, Snapshot } from "@artisanstreet/passwords/session"
   import type { Desk } from "./desk.svelte.ts"
-  import { download, read_file } from "./storage.ts"
+  import { read_file } from "./storage.ts"
   import Outline from "../landing/outline.svelte"
   import Qr from "../settings/qr.svelte"
   import Section from "./ui/section.svelte"
@@ -84,7 +84,7 @@
       event.target.closest("main")?.querySelector<HTMLButtonElement>("button[data-submit]")?.click()
     }
   }
-  const save_key = (key: string) => download("Artisan Passwords recovery key.txt", new Blob(["Artisan Passwords\n\n" + key + "\n\nKeep this key private. It unlocks your encrypted backup or synced vaults.\n"], {type: "text/plain"}))
+  const save_key = (key: string) => desk.download("Artisan Passwords recovery key.txt", new Blob(["Artisan Passwords\n\n" + key + "\n\nKeep this key private. It unlocks your encrypted backup or synced vaults.\n"], {type: "text/plain"}))
   const review = Effect.gen(function* () {
     yield* Effect.sleep(2000)
     if (desk.pending && !desk.busy && !desk.error) yield* desk.handle(desk.poll(password))
@@ -94,7 +94,7 @@
 
 <svelte:window onkeydown={keydown} />
 <main class="gate" aria-busy={desk.busy}>
-  <Outline radius={20} />
+  <Outline responsive radius={20} />
   <div class="brand">
     <div class="controls"><span class="wordmark" aria-hidden="true"></span><h1>Artisan Passwords</h1></div>
     <Button icon={desk.dark ? "sun" : "moon"} tone="quiet" aria-label={desk.dark ? "Light mode" : "Dark mode"} onclick={yield* desk.theme} />

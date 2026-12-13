@@ -30,7 +30,7 @@ import {
   changed,
 } from "@artisanstreet/passwords/session";
 import type { Platform } from "./platform.ts";
-import { copy, read, store } from "./storage.ts";
+import { copy, read, store, download } from "./storage.ts";
 import { Page, type Category } from "./navigation.ts";
 
 export class Desk {
@@ -45,6 +45,7 @@ export class Desk {
   tickets = $state.raw<readonly import("@artisanstreet/passwords/agent").Ticket[]>([]);
   pending = $state.raw<Pending | null>(null);
   account = $state.raw<Account | null>(null);
+  application = $state.raw<import("./platform.ts").Application | null>(null);
   ready = $state(false);
   busy = $state(false);
   error = $state("");
@@ -140,10 +141,17 @@ export class Desk {
     });
 
   copy = (value: string, label = "Copied") =>
-    this.handle(copy(value).pipe(Effect.tap(() => Effect.sync(() => this.notify(label)))));
+    this.handle(
+      (this.platform.device?.copy ?? copy)(value).pipe(
+        Effect.tap(() => Effect.sync(() => this.notify(label))),
+      ),
+    );
+
+  download = (name: string, file: Blob) => (this.platform.device?.download ?? download)(name, file);
 
   theme = Effect.gen({ self: this }, function* () {
     this.dark = !this.dark;
+    if (this.platform.device) yield* this.platform.device.theme(this.dark).pipe(Effect.ignore);
     yield* Effect.try(() => {
       localStorage.setItem("artisan.passwords.theme", this.dark ? "dark" : "light");
       if (this.platform.account)
@@ -173,6 +181,11 @@ export class Desk {
           this.website = yield* this.platform.popup.page;
           this.category = "This website";
         }
+        if (this.platform.device) {
+          yield* this.platform.device.theme(this.dark).pipe(Effect.ignore);
+          const context = yield* this.platform.device.context;
+          this.application = context.application ?? null;
+        }
         if (this.platform.biometric) {
           this.biometrics = yield* this.platform.biometric.supported;
           this.enrolled = yield* this.platform.biometric.enrolled;
@@ -184,6 +197,8 @@ export class Desk {
           if (user) yield* this.enter(yield* restore(user, this.saved));
         }
         this.ready = true;
+        if (this.application && this.saved && this.enrolled && this.biometrics)
+          yield* this.unlock("", true);
         if (this.platform.account)
           this.account = yield* this.platform.api.account.pipe(Effect.orElseSucceed(() => null));
       }),

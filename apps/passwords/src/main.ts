@@ -1,3 +1,4 @@
+import { device, native_fetch } from "./device.ts";
 import { mount } from "svelte";
 import { Effect } from "effect";
 import { Unavailable } from "@artisanstreet/passwords";
@@ -19,19 +20,22 @@ const site = import.meta.env.VITE_PASSWORDS_SITE ?? "https://artisan.st";
 const endpoint = import.meta.env.VITE_CORE_API_URL ?? "https://api.artisan.st";
 const platform: Platform = {
   site,
-  api: api(endpoint, fetch.bind(window)),
+  api: api(endpoint, device ? native_fetch : fetch.bind(window)),
   label: extension ? "Chrome extension" : "Artisan Passwords",
   account: false,
   ...(extension ? { memory, passkeys, agents } : {}),
+  ...(device ? { device, label: device.label, biometric: device.biometric } : {}),
   ...(popup ? { popup: browser } : {}),
   clear_request: () => history.replaceState(null, "", location.pathname + location.search),
-  link: (url) =>
-    Effect.try({
-      try: () => {
-        window.open(url, "_blank", "noopener,noreferrer");
-      },
-      catch: () => new Unavailable({ message: "This device couldn’t open the link." }),
-    }),
+  link:
+    device?.link ??
+    ((url) =>
+      Effect.try({
+        try: () => {
+          window.open(url, "_blank", "noopener,noreferrer");
+        },
+        catch: () => new Unavailable({ message: "This device couldn’t open the link." }),
+      })),
 };
 
 document.documentElement.classList.toggle("popup", popup);

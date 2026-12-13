@@ -5,7 +5,7 @@
   import { import_items, export_vault } from "@artisanstreet/passwords/import"
   import { dotenv } from "@artisanstreet/passwords/project"
   import type { Desk } from "./desk.svelte.ts"
-  import { download, read_file } from "./storage.ts"
+  import { read_file } from "./storage.ts"
   import { Page } from "./navigation.ts"
   import Button from "./ui/button.svelte"
   import Section from "./ui/section.svelte"
@@ -35,7 +35,7 @@
     desk.list(format === "passwords" ? "All items" : "Project secrets")
     desk.notify("Imported " + count + (count === 1 ? " item" : " items"))
   })
-  const save = (name: string, value: string) => desk.handle(download(name, new Blob([value],{type:"application/json"})))
+  const save = (name: string, value: string) => desk.handle(desk.download(name, new Blob([value],{type:"application/json"})))
 </script>
 
 {#if writer && local}

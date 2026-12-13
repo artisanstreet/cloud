@@ -53,7 +53,7 @@
 
 <svelte:window onkeydown={shortcuts} />
 <div class="shell" class:menu={desk.menu}>
-  <Outline radius={20} />
+  <Outline responsive radius={20} />
   <Rail {desk} />
   <Frame>
     {#snippet heading()}

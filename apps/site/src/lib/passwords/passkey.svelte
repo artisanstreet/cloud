@@ -5,7 +5,7 @@
   import { type Ceremony, register, matches, authenticate } from "@artisanstreet/passwords/passkey"
   import type { Desk } from "./desk.svelte.ts"
   import type { Passkeys } from "./platform.ts"
-  import Outline from "../landing/outline.svelte"
+  import Prompt from "./ui/prompt.svelte"
   import Field from "./ui/field.svelte"
   import Section from "./ui/section.svelte"
   import Button from "./ui/button.svelte"
@@ -49,9 +49,7 @@
   })
 </script>
 
-<main>
-  <Outline radius={20} />
-  <h1>{request._tag === "Create" ? "Save a passkey" : "Sign in with a passkey"}</h1>
+<Prompt title={request._tag === "Create" ? "Save a passkey" : "Sign in with a passkey"}>
   <Section title={request.site}>
     <div class="form">
       {#if choices.length}
@@ -75,8 +73,4 @@
       </div>
     </div>
   </Section>
-</main>
-
-<style>
-  main { display: flex; flex-direction: column; gap: 16px; width: min(560px, 100% - 24px); padding: 20px; border-radius: 20px; background: var(--bg); box-shadow: var(--overlay); position: relative; overflow-wrap: anywhere; }
-</style>
+</Prompt>

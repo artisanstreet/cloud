@@ -3,6 +3,7 @@
   import type { Platform } from "./platform.ts"
   import { Desk } from "./desk.svelte.ts"
   import Gate from "./gate.svelte"
+  import Autofill from "./autofill.svelte"
   import Passkey from "./passkey.svelte"
   import Workspace from "./workspace.svelte"
   import "../landing/editor.css"
@@ -26,7 +27,9 @@
 <svelte:document onvisibilitychange={desk.tick} />
 
 <div class="landing passwords" class:dark={desk.dark}>
-  {#if desk.current && desk.ceremony && platform.passkeys}
+  {#if desk.current && desk.application && platform.device}
+    <Autofill {desk} session={desk.current} application={desk.application} device={platform.device} />
+  {:else if desk.current && desk.ceremony && platform.passkeys}
     <Passkey {desk} transaction={desk.ceremony} service={platform.passkeys} />
   {:else if desk.current}
     <Workspace {desk} session={desk.current} />
