@@ -28,6 +28,14 @@ Byte strings use unpadded base64url unless noted. Text is UTF-8. Ordered arrays 
 3. [AES-256-GCM](https://csrc.nist.gov/pubs/sp/800/38/d/final) encrypts the seed with additional data `artisan-passwords-v1/unlock/<profile ID>`. All GCM records encode the fresh random 12-byte nonce, ciphertext and 16-byte authentication tag in that order. A passphrase change reseals the local seed. Old backups keep their original unlock secret.
 4. The recovery key is the seed plus the first three bytes of its SHA-256 digest in unpadded base32, with an `AST1-` prefix. The checksum catches typing errors. Possession is equivalent to possession of the identity. The key cannot reconstruct lost ciphertext.
 
+## Password generation
+
+The vault accepts new passphrases between 15 and 1,024 Unicode code points, with at least 15 after trimming edge whitespace. The minimum follows the single-factor length recommendation in [NIST SP 800-63B](https://pages.nist.gov/800-63-4/sp800-63b.html#passwordver). Unlock uses the original UTF-8 input, including whitespace. This preserves existing passwords and backups. The local report treats short passwords as a prompt to review the account, since it cannot know what factors the account requires.
+
+The optional word generator samples independently with replacement using the platform cryptographic random number generator. Rejection sampling discards the incomplete range of 16-bit values before taking a remainder. The eight-word default for a vault has about 103 bits of selection entropy before any user edits. The website generator can also create six to twelve words separated by a space, period or underscore.
+
+[Joseph Bonneau and the Electronic Frontier Foundation](https://www.eff.org/dice) published the [EFF large wordlist](https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The bundled [list](../packages/passwords/src/words.ts) removes the dice numbers and changes the layout. The 7,776 words and their order are unchanged. The SHA-256 digest of the source file is `addd35536511597a02fa0a9ff1e5284677b8883b83e986e43f15a3db996b903e`.
+
 ## Vault records
 
 Every revision gets an independent random 32-byte content key. The owner signs the access record, including vault ID, epoch, policy, approved grant descriptors and ordered member IDs and roles. The revision writer signs the certificate, access record, revision, writer ID, per-member key envelopes, ciphertext digest and project releases. Clients check identities, roles and both signatures. Only owners change membership, policy and project grants. Accept a shared vault only after comparing the owner's profile ID through a trusted channel.

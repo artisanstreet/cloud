@@ -201,10 +201,14 @@ const access_key = (password: string, salt: string) =>
     catch: () => new Unavailable({ message: "This device needs more memory to unlock Passwords." }),
   });
 
+export const check_passphrase = (password: string) =>
+  Array.from(password.trim()).length < 15 || Array.from(password).length > 1024
+    ? invalid("Choose a passphrase between 15 and 1,024 characters.")
+    : Effect.void;
+
 export const lock = (user: Identity, password: string) =>
   Effect.gen(function* () {
-    if (password.trim().length < 12 || password.length > 1024)
-      return yield* invalid("Choose a passphrase between 12 and 1,024 characters.");
+    yield* check_passphrase(password);
     const salt = yield* Effect.sync(() => base64.encode(random(16)));
     const local = yield* access_key(password, salt);
     const owner = user.profile.id;

@@ -10,6 +10,7 @@
   import Button from "./ui/button.svelte"
   import Field from "./ui/field.svelte"
   import Install from "./install.svelte"
+  import Passphrase from "./passphrase.svelte"
   import Section from "./ui/section.svelte"
   import Row from "./ui/row.svelte"
 
@@ -185,8 +186,7 @@
         {/if}
         <Field label="Current passphrase"><input type="password" autocomplete="current-password" bind:value={password} /></Field>
         {#if prompt === "password"}
-          <Field label="New passphrase"><input type="password" autocomplete="new-password" bind:value={replacement} maxlength="1024" /></Field>
-          <Field label="Confirm passphrase"><input type="password" autocomplete="new-password" bind:value={repeated} maxlength="1024" /></Field>
+          <Passphrase {desk} label="New passphrase" bind:password={replacement} bind:confirm={repeated} />
           <p class="note">This changes how you unlock this device. Existing backups still use the old passphrase.</p>
         {/if}
         <div class="actions">

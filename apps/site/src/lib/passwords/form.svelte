@@ -1,7 +1,7 @@
 <script lang="ts" effect>
   import { untrack } from "svelte"
   import { Effect, Schema } from "effect"
-  import { Change, generate, strong, origin, type Entry } from "@artisanstreet/passwords"
+  import { Change, generate, passphrase, strong, origin, type Entry, type Separator } from "@artisanstreet/passwords"
   import type { Desk } from "./desk.svelte.ts"
   import { draft, contacts, contact_names, to_fields } from "./draft.ts"
   import { Page, type Kind, kinds, filter } from "./navigation.ts"
@@ -17,9 +17,12 @@
   let visible = $state(false)
   let settings = $state(false)
   let recipe = $state({ ...strong })
+  let mode = $state<"characters" | "words">("characters")
+  let words = $state(6)
+  let separator = $state<Separator>(" ")
   const back = () => entry ? Page.Item({id:entry.id}) : Page.List()
   const create_password = Effect.gen(function* () {
-    form.password = yield* generate(recipe)
+    form.password = yield* (mode === "words" ? passphrase(words, separator) : generate(recipe))
     visible = true
   })
   const attach = (event: Event) => desk.handle(Effect.gen(function* () {
@@ -81,12 +84,31 @@
         <Button icon="settings" aria-label="Generator options" tone="quiet" aria-expanded={settings} onclick={() => settings = !settings} />
       </div>
       {#if settings}
-        <Field label="Length"><input type="number" min="8" max="128" bind:value={recipe.length} /></Field>
-        <div class="controls">
-          <label class="check"><input type="checkbox" bind:checked={recipe.uppercase} />Uppercase</label>
-          <label class="check"><input type="checkbox" bind:checked={recipe.numbers} />Numbers</label>
-          <label class="check"><input type="checkbox" bind:checked={recipe.symbols} />Symbols</label>
-        </div>
+        <Field label="Generator">
+          <select bind:value={mode}>
+            <option value="characters">Random characters</option>
+            <option value="words">Random words</option>
+          </select>
+        </Field>
+        {#if mode === "words"}
+          <div class="controls">
+            <Field label="Words"><input type="number" min="6" max="12" bind:value={words} /></Field>
+            <Field label="Separator">
+              <select bind:value={separator}>
+                <option value=" ">Space</option>
+                <option value=".">Period</option>
+                <option value="_">Underscore</option>
+              </select>
+            </Field>
+          </div>
+        {:else}
+          <Field label="Length"><input type="number" min="8" max="128" bind:value={recipe.length} /></Field>
+          <div class="controls">
+            <label class="check"><input type="checkbox" bind:checked={recipe.uppercase} />Uppercase</label>
+            <label class="check"><input type="checkbox" bind:checked={recipe.numbers} />Numbers</label>
+            <label class="check"><input type="checkbox" bind:checked={recipe.symbols} />Symbols</label>
+          </div>
+        {/if}
       {/if}
       {#if form.authenticator}
         <Row title="Verification codes" detail="Remove phone verification from the item before changing its website or username." />

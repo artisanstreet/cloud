@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import { invalid } from "./error.ts";
+import { words } from "./words.ts";
 
 const lower = "abcdefghijkmnopqrstuvwxyz";
 const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -14,12 +15,23 @@ export interface Recipe {
 export const strong: Recipe = { length: 24, uppercase: true, numbers: true, symbols: true };
 
 const choose = (count: number) => {
-  const limit = 256 - (256 % count);
-  const value = new Uint8Array(1);
+  const limit = 65536 - (65536 % count);
+  const value = new Uint16Array(1);
   do crypto.getRandomValues(value);
   while (value[0]! >= limit);
   return value[0]! % count;
 };
+
+export type Separator = " " | "." | "_";
+
+export const passphrase = (length = 8, separator: Separator = " ") =>
+  Effect.gen(function* () {
+    if (!Number.isInteger(length) || length < 6 || length > 12)
+      return yield* invalid("Use between 6 and 12 words.");
+    return yield* Effect.sync(() =>
+      Array.from({ length }, () => words[choose(words.length)]!).join(separator),
+    );
+  });
 
 export const generate = (recipe: Recipe = strong) =>
   Effect.gen(function* () {

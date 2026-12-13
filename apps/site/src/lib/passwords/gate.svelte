@@ -8,6 +8,7 @@
   import Outline from "../landing/outline.svelte"
   import Qr from "../settings/qr.svelte"
   import Install from "./install.svelte"
+  import Passphrase from "./passphrase.svelte"
   import Section from "./ui/section.svelte"
   import Button from "./ui/button.svelte"
   import Field from "./ui/field.svelte"
@@ -27,7 +28,7 @@
   const existing = $derived(desk.account?.profile_id)
   const check = (password: string, confirm: string) => Effect.gen(function* () {
     if (password !== confirm) return yield* invalid("The passphrases don’t match.")
-    if (password.trim().length < 12) return yield* invalid("Use at least 12 characters for your passphrase.")
+    yield* Crypto.check_passphrase(password)
   })
   const navigate = (next: Step) => {
     desk.error = ""
@@ -192,13 +193,9 @@
           <Field label="Recovery key"><input type="password" autocomplete="off" placeholder="AST1-…" bind:value={code} /></Field>
         {/if}
         {#if step !== "start" && (step !== "backup" || code)}
-          <p class="note">Choose a passphrase with at least 12 characters to unlock Passwords on this device.</p>
-        {/if}
-        <Field label={step === "recover" || (step === "backup" && code) ? "New passphrase" : "Passphrase"}>
-          <input type="password" autocomplete={step === "start" ? "current-password" : "new-password"} bind:value={password} maxlength="1024" />
-        </Field>
-        {#if step !== "start" && (step !== "backup" || code)}
-          <Field label="Confirm passphrase"><input type="password" autocomplete="new-password" bind:value={confirm} maxlength="1024" /></Field>
+          <Passphrase {desk} label={step === "recover" || step === "backup" ? "New passphrase" : "Passphrase"} bind:password bind:confirm />
+        {:else}
+          <Field label="Passphrase"><input type="password" autocomplete="current-password" bind:value={password} maxlength="2048" /></Field>
         {/if}
         {#if step === "create" && desk.account && !existing}
           <label class="check"><input type="checkbox" bind:checked={sync} />Sync with {desk.account.email}</label>
