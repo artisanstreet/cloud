@@ -23,9 +23,15 @@ class Biometrics(private val host: FragmentActivity, private val factor: Boolean
     val supported get() = BiometricManager.from(host).canAuthenticate(strength) == BiometricManager.BIOMETRIC_SUCCESS
     val enrolled get() = storage.contains(alias) && keys.containsAlias(alias)
 
+    private fun store(value: String?) {
+        val update = storage.edit()
+        if (value == null) update.remove(alias) else update.putString(alias, value)
+        check(update.commit())
+    }
+
     fun remove() {
         keys.deleteEntry(alias)
-        check(storage.edit().remove(alias).commit())
+        store(null)
     }
 
     private fun generate(): SecretKey {
@@ -82,9 +88,10 @@ class Biometrics(private val host: FragmentActivity, private val factor: Boolean
                         plaintext.toString(Charsets.UTF_8).also { plaintext.fill(0) }
                     } else {
                         val plaintext = requireNotNull(value).toByteArray()
-                        val sealed = verified.iv + verified.doFinal(plaintext)
-                        plaintext.fill(0)
-                        check(storage.edit().putString(alias, Base64.encodeToString(sealed, Base64.NO_WRAP)).commit())
+                        val sealed = runCatching { verified.iv + verified.doFinal(plaintext) }
+                            .also { plaintext.fill(0) }
+                            .getOrThrow()
+                        store(Base64.encodeToString(sealed, Base64.NO_WRAP))
                         "saved"
                     }
                 }.getOrNull())

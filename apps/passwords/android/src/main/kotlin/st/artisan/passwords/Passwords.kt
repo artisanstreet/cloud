@@ -188,20 +188,21 @@ open class Passwords : FragmentActivity() {
                 return true
             }
         }
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            WebViewCompat.addWebMessageListener(browser,"ArtisanPasswords",setOf(local)) { _, message, origin, main, reply ->
+                if (!main || origin.toString() != local) return@addWebMessageListener
+                val json = runCatching { JSONObject(message.data ?: "") }.getOrNull() ?: return@addWebMessageListener
+                val id = json.optString("id")
+                if (!id.matches(Regex("[a-f0-9-]{36}"))) return@addWebMessageListener
+                val done: (Any?) -> Unit = { value ->
+                    if (!isDestroyed && WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))
+                        reply.postMessage(JSONObject().put("id",id).put("result",value ?: JSONObject.NULL).toString())
+                }
+                runCatching { handle(json.getString("action"), json.getJSONObject("payload"), done) }.onFailure { done(null) }
+            }
+        } else {
             finish()
             return
-        }
-        WebViewCompat.addWebMessageListener(browser,"ArtisanPasswords",setOf(local)) { _, message, origin, main, reply ->
-            if (!main || origin.toString() != local) return@addWebMessageListener
-            val json = runCatching { JSONObject(message.data ?: "") }.getOrNull() ?: return@addWebMessageListener
-            val id = json.optString("id")
-            if (!id.matches(Regex("[a-f0-9-]{36}"))) return@addWebMessageListener
-            val done: (Any?) -> Unit = { value ->
-                if (!isDestroyed && WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))
-                    reply.postMessage(JSONObject().put("id",id).put("result",value ?: JSONObject.NULL).toString())
-            }
-            runCatching { handle(json.getString("action"), json.getJSONObject("payload"), done) }.onFailure { done(null) }
         }
         frame = FrameLayout(this).apply {
             addView(browser)
