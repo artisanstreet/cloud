@@ -43,6 +43,7 @@
   })
   const chosen = $derived(accounts.find(value=>value.id===account) ?? (accounts.length===1 ? accounts[0] : undefined))
   let uploaded = $state.raw<readonly Secret[]>([])
+  const direct=$derived(!!desk.platform.popup && request?.intent._tag==="Website" && request.intent.action==="login" && !request.intent.proof && !remember && !codes)
   let proposed=$state.raw<Local|null>(null)
   const isolated=$derived(!!proposed && proposed.packet.access.vault===selected)
   const local = $derived(isolated ? proposed:desk.vaults.find(vault => vault.packet.access.vault === selected))
@@ -53,6 +54,8 @@
     if (!connection) return yield* denied("Connect to Artisan Street to review this request.")
     const next = yield* lookup(desk.platform.api,connection,text)
     const intent = next.intent
+    if (desk.platform.popup && (intent._tag!=="Website" || desk.website!==intent.site))
+      return yield* denied("Review only website requests for this tab. Open Passwords in a full window for other requests.")
     if (intent._tag==="Website" && desk.platform.agents){
       desk.tickets=yield* desk.platform.agents.list
       account=""
@@ -96,7 +99,8 @@
     const reviewed = local?.packet.signature
     const target = selected
     const duration = ongoing ? minutes : 0
-    yield* desk.confirm(password,biometric)
+    const consent={credentials:remember,factors:codes}
+    if(!direct) yield* desk.confirm(password,biometric)
     password = ""
     yield* desk.refresh()
     if (desk.current?.preferences.connection?.device !== link.device || request !== pending || desk.page._tag !== "Request") return
@@ -123,7 +127,7 @@
       const current=desk.current
       const confirmed=yield* lookup(remote,link,exchange.id)
       if(desk.current!==current || confirmed.exchange.id!==pending.exchange.id)return yield* denied("The request changed. Review it again.")
-      const {ticket,prior}=yield* agents.fill(pending,choice.scope,{credentials:remember && choice.policy==="Always",factors:codes && choice.code==="Always"})
+      const {ticket,prior}=yield* agents.fill(pending,choice.scope,{credentials:consent.credentials && choice.policy==="Always",factors:consent.factors && choice.code==="Always"})
       if(desk.current!==current)return
       desk.selected.id = choice.scope.access.vault
       yield* desk.update(activity(pending,choice.entry,prior,ticket))
@@ -190,6 +194,9 @@
     {:else if intent._tag === "Website"}
       <Row icon="bot-id" title={intent.agent} detail={intent.thread} />
       <Row icon="world" title={intent.site} detail={intent.action==="login" ? "Fill login" : "Fill verification code only"} />
+      {#if accounts.length===1 && chosen}
+        <Row icon="key" title={chosen.entry.fields.title} detail={description(chosen.entry.fields.content)+" · "+chosen.vault.vault.name} />
+      {/if}
       <div class="form">
         {#if !desk.platform.popup || desk.website !== intent.site}
           <p class="note">Open Artisan Passwords from the Chrome toolbar on this exact website. Choose Review agent request and paste this code.</p>
@@ -198,25 +205,33 @@
         {:else if !accounts.length}
           <p class="note">{intent.action==="factor" || intent.proof ? "This request needs the same tab and account as the recent sign-in. Ask the agent to start a fresh login if the session has ended." : "No matching login allows this request. Check the website, saved credentials and agent permissions. Agent fills require a vault you can edit."}</p>
         {:else}
-          <Field label="Account">
-            <select bind:value={account} disabled={desk.busy} onchange={()=>{remember=codes=false}}>
-              {#if accounts.length !== 1}<option value="">Choose a login</option>{/if}
-              {#each accounts as choice (choice.id)}
-                <option value={choice.id}>{choice.entry.fields.title} · {description(choice.entry.fields.content)} · {choice.vault.vault.name}</option>
-              {/each}
-            </select>
-          </Field>
-          <p class="note">Passwords will fill this tab. The agent receives a receipt. A person or agent that controls the page may read the filled fields. The requester supplied its name and thread.</p>
+          {#if accounts.length>1}
+            <Field label="Account">
+              <select bind:value={account} disabled={desk.busy} onchange={()=>{remember=codes=false}}>
+                <option value="">Choose a login</option>
+                {#each accounts as choice (choice.id)}
+                  <option value={choice.id}>{choice.entry.fields.title} · {description(choice.entry.fields.content)} · {choice.vault.vault.name}</option>
+                {/each}
+              </select>
+            </Field>
+          {/if}
+          <p class="note">The requester supplied the name and thread. Anyone controlling this tab can read filled fields.</p>
           {#if intent.action==="login" && !intent.proof}
             {#if chosen?.policy==="Always"}
-              <label class="check"><input type="checkbox" disabled={desk.busy} bind:checked={remember} />Allow login fills in this tab for 15 minutes or until Passwords locks.</label>
+              <label class="check"><input type="checkbox" disabled={desk.busy} bind:checked={remember} />Allow logins here for 15 minutes or until lock.</label>
             {/if}
             {#if chosen?.code==="Always"}
               <label class="check"><input type="checkbox" disabled={desk.busy} bind:checked={codes} />Allow one verification code within five minutes of each approved login in this tab.</label>
             {:else if chosen?.code==="Ask"}
-              <p class="note">Each verification code needs separate approval in this tab.</p>
+              <p class="note">Approve verification codes separately.</p>
             {/if}
           {/if}
+        {/if}
+        {#if direct}
+          <div class="actions">
+            <Button disabled={desk.busy} onclick={yield* decide(false)}>Decline</Button>
+            <Button tone="horizon" disabled={desk.busy || blocked} onclick={yield* decide(true)}>Approve fill</Button>
+          </div>
         {/if}
       </div>
     {:else}
@@ -259,6 +274,7 @@
       {/if}
     {/if}
   </Section>
+  {#if !direct}
   <Section title="Confirm access">
     <div class="form">
       {#if !biometric_only}<Field label="Passphrase"><input type="password" autocomplete="current-password" bind:value={password} /></Field>{/if}
@@ -275,4 +291,5 @@
       </div>
     </div>
   </Section>
+  {/if}
 {/if}

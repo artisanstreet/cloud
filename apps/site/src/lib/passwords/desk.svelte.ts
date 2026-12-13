@@ -36,7 +36,7 @@ import {
   changed,
 } from "@artisanstreet/passwords/session";
 import type { Platform, SiteFields } from "./platform.ts";
-import { waiting_for_approval } from "@artisanstreet/passwords/agent";
+import { first_login, waiting_for_approval } from "@artisanstreet/passwords/agent";
 import * as Phone from "@artisanstreet/passwords/unlock";
 import { copy, read, read_unlock, save_unlock, store, download } from "./storage.ts";
 import { Page, type Category } from "./navigation.ts";
@@ -504,7 +504,21 @@ export class Desk {
           yield* this.persist(latest, false);
       }
       if (this.generation !== this.started) return;
-      const request = reference_from(window.location.hash) ?? this.deferred;
+      const popup = this.platform.popup;
+      const site = this.website;
+      const handoff =
+        popup && site && latest.preferences.connection
+          ? yield* popup.reference(site).pipe(
+              Effect.flatMap((reference) =>
+                reference
+                  ? first_login(this.platform.api, latest, site, reference)
+                  : Effect.succeed(null),
+              ),
+              Effect.orElseSucceed(() => null),
+            )
+          : null;
+      if (this.generation !== this.started) return;
+      const request = popup ? handoff : (reference_from(window.location.hash) ?? this.deferred);
       if (request) this.go(Page.Request({ reference: request }));
       else if (
         !latest.preferences.connection &&

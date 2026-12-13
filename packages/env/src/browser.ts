@@ -1,6 +1,12 @@
 import { Effect } from "effect";
 import { invalid, origin } from "@artisanstreet/passwords";
-import { type Agent, type Use, request_fill, collect } from "@artisanstreet/passwords/agent";
+import {
+  type Agent,
+  type Use,
+  request_fill,
+  handoff_link,
+  collect,
+} from "@artisanstreet/passwords/agent";
 import type { Pending } from "@artisanstreet/passwords/exchange";
 import { endpoints } from "./workspace.ts";
 
@@ -34,6 +40,15 @@ export const request = (input: Request) =>
         "Open Artisan Passwords on the same Chrome tab to approve the verification code. Use browser_result with request " +
         id +
         "."
+      );
+    const handoff = handoff_link(input.site, id);
+    if (!channel?.credentials && input.action === "login" && handoff)
+      return (
+        "Open the following sign-in page in Chrome. Ask the user to click Artisan Passwords in that tab and review the fill. The link expires in five minutes.\n" +
+        handoff +
+        "\nIf the page removes the link fragment, choose Review agent request and paste " +
+        id +
+        ". Use browser_result to check approval."
       );
     return channel?.credentials || input.action === "factor"
       ? "Sent to the approved tab. Check browser_result with request " +

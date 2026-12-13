@@ -104,7 +104,7 @@ export const serve = Effect.gen(function* () {
     "browser_result",
     {
       description:
-        "Check a browser request for a completion receipt. No password or verification code is returned.",
+        "Check a browser request for a completion receipt. While waiting, poll again before requesting another login or verification code. No secret is returned.",
       inputSchema: { request: z.string().regex(/^[a-zA-Z0-9_-]{43}$/) },
     },
     (input, extra) => run(result(input.request), extra.signal),

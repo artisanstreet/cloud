@@ -84,6 +84,34 @@ const proof = (action: Action, recipient: string, hash: string, secret: string) 
   return base64.encode(hmac(sha256, base64.decode(secret), utf8(message)));
 };
 
+const handoff_prefix = "#artisan-passwords=";
+export const handoff_link = (page: string, id: string) => {
+  const url = URL.parse(page);
+  if (!url || !origin(page) || url.search || url.hash || !Schema.is(fingerprint)(id)) return null;
+  url.hash = handoff_prefix + id;
+  return url.href;
+};
+
+export const handoff_reference = (page: string) => {
+  const url = URL.parse(page);
+  if (!url || !origin(page) || !url.hash.startsWith(handoff_prefix)) return null;
+  const id = url.hash.slice(handoff_prefix.length);
+  return Schema.is(fingerprint)(id) ? id : null;
+};
+
+export const first_login = (remote: Api, session: Session, site: string, reference: string) =>
+  Effect.gen(function* () {
+    const link = session.preferences.connection;
+    if (!link || !Schema.is(fingerprint)(reference)) return null;
+    const { intent } = yield* lookup(remote, link, reference);
+    return intent._tag === "Website" &&
+      intent.action === "login" &&
+      intent.site === site &&
+      !intent.proof
+      ? reference
+      : null;
+  });
+
 export const request_fill = (remote: Api, action: Action, existing?: Agent) =>
   Effect.gen(function* () {
     if (origin(action.site) !== action.site)

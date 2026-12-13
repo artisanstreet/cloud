@@ -12,6 +12,7 @@ export interface Browser {
   readonly inspect: (page: string) => Operation<SiteFields | null>;
   readonly details: (page: string, content: Content) => Operation<void>;
   readonly page: Operation<string | null>;
+  readonly reference: (site: string) => Operation<string | null>;
   readonly sync: Operation<void>;
   readonly expand: Operation<void>;
   readonly fill: (page: string, entry: Entry, action: "login" | "factor") => Operation<void>;

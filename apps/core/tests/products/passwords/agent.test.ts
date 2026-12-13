@@ -12,6 +12,9 @@ import {
   new_entry,
 } from "@artisanstreet/passwords";
 import {
+  first_login,
+  handoff_link,
+  handoff_reference,
   request_fill,
   collect,
   complete,
@@ -21,6 +24,7 @@ import {
   advance,
   activity,
 } from "@artisanstreet/passwords/agent";
+import { initial_session } from "@artisanstreet/passwords/session";
 import { lookup } from "@artisanstreet/passwords/exchange";
 import { setup_rig, signup } from "../../helpers/http.ts";
 
@@ -64,6 +68,20 @@ it("scopes a paired browser channel to one item, site, action, thread and lifeti
       });
       const pending = yield* request_fill(client, action);
       const first = yield* lookup(client, device, pending.exchange.id);
+      const id = pending.exchange.id;
+      const session = initial_session(
+        user,
+        yield* Crypto.lock(user, "a local example passphrase"),
+        device,
+      );
+      const link = handoff_link(action.site + "/login", id)!;
+      expect(handoff_reference(link)).toBe(id);
+      expect(handoff_reference(link + ".unexpected")).toBeNull();
+      expect(handoff_link(action.site + "/login?return=private", id)).toBeNull();
+      expect(handoff_link(action.site + "/#route", id)).toBeNull();
+      expect(handoff_link("http://example.org/login", id)).toBeNull();
+      expect(yield* first_login(client, session, action.site, id)).toBe(id);
+      expect(yield* first_login(client, session, "https://other.example.org", id)).toBeNull();
       const now = Date.now();
       const basis = {
         entry,
@@ -90,6 +108,7 @@ it("scopes a paired browser channel to one item, site, action, thread and lifeti
       yield* client.decide(device, first.exchange.id, yield* complete(first, ticket));
       const existing = yield* collect(client, pending);
       const repeated = yield* request_fill(client, action, existing!);
+      expect(yield* first_login(client, session, action.site, repeated.exchange.id)).toBeNull();
       const waiting = yield* client.waiting(device, existing!.recipient);
       expect(waiting).toEqual([{ id: repeated.exchange.id }]);
       const request = yield* lookup(client, device, waiting[0]!.id);
@@ -122,6 +141,9 @@ it("scopes a paired browser channel to one item, site, action, thread and lifeti
         );
       }
       const pending_factor = yield* request_fill(client, factor, existing!);
+      expect(
+        yield* first_login(client, session, action.site, pending_factor.exchange.id),
+      ).toBeNull();
       const otp = yield* lookup(client, device, pending_factor.exchange.id);
       expect(follows(ticket, otp, scope, now)).toBe(true);
       expect(follows(ticket, otp, { ...scope, tab: 20 }, now)).toBe(false);
