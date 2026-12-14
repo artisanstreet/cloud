@@ -1,11 +1,11 @@
 <script lang="ts">
   import { Effect } from "effect";
   import { onMount } from "svelte";
-  import editor_mac from "../lib/assets/editor-mac.webp";
   import { editor_download, windows_x64 } from "../lib/landing/download.ts";
   import "../lib/landing/editor.css";
   import Outline from "../lib/landing/outline.svelte";
   import Header from "../lib/landing/header.svelte";
+  import Showcase from "../lib/landing/showcase.svelte";
   import type { PageProps } from "./$types";
 
   let { data }: PageProps = $props();
@@ -47,13 +47,7 @@
     </div>
     <div class="showcase">
       <div class="preview">
-        <img
-          src={editor_mac}
-          alt="Artisan Editor on macOS showing a conversation about fuzzy file search and a Rust code sample"
-          width="2700"
-          height="1800"
-          fetchpriority="high"
-        />
+        <Showcase {dark} />
         <Outline radius={18.4} />
       </div>
     </div>
@@ -94,13 +88,6 @@
     border-radius: 18.4px;
     background: var(--bg);
     box-shadow: var(--cast-float);
-  }
-
-  .preview img {
-    display: block;
-    width: 100%;
-    height: auto;
-    border-radius: 14.4px;
   }
 
   .intro {
