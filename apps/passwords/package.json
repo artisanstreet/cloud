@@ -5,10 +5,11 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "build": "vp build && vp build --mode extension",
-    "android": "vp build && gradle -p android assembleDebug",
-    "android:preview": "vp build && gradle -p android assemblePreview",
-    "android:bundle": "vp build && gradle -p android bundleRelease",
+    "build:client": "pnpm --filter @artisanstreet/site run sync && vp build",
+    "build": "pnpm run build:client && vp build --mode extension",
+    "android": "pnpm run build:client && gradle -p android assembleDebug",
+    "android:preview": "pnpm run build:client && gradle -p android assemblePreview",
+    "android:bundle": "pnpm run build:client && gradle -p android bundleRelease",
     "dev": "vp dev",
     "typecheck": "tsrs --noEmit",
     "test": "vp test run"
