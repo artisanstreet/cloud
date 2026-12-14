@@ -55,6 +55,40 @@ export interface Memory {
   readonly observe: (close: () => void, activity: (time: number) => void) => () => void;
 }
 
+export interface SuggestionSettings {
+  readonly enabled: boolean;
+  readonly notify: boolean;
+  readonly excluded: readonly string[];
+  readonly vault: string | null;
+  readonly offered: boolean;
+  readonly sync_access: boolean;
+}
+
+export interface SaveOffer {
+  readonly id: string;
+  readonly origin: string;
+  readonly username: string;
+  readonly vault: string;
+  readonly update: boolean;
+  readonly shared: boolean;
+  readonly expires: number;
+}
+
+export interface Suggestions {
+  readonly clear_device: Operation<void>;
+  readonly settings: (user: Crypto.Identity) => Operation<SuggestionSettings>;
+  readonly configure: (
+    user: Crypto.Identity,
+    settings: SuggestionSettings,
+  ) => Operation<SuggestionSettings>;
+  readonly private_vaults: (session: Session) => readonly { id: string; name: string }[];
+  readonly review: (session: Session) => Operation<SaveOffer | null>;
+  readonly decide: (id: string, action: "save" | "dismiss" | "never") => Operation<string>;
+  readonly open_settings: Operation<void>;
+  readonly restore_access: Operation<void>;
+  readonly observe: (refresh: (changed: boolean) => void) => () => void;
+}
+
 export interface Passkeys {
   readonly start: (site: string) => Operation<void>;
   readonly request: (id: number) => Operation<import("@artisanstreet/passwords/passkey").Ceremony>;
@@ -98,6 +132,7 @@ export interface Device {
 }
 
 export interface Platform {
+  readonly suggestions?: Suggestions;
   readonly device?: Device;
   readonly passkeys?: Passkeys;
   readonly agents?: Agents;

@@ -24,7 +24,7 @@ import { memory, current, storage } from "./session.ts";
 import { all, remove, automatic } from "./agents.ts";
 import { active } from "./browser.ts";
 
-const remote = api(
+export const remote = api(
   import.meta.env.VITE_CORE_API_URL ?? "https://api.artisan.st",
   fetch.bind(globalThis),
 );
