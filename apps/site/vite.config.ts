@@ -19,6 +19,7 @@ export default defineConfig({
   plugins: [
     ...effect(),
     sveltekit({
+      serviceWorker: { register: false },
       csp: {
         mode: "auto",
         directives: csp_directives,

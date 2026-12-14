@@ -1,5 +1,7 @@
 <script lang="ts" effect>
   import { Effect, Option } from "effect";
+  import { type SecondFactor } from "@artisanstreet/core-client"
+  import Phone from "../../../../lib/auth/sign-in/phone.svelte"
   import { page } from "$app/state";
   import type { CoreFailure } from "@artisanstreet/core-client";
   import { friendly_error } from "../../../../lib/auth/sign-in/messages.ts";
@@ -28,6 +30,7 @@
   import Well from "../../../../lib/auth/shell/well.svelte";
 
   let code = $state("");
+  let phone = $state(false);
   let use_recovery = $state(false);
   let name = $state("");
 
@@ -53,8 +56,10 @@
     Landing.$match({
       Enter: ({ destination }) => left(destination),
       Back: ({ problem }) => provider_back(pending, problem),
-      SecondFactor: () =>
-        Effect.succeed(Callback.SecondFactor({ pending, error: Option.none(), verifying: false })),
+      SecondFactor: (challenge) => Effect.sync(()=>{
+        phone=!!challenge.phone
+        return Callback.SecondFactor({pending,error:Option.none(),verifying:false})
+      }),
       Signup: ({ profile }) =>
         Effect.sync(() => {
           name = profile.display_name;
@@ -80,10 +85,10 @@
   const code_problem = (failure: CoreFailure) =>
     failure._tag === "ApiFailure" && failure.status === 403 ? rejected_message(kind) : friendly_error(failure);
 
-  const verify = (pending: PendingFlow) =>
+  const verify = (pending: PendingFlow,factor=second_factor(use_recovery,code)) =>
     Effect.gen(function* () {
       view = Callback.SecondFactor({ pending, error: Option.none(), verifying: true });
-      yield* finish_second_factor(pending, second_factor(use_recovery, code));
+      yield* finish_second_factor(pending, factor);
     }).pipe(
       Effect.catch((failure) =>
         Effect.sync(() => {
@@ -103,6 +108,10 @@
         }),
       ),
     );
+
+  const finish_phone=(factor:SecondFactor)=>Effect.suspend(()=>
+    Callback.$is("SecondFactor")(view) && !view.verifying?verify(view.pending,factor):Effect.void
+  )
 
   const submit_code = Effect.suspend(() =>
     Callback.$is("SecondFactor")(view) && !view.verifying ? verify(view.pending) : Effect.void,
@@ -128,6 +137,8 @@
 <AuthCard>
   {#if Callback.$is("Working")(view)}
     <Heading title="Signing you in" text="Finishing up with your provider." working />
+  {:else if Callback.$is("SecondFactor")(view) && phone}
+    <Phone id={view.pending.flow_id} secret={view.pending.flow_secret} submit={finish_phone} busy={view.verifying} problem={Option.isSome(view.error)} />
   {:else if Callback.$is("SecondFactor")(view)}
     <Heading
       title="Two-step verification"

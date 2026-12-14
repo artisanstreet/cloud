@@ -25,7 +25,7 @@ export const grant_desktop_code = (principal: SessionPrincipal, challenge: strin
     const totp_verified = principal.totp_verified_at !== null;
     yield* Effect.when(
       Effect.fail(forbidden("second factor required")),
-      () => principal.totp_enrolled && !totp_verified,
+      () => (principal.totp_enrolled || principal.phone_enrolled) && !totp_verified,
     );
     yield* check_budget(`desktop:account:${principal.account_id}`, RATE_WINDOW_SECONDS, 30, now_ms);
     const code = base64url_encode(random_bytes(32));

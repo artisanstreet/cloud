@@ -1,3 +1,4 @@
+import { router as passwords_router } from "../products/passwords/router.ts";
 import { Effect } from "effect";
 import * as HttpRouter from "@effect/platform/HttpRouter";
 import { router as meta_router } from "../handlers/meta.ts";
@@ -26,6 +27,7 @@ export const base_router = HttpRouter.empty.pipe(
   HttpRouter.concat(account_router),
   HttpRouter.concat(sign_in_router),
   HttpRouter.concat(profile_router),
+  HttpRouter.concat(passwords_router),
 );
 
 export const compiled_app = Effect.runSync(HttpRouter.toHttpApp(base_router));

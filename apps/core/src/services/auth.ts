@@ -1,3 +1,5 @@
+import * as Phone from "./phone.ts";
+import unverified from "../db/queries/phone/unverified.sql";
 import { Effect, Either } from "effect";
 import { createTOTPKeyURI as create_totp_key_uri, verifyHOTP as verify_hotp } from "@oslojs/otp";
 import { base64url_encode, decrypt_with_key, encrypt_with_key, random_bytes, sha256_hex } from "../crypto.ts";
@@ -49,6 +51,7 @@ export interface SessionPrincipal {
   readonly avatar_url: string | null;
   readonly plan: PlanTier;
   readonly totp_enrolled: boolean;
+  readonly phone_enrolled: boolean;
   readonly totp_verified_at: string | null;
   readonly token_hash: string;
 }
@@ -60,14 +63,7 @@ export function new_session_token(): string {
   return `${SESSION_TOKEN_PREFIX}${base64url_encode(random_bytes(32))}`;
 }
 
-const hash_secret = (s: string) =>
-  Effect.sync(() => sha256_hex(`ast-core secret v1:${s}`));
-
-// ---------------------------------------------------------------------------
-// Magic link: request → (email) consume → finalize. The emailed token only
-// ever marks approval; the request secret held by the originating session
-// is what completes the login. GET never mutates.
-// ---------------------------------------------------------------------------
+const hash_secret = (s: string) => Effect.sync(() => sha256_hex(`ast-core secret v1:${s}`));
 
 export const request_magic_link = (opts: {
   email: string;
@@ -82,9 +78,6 @@ export const request_magic_link = (opts: {
     const now_ms = cfg.now();
     const email = opts.email.trim().toLowerCase();
 
-    // Six requests/hour per email leaves headroom for the legitimate
-    // re-request pattern (lost/expired links) while still capping
-    // mailbox bombing; IP and global budgets back it up.
     yield* check_budget(`login:email:${email}`, RATE_WINDOW_SECONDS, 10, now_ms);
     if (opts.ip) yield* check_budget(`login:ip:${opts.ip}`, RATE_WINDOW_SECONDS, 20, now_ms);
     yield* check_budget("login:global", RATE_WINDOW_SECONDS, 200, now_ms);
@@ -124,7 +117,7 @@ export const request_magic_link = (opts: {
         email,
         request_secret_hash: request_secret_hash,
         email_token_hash: email_token_hash,
-        totp_required: account.totp_enrolled_at != null,
+        totp_required: account.totp_enrolled_at != null || account.phone_enrolled,
         requester_ip: opts.ip ?? null,
         expires_at: expires_at }),
     );
@@ -170,18 +163,33 @@ export const consume_magic_link = (opts: { token: string; request_secret?: strin
     yield* check_budget("consume:global", RATE_WINDOW_SECONDS, 300, now_ms);
 
     const token_hash = yield* hash_secret(opts.token);
-    const row = yield* db_run(() => get_login_request_by_email_token_hash.run(db, { email_token_hash: token_hash }));
-    // Wrong/absent tokens reveal nothing and map to no request.
+    const row = yield* db_run(() =>
+      get_login_request_by_email_token_hash.run(db, { email_token_hash: token_hash }),
+    );
     if (!row) return yield* Effect.fail(unauthorized("invalid or expired link"));
     const status = request_status_of(row, now_ms);
     if (status !== "pending") {
-      return { request_id: row.id, status, totp_required: row.totp_required };
+      const account =
+        status === "email_approved"
+          ? yield* db_run(() => get_account_by_email.run(db, { email: row.email }))
+          : null;
+      return {
+        request_id: row.id,
+        status,
+        totp_required: row.totp_required || !!account?.phone_enrolled,
+        ...(account?.phone_enrolled ? { phone: true } : {}),
+      };
     }
     const approved = yield* db_run(() => mark_email_approved.run(db, { id: row.id }));
     if (approved) {
       const acct = yield* db_run(() => get_account_by_email.run(db, { email: row.email }));
       if (acct) yield* record(acct.id, "login.email_approved", {});
-      return { request_id: row.id, status: "email_approved" as const, totp_required: row.totp_required };
+      return {
+        request_id: row.id,
+        status: "email_approved" as const,
+        totp_required: row.totp_required || !!acct?.phone_enrolled,
+        ...(acct?.phone_enrolled ? { phone: true } : {}),
+      };
     }
     return { request_id: row.id, status: request_status_of({ ...row, status: "expired" }, now_ms), totp_required: row.totp_required };
   });
@@ -193,13 +201,66 @@ export const login_request_status = (opts: { request_id: string; request_secret:
     const row = yield* db_run(() => get_login_request_by_id.run(db, { id: opts.request_id }));
     if (!row) return yield* Effect.fail(unauthorized("invalid request"));
     const secret_hash = yield* hash_secret(opts.request_secret);
-    if (secret_hash !== row.request_secret_hash) return yield* Effect.fail(unauthorized("invalid request"));
+    if (secret_hash !== row.request_secret_hash)
+      return yield* Effect.fail(unauthorized("invalid request"));
+    const status = request_status_of(row, cfg.now());
+    const account =
+      status === "email_approved"
+        ? yield* db_run(() => get_account_by_email.run(db, { email: row.email }))
+        : null;
     return {
       request_id: row.id,
-      status: request_status_of(row, cfg.now()),
-      totp_required: row.totp_required,
+      status,
+      totp_required: account
+        ? account.totp_enrolled_at != null || account.phone_enrolled
+        : row.totp_required,
+      ...(account?.phone_enrolled ? { phone: true } : {}),
       email: row.email,
-      expires_at: row.expires_at };
+      expires_at: row.expires_at,
+    };
+  });
+
+export const phone_login = (
+  id: string,
+  secret: string,
+  source: Parameters<typeof Phone.sign_in>[4],
+) =>
+  Effect.gen(function* () {
+    const login = yield* login_request_status({ request_id: id, request_secret: secret });
+    if (login.status !== "email_approved")
+      return yield* Effect.fail(forbidden("email approval required first"));
+    const { db } = yield* DbTag;
+    const account = yield* db_run(() => get_account_by_email.run(db, { email: login.email }));
+    if (!account || account.deleted_at) return yield* Effect.fail(gone("account unavailable"));
+    return yield* Phone.sign_in(account.id, id, "email", login.expires_at, source);
+  });
+
+export const factor_gate = (
+  account: string,
+  binding: string,
+  opts: {
+    readonly phone_approval?: string;
+    readonly totp_code?: string;
+    readonly recovery_code?: string;
+    readonly ip?: string | null;
+  },
+) =>
+  Effect.gen(function* () {
+    const now = (yield* AppConfigTag).now();
+    if (opts.phone_approval) return Phone.accept(account, binding, opts.phone_approval, now);
+    if (opts.recovery_code?.trim().startsWith("AST-PHONE-")) {
+      yield* check_budget("phone:recover:" + account, RATE_WINDOW_SECONDS, 10, now);
+      return Phone.recover(account, opts.recovery_code);
+    }
+    const ok = yield* satisfy_totp_challenge(
+      account,
+      opts.totp_code,
+      opts.recovery_code,
+      opts.ip ?? null,
+      now,
+    );
+    if (!ok) return yield* Effect.fail(forbidden("second factor required"));
+    return Effect.void;
   });
 
 export const finalize_magic_link = (opts: {
@@ -207,6 +268,7 @@ export const finalize_magic_link = (opts: {
   request_secret: string;
   totp_code?: string;
   recovery_code?: string;
+  phone_approval?: string;
   device_name?: string;
   ip?: string | null;
   user_agent?: string | null;
@@ -226,18 +288,16 @@ export const finalize_magic_link = (opts: {
     const account = yield* db_run(() => get_account_by_email.run(db, { email: row.email }));
     if (!account || account.deleted_at) return yield* Effect.fail(gone("account is deleted"));
 
-    // Email alone never bypasses TOTP.
-    let totp_verified = false;
-    if (account.totp_enrolled_at != null) {
-      const ok = yield* satisfy_totp_challenge(account.id, opts.totp_code, opts.recovery_code, opts.ip ?? null, now_ms);
-      if (!ok) return yield* Effect.fail(forbidden("second factor required"));
-      totp_verified = true;
-    }
-    const email_method = yield* db_run(() => get_sign_in_method.run(db, { account_id: account.id, kind: "email" }));
+    const totp_verified = account.totp_enrolled_at != null || account.phone_enrolled;
+    const verify = totp_verified ? yield* factor_gate(account.id, row.id, opts) : Effect.void;
+    const email_method = yield* db_run(() =>
+      get_sign_in_method.run(db, { account_id: account.id, kind: "email" }),
+    );
     if (!email_method) return yield* Effect.fail(forbidden("email sign-in is off"));
 
     const gate = Effect.gen(function* () {
       const { db: tx_db } = yield* DbTag;
+      yield* verify;
       const completed = yield* db_run(() => mark_login_completed.run(tx_db, { id: row.id }));
       if (!completed) return yield* Effect.fail(forbidden("already completed or expired"));
       return account.id;
@@ -272,7 +332,13 @@ export const open_session = <E>(gate: Effect.Effect<string, E | CoreError, DbTag
         const { db: tx_db } = yield* DbTag;
         const enabled = yield* db_run(() => enable_account.run(tx_db, { id: account_id }));
         if (!enabled) return yield* Effect.fail(gone("account is deleted"));
-        const cancelled = yield* db_run(() => cancel_on_sign_in.run(tx_db, { account_id, now: new Date(now_ms).toISOString() }));
+        if (!opening.totp_verified) {
+          const required = yield* db_run(() => unverified.run(tx_db, { account: account_id }));
+          if (required) return yield* Effect.fail(forbidden("second factor required"));
+        }
+        const cancelled = yield* db_run(() =>
+          cancel_on_sign_in.run(tx_db, { account_id, now: new Date(now_ms).toISOString() }),
+        );
         if (cancelled) {
           yield* db_run(() => clear_deletion.run(tx_db, { id: account_id }));
           yield* db_run(() => insert_activity.run(tx_db, { id: new_id("evt"), account_id, machine_id: null, kind: "account.deletion_cancelled", detail: "{}", ip: opening.ip }));
@@ -309,9 +375,6 @@ export const open_session = <E>(gate: Effect.Effect<string, E | CoreError, DbTag
       totp_verified: opening.totp_verified };
   });
 
-// Match a 6-digit code against explicit time-steps around now (±2 steps
-// covers the 60 s grace window). Returns the matched step so the caller can
-// claim it for durable single-use. Malformed input matches nothing.
 function match_totp_step(secret: Uint8Array, code: string, now_ms: number): bigint | null {
   const c = code.trim();
   if (!/^[0-9]{6}$/.test(c)) return null;
@@ -324,17 +387,18 @@ function match_totp_step(secret: Uint8Array, code: string, now_ms: number): bigi
   return null;
 }
 
-// Attempt budget (durable, per account) + step claim (durable, single-use).
-// Both checks live in the database so every isolate enforces them.
-const consume_totp_attempt = (account_id: string, secret: Uint8Array, code: string | undefined, now_ms: number) =>
+const consume_totp_attempt = (
+  account_id: string,
+  secret: Uint8Array,
+  code: string | undefined,
+  now_ms: number,
+) =>
   Effect.gen(function* () {
     const { db } = yield* DbTag;
     yield* check_budget(`totp:account:${account_id}`, RATE_WINDOW_SECONDS, 10, now_ms);
     if (!code) return false;
     const step = match_totp_step(secret, code, now_ms);
     if (step === null) return false;
-    // Null means this exact code was already consumed in its window
-    // (replay), or a concurrent attempt won the race.
     const claimed = yield* db_run(() => claim_totp_step.run(db, { account_id: account_id, step }));
     return claimed !== null;
   });
@@ -371,10 +435,6 @@ const satisfy_totp_challenge = (
     return false;
   });
 
-// ---------------------------------------------------------------------------
-// Sessions
-// ---------------------------------------------------------------------------
-
 export const require_session = (raw_token: string) =>
   Effect.gen(function* () {
     const { db } = yield* DbTag;
@@ -392,6 +452,7 @@ export const require_session = (raw_token: string) =>
       avatar_url: row.avatar_url,
       plan: parse_plan(row.plan),
       totp_enrolled: row.totp_enrolled_at != null,
+      phone_enrolled: row.phone_enrolled,
       totp_verified_at: row.totp_verified_at,
       token_hash };
     return principal;
@@ -466,22 +527,15 @@ export const list_sessions = (account_id: string, current_session_id: string, li
         revoked_at: r.revoked_at })) };
   });
 
-// ---------------------------------------------------------------------------
-// TOTP + recovery codes
-// ---------------------------------------------------------------------------
-
 export const enroll_totp = (account_id: string) =>
   Effect.gen(function* () {
     const { db } = yield* DbTag;
     const cfg = yield* AppConfigTag;
     const existing = yield* db_run(() => get_account_by_id.run(db, { id: account_id }));
-    // A stolen session must not silently swap the factor: replacing MFA
-    // goes through disable (which verifies the live code) first.
     if (!existing) return yield* Effect.fail(bad_request("no such account"));
     if (existing.totp_enrolled_at != null) {
       return yield* Effect.fail(conflict("totp already enrolled; disable it first"));
     }
-    // Fresh code set each enrollment; stale codes from a prior factor die.
     yield* db_run(() => purge_recovery_codes.run(db, { account_id: account_id }));
     const secret = random_bytes(20);
     const enc = yield* Effect.sync(() => encrypt_with_key(cfg.master_key.raw, secret, TOTP_PURPOSE));

@@ -1,5 +1,7 @@
 <script lang="ts" effect>
   import { Effect, Option } from "effect";
+  import { type SecondFactor } from "@artisanstreet/core-client"
+  import Phone from "../../lib/auth/sign-in/phone.svelte"
   import { page } from "$app/state";
   import { VITE_EDITOR_ORIGIN } from "$app/env/public";
   import "@artisanstreet/ui/secondary-button.css";
@@ -123,6 +125,13 @@
       : Effect.void;
   });
 
+  const phone_login=$derived((Flow.$is("Approved")(flow) || Flow.$is("Finishing")(flow)) && flow.login.phone ? flow.login : null)
+  const finish_phone=(factor:SecondFactor)=>Effect.suspend(()=>
+    Flow.$is("Approved")(flow) && !busy
+      ? complete(flow.login,factor,destination,emitter(generation))
+      : Effect.void
+  )
+
   const submit_code = Effect.suspend(() =>
     Flow.$is("Approved")(flow) && !busy
       ? complete(flow.login, second_factor(recovery, code), destination, emitter(generation))
@@ -233,6 +242,12 @@
             </form>
             </section>
             <section class="page" data-page-id="2" inert={on_email} bind:this={code_page}>
+            {#if phone_login}
+              <div class="fields phone">
+                <Phone id={phone_login.request_id} submit={finish_phone} {busy} problem={code_tone==="error"} />
+                <Well><button type="button" disabled={busy} onclick={yield* cancel}>Cancel sign-in</button></Well>
+              </div>
+            {:else}
             <form class="fields" method="dialog" novalidate onsubmit={yield* submit_code}>
               <div class="lead">
                 <Heading
@@ -261,6 +276,7 @@
                 <Well>Click <button type="button" onclick={yield* cancel}>here</button> if you want to cancel.</Well>
               </div>
             </form>
+            {/if}
             </section>
             </div>
 </AuthCard>
@@ -313,6 +329,12 @@
     .page {
       transition: none !important;
     }
+  }
+
+  .phone {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-4);
   }
 
   .lead {

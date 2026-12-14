@@ -7,6 +7,7 @@ export interface LoginState {
   readonly expires_at: string;
   readonly phase: LoginStatus;
   readonly totp_required: boolean;
+  readonly phone?: boolean;
 }
 
 export class FinalizeExpired extends Data.TaggedError("FinalizeExpired") {}

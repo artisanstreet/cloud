@@ -11,3 +11,4 @@ dist
 !.env.schema
 .dev.vars
 *.tsbuildinfo
+apps/site/static/downloads/artisanstreet-env-*.tgz

@@ -23,6 +23,7 @@ const approved_login = (consumed: MagicConsumeResp): LoginState => ({
   expires_at: "",
   phase: consumed.status,
   totp_required: consumed.totp_required,
+  ...(consumed.phone ? { phone: true } : {}),
 });
 
 export const approval_of = (consumed: MagicConsumeResp, present: boolean, secret: Option.Option<string>): Approval =>

@@ -1,0 +1,38 @@
+{
+  "name": "@artisanstreet/passwords",
+  "license": "BSD-3-Clause",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --noEmit",
+    "test": "vp test run"
+  },
+  "dependencies": {
+    "@levischuck/tiny-cbor": "0.4.2",
+    "@noble/ciphers": "2.4.0",
+    "@noble/curves": "2.5.0",
+    "@noble/hashes": "2.5.0",
+    "@noble/post-quantum": "0.8.0",
+    "@scure/base": "2.4.0",
+    "csv-parse": "7.0.3",
+    "effect": "4.0.6",
+    "fflate": "0.8.3"
+  },
+  "devDependencies": {
+    "@simplewebauthn/server": "14.2.0",
+    "@types/node": "^24.0.0",
+    "tsrs": "0.20.0-ts7.1.0-beta",
+    "typescript": "7.1.0-beta",
+    "vite": "npm:@voidzero-dev/vite-plus-core@1.4.0",
+    "vite-plus": "1.4.0",
+    "vitest": "5.0.5"
+  },
+  "engines": {
+    "node": "^24.11.0"
+  }
+}

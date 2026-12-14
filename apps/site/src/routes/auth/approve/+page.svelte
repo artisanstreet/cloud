@@ -1,5 +1,7 @@
 <script lang="ts" effect>
   import { Effect, Option } from "effect";
+  import { type SecondFactor } from "@artisanstreet/core-client"
+  import Phone from "../../../lib/auth/sign-in/phone.svelte"
   import { page } from "$app/state";
   import { VITE_EDITOR_ORIGIN } from "$app/env/public";
   import { replaceState } from "$app/navigation";
@@ -83,6 +85,13 @@
       if (Flow.$is("SignedIn")(next)) window.location.assign(next.destination);
     });
 
+  const finish_phone=(factor:SecondFactor)=>Effect.suspend(()=>
+    Option.match(same_browser,{
+      onNone:()=>Effect.void,
+      onSome:login=>complete(login,factor,destination,emit)
+    })
+  )
+
   const Finish = Effect.suspend(() =>
     Option.match(same_browser, {
       onNone: () => Effect.void,
@@ -118,7 +127,9 @@
     <Heading title="Approved" text="The tab that asked for this link is signing you in. You can close this one." />
   {:else if Approval.$is("SameBrowser")(approval)}
     <Heading title="Approved" text="The tab that asked for this link is closed, so finish signing in here." />
-    {#if approval.login.totp_required}
+    {#if approval.login.phone}
+      <Phone id={approval.login.request_id} submit={finish_phone} busy={finishing} problem={Feedback.$is("Error")(finish_feedback)} />
+    {:else if approval.login.totp_required}
       <form class="factor" method="dialog" novalidate onsubmit={yield* Finish}>
         <Field
           id="approve-code"

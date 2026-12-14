@@ -6,23 +6,29 @@ import { new_id } from "../ids.ts";
 import { AppConfigTag, DbTag, TxTag, db_run } from "./deps.ts";
 import { check_budget } from "./ratelimit.ts";
 import { record } from "./activity.ts";
-import { assert_second_factor, open_session } from "./auth.ts";
-import { OauthTag, describe_exchange_error, type OauthProfile, type OauthProvider } from "./oauth.ts";
-import insert_account from "../db/queries/accounts/insert-account.sql"
-import get_account_by_email from "../db/queries/accounts/get-account-by-email.sql"
-import get_account_contact from "../db/queries/accounts/get-account-contact.sql"
-import lock_account from "../db/queries/accounts/lock-account.sql"
-import fill_account_avatar from "../db/queries/accounts/fill-account-avatar.sql"
-import insert_sign_in_method from "../db/queries/sign-in/insert-sign-in-method.sql"
-import list_sign_in_methods_by_account from "../db/queries/sign-in/list-sign-in-methods-by-account.sql"
-import get_account_by_sign_in from "../db/queries/sign-in/get-account-by-sign-in.sql"
-import count_sign_in_methods from "../db/queries/sign-in/count-sign-in-methods.sql"
-import remove_sign_in_method from "../db/queries/sign-in/remove-sign-in-method.sql"
-import insert_oauth_flow from "../db/queries/oauth/insert-oauth-flow.sql"
-import claim_oauth_flow from "../db/queries/oauth/claim-oauth-flow.sql"
-import settle_oauth_flow from "../db/queries/oauth/settle-oauth-flow.sql"
-import take_oauth_flow from "../db/queries/oauth/take-oauth-flow.sql"
-import get_oauth_flow from "../db/queries/oauth/get-oauth-flow.sql"
+import * as Phone from "./phone.ts";
+import { factor_gate, open_session } from "./auth.ts";
+import {
+  OauthTag,
+  describe_exchange_error,
+  type OauthProfile,
+  type OauthProvider,
+} from "./oauth.ts";
+import insert_account from "../db/queries/accounts/insert-account.sql";
+import get_account_by_email from "../db/queries/accounts/get-account-by-email.sql";
+import get_account_contact from "../db/queries/accounts/get-account-contact.sql";
+import lock_account from "../db/queries/accounts/lock-account.sql";
+import fill_account_avatar from "../db/queries/accounts/fill-account-avatar.sql";
+import insert_sign_in_method from "../db/queries/sign-in/insert-sign-in-method.sql";
+import list_sign_in_methods_by_account from "../db/queries/sign-in/list-sign-in-methods-by-account.sql";
+import get_account_by_sign_in from "../db/queries/sign-in/get-account-by-sign-in.sql";
+import count_sign_in_methods from "../db/queries/sign-in/count-sign-in-methods.sql";
+import remove_sign_in_method from "../db/queries/sign-in/remove-sign-in-method.sql";
+import insert_oauth_flow from "../db/queries/oauth/insert-oauth-flow.sql";
+import claim_oauth_flow from "../db/queries/oauth/claim-oauth-flow.sql";
+import settle_oauth_flow from "../db/queries/oauth/settle-oauth-flow.sql";
+import take_oauth_flow from "../db/queries/oauth/take-oauth-flow.sql";
+import get_oauth_flow from "../db/queries/oauth/get-oauth-flow.sql";
 
 export type SignInKind = "email" | OauthProvider;
 
@@ -42,8 +48,12 @@ export interface OpenedSession {
 
 export type CallbackOutcome = Data.TaggedEnum<{
   SignedIn: { readonly session: OpenedSession };
-  SecondFactorRequired: {};
-  SignupRequired: { readonly email: string; readonly display_name: string; readonly avatar_url: string | null };
+  SecondFactorRequired: { readonly phone?: boolean };
+  SignupRequired: {
+    readonly email: string;
+    readonly display_name: string;
+    readonly avatar_url: string | null;
+  };
   Linked: { readonly provider: OauthProvider };
   LinkedElsewhere: {};
   EmailTaken: { readonly email: string };
@@ -199,17 +209,31 @@ export const oauth_callback = (opts: {
     if (!flow) return yield* Effect.fail(unauthorized("invalid or expired sign-in"));
     const provider = flow.provider as OauthProvider;
     const verifier = yield* Effect.try({
-      try: () => new TextDecoder().decode(decrypt_with_key(cfg.master_key.raw, new Uint8Array(flow.verifier_enc), VERIFIER_PURPOSE)),
-      catch: () => unauthorized("invalid or expired sign-in") });
-    const profile = yield* oauth.exchange(provider, { code: opts.code, code_verifier: verifier, redirect_uri: flow.redirect_uri }).pipe(
-      Effect.catchTag("OauthExchangeError", (error) =>
-        Effect.logWarning("oauth exchange failed").pipe(
-          Effect.annotateLogs({ flow_id: flow.id, ...describe_exchange_error(error) }),
-          Effect.zipRight(Effect.fail(unauthorized("sign-in with provider failed", { cause: error }))),
+      try: () =>
+        new TextDecoder().decode(
+          decrypt_with_key(cfg.master_key.raw, new Uint8Array(flow.verifier_enc), VERIFIER_PURPOSE),
         ),
-      ),
+      catch: () => unauthorized("invalid or expired sign-in"),
+    });
+    const profile = yield* oauth
+      .exchange(provider, {
+        code: opts.code,
+        code_verifier: verifier,
+        redirect_uri: flow.redirect_uri,
+      })
+      .pipe(
+        Effect.catchTag("OauthExchangeError", (error) =>
+          Effect.logWarning("oauth exchange failed").pipe(
+            Effect.annotateLogs({ flow_id: flow.id, ...describe_exchange_error(error) }),
+            Effect.zipRight(
+              Effect.fail(unauthorized("sign-in with provider failed", { cause: error })),
+            ),
+          ),
+        ),
+      );
+    const owner = yield* db_run(() =>
+      get_account_by_sign_in.run(db, { kind: provider, subject: profile.subject }),
     );
-    const owner = yield* db_run(() => get_account_by_sign_in.run(db, { kind: provider, subject: profile.subject }));
 
     if (flow.intent === "link") {
       const account_id = flow.account_id!;
@@ -230,9 +254,9 @@ export const oauth_callback = (opts: {
       return yield* Effect.fail(gone("account is deleted"));
     }
     if (owner) yield* adopt_avatar(owner.id, profile);
-    if (owner && owner.totp_enrolled_at != null) {
+    if (owner && (owner.totp_enrolled_at != null || owner.phone_enrolled)) {
       yield* settle(flow.id, { status: "awaiting_second_factor", account_id: owner.id, profile });
-      return CallbackOutcome.SecondFactorRequired();
+      return CallbackOutcome.SecondFactorRequired(owner.phone_enrolled ? { phone: true } : {});
     }
     if (owner) {
       const gate = settle(flow.id, { status: "completed", account_id: owner.id, profile }).pipe(Effect.as(owner.id));
@@ -281,18 +305,33 @@ const take = (flow_id: string, flow_secret: string, status: "awaiting_second_fac
     return taken;
   });
 
+export const phone_login = (
+  id: string,
+  secret: string,
+  source: Parameters<typeof Phone.sign_in>[4],
+) =>
+  Effect.gen(function* () {
+    const flow = yield* pending_flow(id, secret, "awaiting_second_factor");
+    if (!flow.account_id) return yield* Effect.fail(unauthorized());
+    return yield* Phone.sign_in(flow.account_id, id, flow.provider, flow.expires_at, source);
+  });
+
 export const oauth_second_factor = (opts: {
   flow_id: string;
   flow_secret: string;
   totp_code?: string;
   recovery_code?: string;
+  phone_approval?: string;
   requester: Requester;
 }) =>
   Effect.gen(function* () {
     const flow = yield* pending_flow(opts.flow_id, opts.flow_secret, "awaiting_second_factor");
     const account_id = flow.account_id!;
-    yield* assert_second_factor(account_id, { totp_code: opts.totp_code, recovery_code: opts.recovery_code });
-    const gate = take(opts.flow_id, opts.flow_secret, "awaiting_second_factor", flow.now).pipe(Effect.as(account_id));
+    const verify = yield* factor_gate(account_id, opts.flow_id, { ...opts, ip: opts.requester.ip });
+    const gate = verify.pipe(
+      Effect.andThen(take(opts.flow_id, opts.flow_secret, "awaiting_second_factor", flow.now)),
+      Effect.as(account_id),
+    );
     return yield* open_session(gate, {
       totp_verified: true,
       ip: opts.requester.ip,
