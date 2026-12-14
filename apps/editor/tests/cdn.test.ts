@@ -22,6 +22,26 @@ describe("model referrals", () => {
     },
   );
 
+  it("can read a mirror on Workers without following a redirected configuration", async () => {
+    const resolve = (config: Response) => Effect.runPromise(
+      serve(request("/download/parakeet-ultra"), async (_, options) => {
+        switch (options?.redirect) {
+          case "error":
+            throw new TypeError("Unsupported redirect mode on Workers");
+          case "manual":
+            return config;
+          default:
+            return Response.json({ url: "https://unreviewed.example/model" });
+        }
+      }),
+    );
+    const response = await resolve(Response.json({ url: "https://mirror.example/model" }));
+    expect(response.headers.get("location")).toBe("https://mirror.example/model");
+    const redirected = await resolve(Response.redirect("https://unreviewed.example/config"));
+    expect(redirected.status).toBe(502);
+    expect(redirected.headers.has("location")).toBe(false);
+  });
+
   it("uses the current configured mirror and rejects insecure targets", async () => {
     const resolve = (url: string) =>
       Effect.runPromise(

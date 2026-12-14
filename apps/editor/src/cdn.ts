@@ -19,7 +19,7 @@ const unavailable = (status: number) =>
 
 const download = (config: string, load: typeof fetch) =>
   Effect.tryPromise({
-    try: () => load(config, { redirect: "error" }),
+    try: () => load(config, { redirect: "manual" }),
     catch: (cause) => new ConfigUnavailable({ cause }),
   }).pipe(
     Effect.flatMap((response) =>
