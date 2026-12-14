@@ -16,6 +16,8 @@
   import Vaults from "./vaults.svelte"
   import Access from "./access.svelte"
   import Settings from "./settings.svelte"
+  import Saving from "./saving.svelte"
+  import Suggestion from "./suggestion.svelte"
   import Transfer from "./transfer.svelte"
   import PhoneRequest from "./phone-request.svelte"
   import CodeRequest from "./code-request.svelte"
@@ -26,6 +28,7 @@
   const page = $derived(desk.page)
   const caption = $derived(title(page, desk.category))
   const popup = $derived(desk.platform.popup)
+  yield* desk.observe_suggestions
   const refresh = (now: number) => {
     if (!session.preferences.connection || desk.busy || desk.conflict || desk.error || page._tag !== "List" || document.hidden || now - desk.last_sync < 30000) return Effect.void
     return desk.handle(desk.refresh())
@@ -117,7 +120,17 @@
     {/if}
     {#if desk.message}<p class="note" role="status">{desk.message}</p>{/if}
     {#if page._tag === "List" && vault}
+      {#if popup && desk.platform.suggestions && desk.category === "This website"}
+        {#key desk.suggestions_changed}
+          <Suggestion {desk} {session} service={desk.platform.suggestions} />
+        {/key}
+      {/if}
       <Library {desk} local={vault} />
+      {#if !popup && desk.platform.suggestions && desk.category === "All items" && !desk.query}
+        {#key desk.suggestions_changed}
+          <Saving {desk} {session} service={desk.platform.suggestions} welcome />
+        {/key}
+      {/if}
     {:else if page._tag === "Form" && vault}
       <Form {desk} kind={page.kind} entry={vault.vault.entries.find(e => e.id === page.id)} />
     {:else if page._tag === "Item" && vault}

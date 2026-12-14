@@ -10,6 +10,7 @@
   import Button from "./ui/button.svelte"
   import Field from "./ui/field.svelte"
   import Install from "./install.svelte"
+  import Saving from "./saving.svelte"
   import Passphrase from "./passphrase.svelte"
   import Section from "./ui/section.svelte"
   import Row from "./ui/row.svelte"
@@ -76,6 +77,7 @@
       if (desk.platform.biometric && desk.enrolled) yield* desk.platform.biometric.remove
       if (desk.platform.device) yield* desk.platform.device.factor.remove
       if (desk.platform.device?.codes) yield* desk.platform.device.codes.clear
+      if (desk.platform.suggestions) yield* desk.platform.suggestions.clear_device
       yield* store(null,desk.saved?.version ?? null)
       yield* desk.clear_unlock
       desk.saved = null
@@ -134,6 +136,11 @@
 {/if}
 
 <Install {desk} />
+{#if desk.platform.suggestions && !desk.platform.popup}
+  {#key desk.suggestions_changed}
+    <Saving {desk} {session} service={desk.platform.suggestions} />
+  {/key}
+{/if}
 <Section title="This device">
   <Row title="Appearance" icon={desk.dark ? "moon" : "sun"}>
     {#snippet action()}<Button onclick={yield* desk.theme}>{desk.dark ? "Use light mode" : "Use dark mode"}</Button>{/snippet}

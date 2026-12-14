@@ -9,6 +9,7 @@ import { passkeys } from "./chrome/passkey.ts";
 import { memory } from "./chrome/session.ts";
 import { agents } from "./chrome/agents.ts";
 import { browser } from "./chrome/browser.ts";
+import { suggestions } from "./chrome/suggestions/client.ts";
 import "@artisanstreet/ui/tokens.css";
 import "@artisanstreet/ui/surfaces.css";
 import "../../site/src/app.css";
@@ -23,7 +24,7 @@ const platform: Platform = {
   api: api(endpoint, device ? native_fetch : fetch.bind(window)),
   label: extension ? "Chrome extension" : "Artisan Passwords",
   account: false,
-  ...(extension ? { memory, passkeys, agents } : {}),
+  ...(extension ? { memory, passkeys, agents, suggestions } : {}),
   ...(device ? { device, label: device.label, biometric: device.biometric } : {}),
   ...(popup ? { popup: browser } : {}),
   clear_request: () => history.replaceState(null, "", location.pathname + location.search),
