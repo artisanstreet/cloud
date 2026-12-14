@@ -100,7 +100,8 @@
   --sidebar-w: 15.5rem;
 }
 
-:root[data-theme="light"] {
+:root[data-theme="light"],
+:root:has(meta[name="color-scheme"][content="only light"]) {
   --frame: var(--gray-100);
   --bg: var(--white);
   --bg-raised: var(--gray-100);

@@ -1,3 +1,4 @@
+import * as P from "./passwords.ts";
 import { Schema } from "effect";
 import * as C from "./v1.ts";
 
@@ -8,7 +9,7 @@ export interface RouteDef {
   readonly path: `/${string}`;
   readonly summary: string;
   readonly tags: string[];
-  readonly auth: "none" | "session" | "machine" | "either" | "admin" | "internal";
+  readonly auth: "none" | "session" | "machine" | "either" | "passwords" | "admin" | "internal";
   readonly request_schema?: AnySchema;
   readonly response_schema: AnySchema;
 }
@@ -20,6 +21,30 @@ const reg = <R extends RouteDef>(r: R): R => {
 };
 
 export const R = {
+  passwords_account: reg({ method: "GET", path: "/v1/passwords/account", summary: "Retrieve the signed-in Artisan account and Passwords fingerprint", tags: ["passwords"], auth: "session", response_schema: P.Account }),
+  passwords_enroll: reg({ method: "POST", path: "/v1/passwords/enroll", summary: "Register a Passwords identity or recover a device", tags: ["passwords"], auth: "session", request_schema: P.Enroll, response_schema: P.Receipt }),
+  passwords_authorize: reg({ method: "POST", path: "/v1/passwords/authorize", summary: "Approve a Passwords client for this signed-in account", tags: ["passwords"], auth: "session", request_schema: P.Authorization, response_schema: P.Lookup }),
+  passwords_approved: reg({ method: "POST", path: "/v1/passwords/approved", summary: "Check a device-bound sync approval", tags: ["passwords"], auth: "none", request_schema: P.Linking, response_schema: P.Approval }),
+  passwords_connect: reg({ method: "POST", path: "/v1/passwords/connect", summary: "Use a sync approval with a signed device enrollment", tags: ["passwords"], auth: "none", request_schema: P.Connect, response_schema: P.Receipt }),
+  passwords_phone: reg({ method: "GET", path: "/v1/passwords/phone", summary: "Check for a phone approval on this device", tags: ["passwords"], auth: "passwords", response_schema: P.Phone }),
+  passwords_phone_setup: reg({ method: "POST", path: "/v1/passwords/phone-setup", summary: "Ask a linked phone to enable or disable sign-in approval", tags: ["passwords"], auth: "session", request_schema: P.PhoneSetup, response_schema: P.Progress }),
+  passwords_phone_progress: reg({ method: "POST", path: "/v1/passwords/phone-progress", summary: "Check progress on a phone enrollment or removal", tags: ["passwords"], auth: "session", request_schema: P.Lookup, response_schema: P.Progress }),
+  passwords_phone_answer: reg({ method: "POST", path: "/v1/passwords/phone-answer", summary: "Answer a phone challenge with a biometric signature or decline it", tags: ["passwords"], auth: "passwords", request_schema: P.PhoneAnswer, response_schema: P.Lookup }),
+  phone_sign_in: reg({ method: "POST", path: "/v1/auth/phone", summary: "Request or check a phone approval for a confirmed sign-in", tags: ["auth"], auth: "none", request_schema: P.PhoneLogin, response_schema: P.PhoneLoginResult }),
+  passwords_status: reg({ method: "GET", path: "/v1/passwords/status", summary: "List authorized vault revisions and enrolled devices", tags: ["passwords"], auth: "passwords", response_schema: P.Status }),
+  passwords_revoke: reg({ method: "POST", path: "/v1/passwords/revoke", summary: "Revoke a Passwords device", tags: ["passwords"], auth: "passwords", request_schema: P.Target, response_schema: P.Receipt }),
+  passwords_profile: reg({ method: "POST", path: "/v1/passwords/profile", summary: "Resolve a member by verified sharing fingerprint", tags: ["passwords"], auth: "passwords", request_schema: P.Lookup, response_schema: P.Profile }),
+  passwords_read: reg({ method: "POST", path: "/v1/passwords/read", summary: "Read an encrypted vault revision", tags: ["passwords"], auth: "passwords", request_schema: P.Target, response_schema: P.Packet }),
+  passwords_transfer: reg({ method: "POST", path: "/v1/passwords/transfer", summary: "Publish both signed vault revisions in a single transaction", tags: ["passwords"], auth: "passwords", request_schema: P.Transfer, response_schema: P.Transferred }),
+  passwords_write: reg({ method: "POST", path: "/v1/passwords/write", summary: "Publish a signed vault revision atomically", tags: ["passwords"], auth: "passwords", request_schema: P.Write, response_schema: P.Receipt }),
+  passwords_deletion: reg({ method: "POST", path: "/v1/passwords/deletion", summary: "Read signed deletion proof for an owned vault", tags: ["passwords"], auth: "passwords", request_schema: P.Target, response_schema: P.Deletion }),
+  passwords_remove: reg({ method: "POST", path: "/v1/passwords/remove", summary: "Delete an owned vault at a specific revision", tags: ["passwords"], auth: "passwords", request_schema: P.Remove, response_schema: P.Receipt }),
+  passwords_exchange: reg({ method: "POST", path: "/v1/passwords/exchange", summary: "Request a five-minute encrypted handoff", tags: ["passwords"], auth: "none", request_schema: P.Exchange, response_schema: P.Lookup }),
+  passwords_request: reg({ method: "POST", path: "/v1/passwords/request", summary: "Review a pending handoff", tags: ["passwords"], auth: "passwords", request_schema: P.Lookup, response_schema: P.Exchange }),
+  passwords_decide: reg({ method: "POST", path: "/v1/passwords/decide", summary: "Approve or deny a pending handoff", tags: ["passwords"], auth: "passwords", request_schema: P.Decision, response_schema: P.Lookup }),
+  passwords_release: reg({ method: "POST", path: "/v1/passwords/release", summary: "Fetch an encrypted, expiring project environment", tags: ["passwords"], auth: "none", request_schema: P.Claim, response_schema: P.Release }),
+  passwords_waiting: reg({ method: "POST", path: "/v1/passwords/waiting", summary: "Find pending actions for a paired agent channel", tags: ["passwords"], auth: "passwords", request_schema: P.Mailbox, response_schema: P.Waiting }),
+  passwords_poll: reg({ method: "POST", path: "/v1/passwords/poll", summary: "Receive a one-time encrypted response", tags: ["passwords"], auth: "none", request_schema: P.Poll, response_schema: P.Reply }),
   version: reg({ method: "GET", path: "/v1/version", summary: "Protocol version", tags: ["meta"], auth: "none", response_schema: C.VersionResp }),
   openapi: reg({ method: "GET", path: "/v1/openapi.json", summary: "Machine-readable contracts", tags: ["meta"], auth: "none", response_schema: Schema.Unknown }),
   magic_request: reg({ method: "POST", path: "/v1/auth/magic/request", summary: "Request magic link", tags: ["auth"], auth: "none", request_schema: C.MagicRequest, response_schema: C.MagicRequestResp }),
@@ -29,7 +54,7 @@ export const R = {
   magic_finalize: reg({ method: "POST", path: "/v1/auth/magic/finalize", summary: "Complete sign-in", tags: ["auth"], auth: "none", request_schema: C.MagicFinalizeReq, response_schema: C.MagicFinalizeResp }),
   oauth_start: reg({ method: "POST", path: "/v1/auth/oauth/start", summary: "Start Google/GitHub sign-in", tags: ["auth"], auth: "none", request_schema: C.OauthStartReq, response_schema: C.OauthStartResp }),
   oauth_callback: reg({ method: "POST", path: "/v1/auth/oauth/callback", summary: "Complete provider redirect", tags: ["auth"], auth: "none", request_schema: C.OauthCallbackReq, response_schema: C.OauthCallbackResp }),
-  oauth_second_factor: reg({ method: "POST", path: "/v1/auth/oauth/second-factor", summary: "Finish provider sign-in with TOTP", tags: ["auth"], auth: "none", request_schema: C.OauthSecondFactorReq, response_schema: C.MagicFinalizeResp }),
+  oauth_second_factor: reg({ method: "POST", path: "/v1/auth/oauth/second-factor", summary: "Finish provider sign-in with a second factor", tags: ["auth"], auth: "none", request_schema: C.OauthSecondFactorReq, response_schema: C.MagicFinalizeResp }),
   oauth_signup: reg({ method: "POST", path: "/v1/auth/oauth/signup", summary: "Create account from provider profile", tags: ["auth"], auth: "none", request_schema: C.OauthSignupReq, response_schema: C.MagicFinalizeResp }),
   desktop_grant: reg({ method: "POST", path: "/v1/auth/desktop/grant", summary: "Issue a one-time desktop sign-in code", tags: ["auth"], auth: "session", request_schema: C.DesktopGrantReq, response_schema: C.DesktopGrantResp }),
   desktop_redeem: reg({ method: "POST", path: "/v1/auth/desktop/redeem", summary: "Redeem a desktop sign-in code", tags: ["auth"], auth: "none", request_schema: C.DesktopRedeemReq, response_schema: C.MagicFinalizeResp }),

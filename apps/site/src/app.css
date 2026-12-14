@@ -58,7 +58,8 @@
   --page-fade-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-:root[data-theme="light"] {
+:root[data-theme="light"],
+:root:has(meta[name="color-scheme"][content="only light"]) {
   --sky-accent: var(--sky-dusk);
   --sky-link-gradient: linear-gradient(180deg in oklch, var(--sky-blue) 10%, var(--sky-dusk) 90%);
 }
@@ -156,4 +157,8 @@ a:not([class]) {
     transition: none;
     animation: none;
   }
+}
+
+:root:has(meta[name="color-scheme"][content="only light"]) {
+  color-scheme: only light;
 }

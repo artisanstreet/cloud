@@ -219,3 +219,120 @@ create table if not exists deletion_requests (
   purge_after timestamptz not null,
   completed_at timestamptz
 );
+
+create table passwords_profiles (
+  id text primary key,
+  account_id text not null unique references accounts (id) on delete cascade,
+  kem text not null,
+  signer text not null
+);
+
+create table passwords_devices (
+  id text primary key,
+  profile_id text not null references passwords_profiles (id) on delete cascade,
+  label text not null,
+  credential_hash text not null unique,
+  created_at timestamptz not null default now(),
+  last_seen_at timestamptz not null default now(),
+  revoked_at timestamptz
+);
+
+create index passwords_devices_profile on passwords_devices (profile_id);
+
+create table passwords_vaults (
+  id text primary key,
+  owner_id text not null references passwords_profiles (id) on delete cascade,
+  revision integer not null check (revision > 0),
+  epoch integer not null check (epoch > 0),
+  certificate_hash text not null,
+  stamp text not null,
+  packet text not null
+);
+
+create index passwords_vaults_owner on passwords_vaults (owner_id);
+
+create table passwords_members (
+  vault_id text not null references passwords_vaults (id) on delete cascade,
+  profile_id text not null references passwords_profiles (id) on delete cascade,
+  role text not null check (role in ('Owner', 'Editor', 'Viewer')),
+  primary key (vault_id, profile_id)
+);
+
+create index passwords_members_profile on passwords_members (profile_id);
+
+create table passwords_exchanges (
+  id text primary key,
+  recipient text not null,
+  credential_hash text not null,
+  intent text not null,
+  expires_at timestamptz not null,
+  response text,
+  revoked boolean not null default false
+);
+
+create index passwords_exchanges_expiry on passwords_exchanges (expires_at);
+
+create table passwords_releases (
+  id text primary key,
+  vault_id text not null references passwords_vaults (id) on delete cascade,
+  revision integer not null,
+  expires_at timestamptz not null,
+  envelope text not null,
+  last_used_at timestamptz,
+  uses integer not null default 0
+);
+
+create index passwords_releases_vault on passwords_releases (vault_id);
+
+create index passwords_exchanges_pending on passwords_exchanges (recipient, expires_at)
+where response is null and not revoked;
+
+create table passwords_links (
+  id text primary key,
+  account_id text not null references accounts (id) on delete cascade,
+  label text not null,
+  expires_at timestamptz not null
+);
+
+create index passwords_links_expiry on passwords_links (expires_at);
+
+create table phone_factors (
+  account_id text primary key references accounts (id) on delete cascade,
+  device_id text not null unique references passwords_devices (id),
+  id text not null unique,
+  kem text not null,
+  signer text not null,
+  recovery_hash text not null,
+  enrolled_at timestamptz not null default now()
+);
+
+create table phone_challenges (
+  id text primary key,
+  account_id text not null references accounts (id) on delete cascade,
+  device_id text not null references passwords_devices (id) on delete cascade,
+  factor_id text,
+  action text not null check (action in ('enable','disable','email','google','github')),
+  binding text unique,
+  recovery_hash text,
+  requester text not null,
+  country text,
+  expires_at timestamptz not null,
+  state text not null default 'pending' check (state in ('pending','approved','declined','consumed')),
+  check ((action = 'enable') = (recovery_hash is not null)),
+  check ((action = 'enable') = (factor_id is null)),
+  check ((action in ('email','google','github')) = (binding is not null))
+);
+
+create index phone_challenges_device on phone_challenges (device_id, expires_at) where state = 'pending';
+create index phone_challenges_expiry on phone_challenges (expires_at);
+create index phone_challenges_account on phone_challenges (account_id);
+
+create table passwords_deletions (
+  id text primary key,
+  owner_id text not null references passwords_profiles (id) on delete cascade,
+  revision integer not null check (revision > 0),
+  stamp text not null,
+  signature text not null
+);
+
+create index passwords_deletions_owner on passwords_deletions (owner_id);

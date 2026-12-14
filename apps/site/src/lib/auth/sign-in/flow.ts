@@ -42,6 +42,7 @@ const settle = (login: LoginState, status: MagicStatusResp): LoginState => ({
   ...login,
   phase: status.status,
   totp_required: status.totp_required,
+  ...(status.phone ? { phone: true } : {}),
   email: status.email,
   expires_at: status.expires_at,
 });

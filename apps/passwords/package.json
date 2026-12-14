@@ -1,0 +1,36 @@
+{
+  "name": "@artisanstreet/passwords-app",
+  "private": true,
+  "license": "BSD-3-Clause",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "vp build && vp build --mode extension",
+    "android": "vp build && gradle -p android assembleDebug",
+    "android:preview": "vp build && gradle -p android assemblePreview",
+    "android:bundle": "vp build && gradle -p android bundleRelease",
+    "dev": "vp dev",
+    "typecheck": "tsrs --noEmit",
+    "test": "vp test run"
+  },
+  "dependencies": {
+    "@artisanstreet/passwords": "workspace:*",
+    "@artisanstreet/ui": "workspace:*",
+    "@sveltejs/kit": "3.1.0",
+    "effect": "4.0.6",
+    "fflate": "0.8.3",
+    "svelte": "5.57.2",
+    "svelte-effect-runtime": "5.0.1"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "7.3.1",
+    "@types/chrome": "0.3.10",
+    "@types/node": "^24.0.0",
+    "happy-dom": "^21.0.4",
+    "tsrs": "0.20.0-ts7.1.0-beta",
+    "typescript": "6.0.3",
+    "vite": "npm:@voidzero-dev/vite-plus-core@1.4.0",
+    "vite-plus": "1.4.0",
+    "vitest": "5.0.5"
+  }
+}

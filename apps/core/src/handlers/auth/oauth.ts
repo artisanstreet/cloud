@@ -49,8 +49,17 @@ const oauth_callback_handler = Effect.gen(function* () {
     requester: yield* requester });
   return yield* SignIn.CallbackOutcome.$match(outcome, {
     SignedIn: ({ session }) =>
-      with_session(encode_ok(C.OauthCallbackResp, { outcome: "signed_in", ...session_fields(session) }), session),
-    SecondFactorRequired: () => Effect.succeed(encode_ok(C.OauthCallbackResp, { outcome: "second_factor_required" })),
+      with_session(
+        encode_ok(C.OauthCallbackResp, { outcome: "signed_in", ...session_fields(session) }),
+        session,
+      ),
+    SecondFactorRequired: ({ phone }) =>
+      Effect.succeed(
+        encode_ok(C.OauthCallbackResp, {
+          outcome: "second_factor_required",
+          ...(phone ? { phone } : {}),
+        }),
+      ),
     SignupRequired: ({ email, display_name, avatar_url }) =>
       Effect.succeed(encode_ok(C.OauthCallbackResp, { outcome: "signup_required", email, display_name, avatar_url })),
     Linked: ({ provider }) => Effect.succeed(encode_ok(C.OauthCallbackResp, { outcome: "linked", provider })),
@@ -67,7 +76,9 @@ const oauth_second_factor_handler = Effect.gen(function* () {
     flow_secret: input.flowSecret,
     totp_code: input.totpCode,
     recovery_code: input.recoveryCode,
-    requester: yield* requester });
+    phone_approval: input.phoneApproval,
+    requester: yield* requester,
+  });
   return yield* with_session(encode_ok(C.MagicFinalizeResp, session_fields(session)), session);
 });
 

@@ -64,6 +64,7 @@ export const MagicStatusResp = Schema.Struct({
   request_id: LoginRequestId,
   status: Schema.Literal("pending", "email_approved", "completed", "expired"),
   totp_required: Schema.Boolean,
+  phone: Schema.optional(Schema.Boolean),
   email: Email,
   expires_at: Rfc3339,
 });
@@ -76,6 +77,7 @@ export const MagicConsumeResp = Schema.Struct({
   request_id: LoginRequestId,
   status: Schema.Literal("pending", "email_approved", "completed", "expired"),
   totp_required: Schema.Boolean,
+  phone: Schema.optional(Schema.Boolean),
 });
 
 export const MagicConfirmResp = Schema.Struct({
@@ -87,6 +89,7 @@ export const MagicFinalizeReq = Schema.Struct({
   requestSecret: Schema.String,
   totpCode: Schema.optional(Schema.String),
   recoveryCode: Schema.optional(Schema.String),
+  phoneApproval: Schema.optional(Base64url32),
 });
 export const MagicFinalizeResp = Schema.Struct({
   session_id: SessionId,
@@ -402,7 +405,7 @@ export const OauthCallbackResp = Schema.Union(
     expires_at: Rfc3339,
     totp_verified: Schema.Boolean,
   }),
-  Schema.Struct({ outcome: Schema.Literal("second_factor_required") }),
+  Schema.Struct({ outcome: Schema.Literal("second_factor_required"), phone: Schema.optional(Schema.Boolean) }),
   Schema.Struct({
     outcome: Schema.Literal("signup_required"),
     email: Email,
@@ -420,6 +423,7 @@ export const OauthSecondFactorReq = Schema.Struct({
   flowSecret: Base64url,
   totpCode: Schema.optional(Schema.String),
   recoveryCode: Schema.optional(Schema.String),
+  phoneApproval: Schema.optional(Base64url32),
 });
 
 export const OauthSignupReq = Schema.Struct({

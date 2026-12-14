@@ -127,7 +127,7 @@ export interface Profile {
 export type Landing = Data.TaggedEnum<{
   Enter: { readonly destination: string };
   Back: { readonly problem: OauthProblem };
-  SecondFactor: {};
+  SecondFactor: { readonly phone?: boolean };
   Signup: { readonly profile: Profile };
 }>;
 
@@ -142,7 +142,7 @@ export const landing_of = (pending: PendingFlow, outcome: OauthCallbackResp): La
         Landing.Enter({
           destination: with_params(pending.destination, { link_problem: "elsewhere", provider: pending.provider }),
         }),
-      second_factor_required: () => Landing.SecondFactor(),
+      second_factor_required: ({ phone }) => Landing.SecondFactor(phone ? { phone: true } : {}),
       signup_required: ({ email, display_name, avatar_url }) =>
         Landing.Signup({ profile: { email, display_name, avatar_url } }),
       email_taken: () => Landing.Back({ problem: OauthProblem.EmailTaken() }),

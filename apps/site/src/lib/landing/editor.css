@@ -1,0 +1,55 @@
+body:has(.landing) {
+  --white: oklch(1 0 0);
+  --black: oklch(0 0 0);
+  --gray-900: oklch(0.21 0.034 264.665);
+  --frame: oklch(0.967 0.003 264.542);
+  --bg: var(--white);
+  --inner: oklch(0.955 0.003 264.542);
+  --ink: var(--black);
+  --secondary: oklch(0.47 0.03 260);
+  --focus: oklch(0.623 0.214 259.815);
+  --link: oklch(0.497 0.106 256.73);
+  --sky-accent: var(--link);
+  --sky-link-gradient: linear-gradient(in srgb, oklch(0.37 0.16 262) 25%, oklch(0.55 0.145 250) 79%);
+  --rule-shade: oklch(from var(--gray-900) l c h / 0.08);
+  --rule-light: oklch(1 0 0 / 0.9);
+  --rim: var(--gray-900);
+  --rim-top: 0.1;
+  --rim-bottom: 0.16;
+  --glint-top: 0.92;
+  --glint-bottom: 0.35;
+  --cast-weight: 1;
+}
+
+body:has(.landing.dark) {
+  --frame: oklch(0.1394 0 0);
+  --bg: oklch(0.1757 0 0);
+  --inner: color-mix(in oklch, oklch(0.21 0 0), var(--white) 6%);
+  --ink: var(--white);
+  --secondary: oklch(0.709 0 0);
+  --focus: oklch(0.707 0.165 254.624);
+  --link: oklch(0.676 0.075 250.22);
+  --sky-link-gradient: linear-gradient(in srgb, oklch(0.68 0.155 262) 25%, oklch(0.91 0.065 244) 79%);
+  --rule-shade: oklch(0 0 0 / 0.22);
+  --rule-light: oklch(1 0 0 / 0.08);
+  --rim: var(--black);
+  --rim-top: 0.4;
+  --rim-bottom: 0.64;
+  --glint-top: 0.18;
+  --glint-bottom: 0.045;
+  --cast-weight: 1.7;
+}
+
+.landing {
+  --cast-float: 0 2px 5px -1px oklch(0 0 0 / calc(0.05 * var(--cast-weight))),
+    0 8px 20px -4px oklch(0 0 0 / calc(0.07 * var(--cast-weight)));
+  --cast-press: 0 1px 2.5px -0.5px oklch(0 0 0 / calc(0.1 * var(--cast-weight))),
+    0 3px 6px -1px oklch(0 0 0 / calc(0.08 * var(--cast-weight)));
+  --cast-lift: 0 1px 2px -0.5px oklch(0 0 0 / calc(0.1 * var(--cast-weight))),
+    0 4px 10px -2px oklch(0 0 0 / calc(0.12 * var(--cast-weight)));
+  --polar-face:
+    linear-gradient(oklch(0.9369 0.031 252.69 / 0.28) 1px, transparent 2.5px),
+    linear-gradient(to top, oklch(0 0 0 / 0.22) 1px, transparent 2.5px),
+    radial-gradient(ellipse 130% 140% at 50% 125% in srgb, oklch(0.8824 0.0368 248.24),
+      oklch(0.6765 0.0862 251.28) 25%, oklch(0.4695 0.1143 260.44) 58%, oklch(0.339 0.1106 266.41) 92%);
+}

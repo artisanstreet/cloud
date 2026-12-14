@@ -114,6 +114,8 @@ const make = (base: string, active_account: Effect.Effect<Option.Option<string>>
         ),
       consume_magic_link: (token: string) =>
         post("/v1/auth/magic/consume", C.MagicConsumeReq, { token }, C.MagicConsumeResp, malformed),
+      phone_sign_in: (id: string, secret: string) =>
+        post("/v1/auth/phone", C.PhoneLogin, { id, secret }, C.PhoneLoginResult, malformed),
       finalize_magic_link: (payload: FinalizePayload) =>
         post(
           "/v1/auth/magic/finalize",

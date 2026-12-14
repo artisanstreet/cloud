@@ -62,6 +62,7 @@ const magic_finalize_handler = Effect.gen(function* () {
     request_secret: input.requestSecret,
     totp_code: input.totpCode,
     recovery_code: input.recoveryCode,
+    phone_approval: input.phoneApproval,
     device_name: undefined,
     ip,
     user_agent: typeof ua === "string" ? ua : null });

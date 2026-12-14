@@ -1,3 +1,6 @@
+import prune_phone from "../db/queries/phone/prune.sql";
+import prune_links from "../db/queries/passwords/prune-links.sql";
+import prune_exchanges from "../db/queries/passwords/prune.sql";
 import { Effect } from "effect";
 import { DbTag, db_run } from "./deps.ts";
 import { purge_due_accounts } from "./deletion.ts";
@@ -25,6 +28,9 @@ export const janitor = (now_ms: number) =>
     const oauth_flows = yield* db_run(() => prune_oauth_flows.run(db, { before: day_ago }));
     const desktop_grants = yield* db_run(() => prune_desktop_grants.run(db, { before: day_ago }));
     const relay_tickets = yield* db_run(() => prune_relay_tickets.run(db, { before: day_ago }));
+    yield* db_run(() => prune_phone.run(db, { before: now }));
+    yield* db_run(() => prune_links.run(db, { before: now }));
+    yield* db_run(() => prune_exchanges.run(db, { before: now }));
     const { purged } = yield* purge_due_accounts(now);
     return {
       expired_logins: logins.length,

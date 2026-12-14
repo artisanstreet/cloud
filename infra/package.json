@@ -9,9 +9,11 @@
     "typecheck": "tsrs --noEmit",
     "test": "vp test run",
     "build": "pnpm --filter @artisanstreet/core build && pnpm --filter @artisanstreet/relay build",
-    "check": "pnpm run build && pnpm run typecheck && pnpm run test",
-    "plan": "pnpm run build && varlock run --inject vars -- pnpm exec alchemy deploy --dry-run --config alchemy.run.ts",
-    "deploy": "pnpm run build && varlock run --inject vars -- pnpm exec alchemy deploy --config alchemy.run.ts"
+    "build:downloads": "pnpm --filter @artisanstreet/passwords-app --filter @artisanstreet/env run build",
+    "build:deploy": "pnpm run build && pnpm run build:downloads",
+    "check": "pnpm run build:deploy && pnpm run typecheck && pnpm run test",
+    "plan": "pnpm run build:deploy && varlock run --inject vars -- pnpm exec alchemy deploy --dry-run --config alchemy.run.ts",
+    "deploy": "pnpm run build:deploy && varlock run --inject vars -- pnpm exec alchemy deploy --config alchemy.run.ts"
   },
   "dependencies": {
     "@alchemy.run/cloudflare": "2.0.0-beta.87",
