@@ -34,6 +34,7 @@ const repo_root = Path.resolve(infra_dir, "..");
 const core_entry = Path.join(repo_root, "apps", "core", "dist", "ast_core", "index.js");
 const relay_entry = Path.join(repo_root, "apps", "relay", "src", "index.ts");
 const editor_entry = Path.join(repo_root, "apps", "editor", "src", "index.ts");
+const cdn_entry = Path.join(repo_root, "apps", "editor", "src", "cdn.ts");
 const site_root = Path.join(repo_root, "apps", "site");
 
 const stack_program = Effect.gen(function* () {
@@ -66,6 +67,13 @@ const stack_program = Effect.gen(function* () {
   });
 
   if (stage === "prod") {
+    yield* Cloudflare.Worker("CdnWorker", {
+      name: "ast-cdn",
+      main: cdn_entry,
+      compatibility: { date: EDITOR_COMPATIBILITY_DATE },
+      domain: "cdn.artisan.st",
+      workersDev: false as const,
+    });
     yield* Cloudflare.Email.SendingSubdomain("MailSending", {
       zoneId: MAIL_ZONE_ID,
       name: MAIL_SENDING_SUBDOMAIN,
