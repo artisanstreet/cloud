@@ -1,5 +1,5 @@
 <script lang="ts" effect>
-  import { browser } from "$app/environment";
+  import { browser } from "$app/env";
   import { Effect, Match, Schedule, Stream } from "effect";
   import { MediaQuery } from "svelte/reactivity";
   import { following, preceding, scenes } from "./scenes.ts";
