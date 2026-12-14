@@ -1,7 +1,5 @@
 <script lang="ts">
   import { Effect } from "effect";
-  import { onMount } from "svelte";
-  import { editor_download, windows_x64 } from "../lib/landing/download.ts";
   import "../lib/landing/editor.css";
   import Outline from "../lib/landing/outline.svelte";
   import Header from "../lib/landing/header.svelte";
@@ -17,12 +15,6 @@
       document.cookie = `landing_theme=${dark ? "dark" : "light"}; Path=/; Max-Age=31536000; SameSite=Lax`;
     })));
   }
-
-  let download = $state(windows_x64);
-
-  onMount(() => {
-    void Effect.runPromise(editor_download(navigator)).then((url) => { download = url; });
-  });
 </script>
 
 <svelte:head>
@@ -37,11 +29,15 @@
     <div class="intro">
       <h1>Introducing<br />Artisan Editor</h1>
       <p>Our first flagship release makes it fast and easy to build with coding agents. Now generally available.</p>
-      <a class="download" href={download}>
-        <svg width="14" height="14" viewBox="0 0 21 21" fill="currentColor" aria-hidden="true">
-          <path d="M0 0h10v10H0zM11 0h10v10H11zM0 11h10v10H0zM11 11h10v10H11z" />
-        </svg>
-        Download for Windows
+      <a class="download" href={data.download.href} title={data.download.title}>
+        {#if data.download.icon === "windows"}
+          <svg width="14" height="14" viewBox="0 0 21 21" fill="currentColor" aria-hidden="true">
+            <path d="M0 0h10v10H0zM11 0h10v10H11zM0 11h10v10H0zM11 11h10v10H11z" />
+          </svg>
+        {:else}
+          <span class="download-icon" aria-hidden="true"></span>
+        {/if}
+        {data.download.label}
         <Outline radius={6.4} />
       </a>
     </div>
@@ -139,6 +135,13 @@
     font-weight: 500;
     letter-spacing: -0.015em;
     text-decoration: none;
+  }
+
+  .download-icon {
+    width: 18px;
+    height: 18px;
+    background: currentColor;
+    mask: url("../lib/assets/tabler/download.svg") center / contain no-repeat;
   }
 
   .download:hover {box-shadow: var(--cast-lift);}

@@ -1,30 +1,40 @@
-import { Effect, Match } from "effect";
+import { Match } from "effect";
 
-type Browser = {
-  readonly userAgent: string;
-  readonly userAgentData?: {
-    readonly platform: string;
-    getHighEntropyValues(keys: string[]): Promise<{ architecture?: string }>;
-  };
-};
+const latest = "https://github.com/artisanstreet/editor/releases/latest";
 
-const releases = "https://github.com/artisanstreet/editor/releases/latest/download";
-export const windows_x64 = releases + "/Artisan-Editor-x86_64.exe";
-const windows_arm = releases + "/Artisan-Editor-aarch64.exe";
+const downloads = {
+  Windows: {
+    label: "Download for Windows",
+    icon: "windows",
+    title: "Artisan Editor for Windows (x86-64)",
+    href: `${latest}/download/Artisan-Editor-x86_64.exe`,
+  },
+  Mac: {
+    label: "Download for Mac",
+    icon: "download",
+    title: "Artisan Editor for Apple silicon (macOS 14 or later)",
+    href: `${latest}/download/Artisan-Editor-macos-aarch64.tar.gz`,
+  },
+  Linux: {
+    label: "Download for Linux",
+    icon: "download",
+    title: "Artisan Editor for Linux (x86-64)",
+    href: `${latest}/download/Artisan-Editor-linux-x86_64`,
+  },
+  Other: {
+    label: "View downloads",
+    icon: "download",
+    title: "All Artisan Editor downloads",
+    href: latest,
+  },
+} as const;
 
-export const editor_download = ({ userAgent, userAgentData }: Browser) => {
-  const fallback = /Windows[^)]*\b(?:ARM64|aarch64)\b/i.test(userAgent) ? windows_arm : windows_x64;
-  return Match.value(userAgentData).pipe(
-    Match.when({ platform: "Windows" }, (data) =>
-      Effect.tryPromise(() => data.getHighEntropyValues(["architecture"])).pipe(
-        Effect.map(({ architecture }) => Match.value(architecture).pipe(
-          Match.when("arm", () => windows_arm),
-          Match.when("x86", () => windows_x64),
-          Match.orElse(() => fallback),
-        )),
-        Effect.orElseSucceed(() => fallback),
-      ),
-    ),
-    Match.orElse(() => Effect.succeed(fallback)),
+export const editor_download = (user_agent: string | null) =>
+  Match.value(user_agent ?? "").pipe(
+    Match.when((ua) => /Android|Mobile|iPhone|iPad|iPod|CrOS|Windows Phone/i.test(ua), () => downloads.Other),
+    Match.when((ua) => /Macintosh|Mac OS X/i.test(ua), () => downloads.Mac),
+    Match.when((ua) => /\b(?:ARM\w*|aarch64|i[3-6]86|riscv\w*|ppc\w*)\b/i.test(ua), () => downloads.Other),
+    Match.when((ua) => /\bWindows\b/i.test(ua), () => downloads.Windows),
+    Match.when((ua) => /\bLinux\b/i.test(ua), () => downloads.Linux),
+    Match.orElse(() => downloads.Other),
   );
-};
