@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Effect } from "effect";
+  import artisan_neo from "../lib/assets/fonts/artisan-neo-variable.woff2";
   import "../lib/landing/editor.css";
   import Outline from "../lib/landing/outline.svelte";
   import Header from "../lib/landing/header.svelte";
@@ -19,6 +20,7 @@
 </script>
 
 <svelte:head>
+  <link rel="preload" href={artisan_neo} as="font" type="font/woff2" crossorigin="anonymous" />
   <title>Artisan Street</title>
   <meta name="color-scheme" content={dark ? "dark" : "only light"} />
   <meta name="description" content="Artisan Street builds Artisan Editor, a workspace for coding agents, and Aqua, the native UI framework behind it." />
@@ -99,7 +101,6 @@
     font-size: 2.75rem;
     line-height: 1.08;
     font-weight: 500;
-    letter-spacing: -0.045em;
   }
 
   @supports (background-clip: text) and (height: 1lh) {
@@ -117,7 +118,6 @@
     color: var(--secondary);
     font-size: 1rem;
     line-height: 1.5;
-    letter-spacing: -0.015em;
     text-wrap: pretty;
   }
 
@@ -135,7 +135,6 @@
     color: var(--white);
     font-size: 0.875rem;
     font-weight: 500;
-    letter-spacing: -0.015em;
     text-decoration: none;
   }
 

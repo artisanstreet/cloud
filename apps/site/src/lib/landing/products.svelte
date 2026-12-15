@@ -34,7 +34,6 @@
     font-size: 1.125rem;
     font-weight: 500;
     line-height: 1.4;
-    letter-spacing: -0.02em;
     text-decoration: none;
   }
 
