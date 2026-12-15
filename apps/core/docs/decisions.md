@@ -30,10 +30,8 @@ Owner: Core. Coordinated via root; Relay/Rust contributors read
 - `src/services/*` (identity, sessions, authz, machines, grants, generic
   encrypted vault, activity, deletion, janitor, mail, storage) is shared
   and never imports product code (enforced by `tests/architecture.test.ts`).
-- `src/products/editor/*` owns Editor MCP/skill/config/provider-adapter
-  logic: `config.ts` (bundles/manifests/revisions), `artifacts.ts`
-  (envelope validation), `providers.ts` (API-key adapter rules),
-  `routes.ts` (product router). Central `src/http.ts` composes it.
+- `src/products/editor/*` owns Editor configuration and engine credential
+  sync. The product handlers register routes in `src/http/router.ts`.
 - `src/contracts/*` is shared wire language (Effect Schema authoritative,
   strict requests, forward-compatible reads, OpenAPI generated from the
   runtime registry). Product-domain validation lives in the product layer.
@@ -84,20 +82,21 @@ Owner: Core. Coordinated via root; Relay/Rust contributors read
   grants pin `cnf` to the enrolled key. Noise XX transcript binding is
   Relay/Forge's job; Core supplies keys + JWTs only (no X25519 registry).
 
-## Vault (two stores, no fake OAuth)
+## Engine credentials and configuration
 
-- `provider_connections`: API keys ONLY (anthropic/openai/openrouter/
-  google). The only OAuth Core performs is Google/GitHub account sign-in;
-  it never runs OAuth against AI providers. Encrypted at rest, released
-  solely to assigned live machines of the same account.
-- `engine_artifacts`: opaque envelopes from the harness's OWN local login
-  (claude/codex/opencode subscription or key flows — the only OAuth that
-  exists runs locally in the harness). Core validates envelope shape,
-  encrypts the blob, releases only to assigned machines where Forge
-  imports the files. Machine-authenticated discovery lists only the
-  caller's own assigned metadata (no secrets, no other machines).
-- Assignment mutations bind BOTH ends to the caller's account in SQL;
-  config state reports additionally refuse version regressions (409 vs 403).
+- Each Artisan account has private engine credential storage from its first
+  use. A connected computer restores supported engine logins without a
+  Passwords profile, an additional unlock step or a second computer online.
+  Provider authentication stays in the engine on the user's computer.
+- Core releases the account key to active enrolled computers after verifying
+  machine proof. Core can decrypt this data. Passwords vaults keep their
+  existing key management and contain no Editor entries.
+- HKDF-SHA256 derives distinct client and storage keys from the Core master
+  key using the account ID and versioned purpose. Forge and Core authenticate
+  the account, engine, seat and revision. A conditional write advances a
+  single seat. A deletion retains only the revision and slot metadata.
+  Account deletion cascades to all rows. Revocation blocks future access,
+  without invalidating credentials already issued by an engine provider.
 - `config_bundles` uniqueness is per account (a global content hash would
   collide across tenants). Publishing is insert-or-nothing + bounded retry
   (concurrency-safe without error-shape coupling); identical content dedups.

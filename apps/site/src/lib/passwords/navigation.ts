@@ -13,7 +13,6 @@ export const categories = [
   ["Trash", "trash"],
 ] as const;
 export const sections = [
-  ["Vaults", "folder"],
   ["People & agents", "bot-id"],
   ["Security", "shield-lock"],
   ["Activity", "device-laptop"],
@@ -53,8 +52,8 @@ export type Page = Data.TaggedEnum<{
   Section: { name: Section };
   Item: { id: string; via?: "Security" | undefined };
   Form: { kind: Kind; id: string | null; via?: "Security" | undefined };
+  SwitchVault: {};
   NewVault: {};
-  Editor: {};
   Request: { reference: string };
 }>;
 export const Page = Data.taggedEnum<Page>();
@@ -65,7 +64,7 @@ export const title = (page: Page, category: Category) =>
     Section: ({ name }) => name,
     Item: () => "Item details",
     Form: ({ kind, id }) => (id ? "Edit " : "New ") + kinds[kind].toLowerCase(),
+    SwitchVault: () => "Switch vault",
     NewVault: () => "New vault",
-    Editor: () => "Artisan Editor",
     Request: () => "Approve request",
   });

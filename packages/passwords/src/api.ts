@@ -1,4 +1,3 @@
-import * as Editor from "./editor/model.ts";
 import { Effect, Redacted, Schedule, Schema } from "effect";
 import { Box, Public, encoded, fingerprint, id, sign, token, type Identity } from "./crypto.ts";
 import { Release } from "./grants.ts";
@@ -164,7 +163,6 @@ const failure = (status: number) => {
 
 const repeatable = new Set([
   "poll",
-  "editor",
   "account",
   "status",
   "phone",
@@ -280,12 +278,6 @@ export const api = (origin: string, transport: Transport, selected_account?: str
       send("approved", Schema.Struct({ account: Schema.NullOr(Account) }), null, pending.proof),
     connect: (user: Identity, account: Account, pending: Link) =>
       register(user, account, pending.request.label, pending),
-    editor: (connection: Connection, stamp: string | null = null) =>
-      send("editor", Editor.Result, connection, { stamp }),
-    editor_write: (connection: Connection, packet: Editor.Packet) =>
-      send("editor-write", Receipt, connection, packet),
-    editor_access: (connection: Connection, access: Editor.Access | Editor.Withdrawal) =>
-      send("editor-access", Receipt, connection, access),
     status: (connection: Connection) => send("status", Status, connection),
     revoke: (connection: Connection, id: string) => send("revoke", Receipt, connection, { id }),
     profile: (connection: Connection, id: string) => send("profile", Public, connection, { id }),

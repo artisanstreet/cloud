@@ -1,4 +1,4 @@
-import * as V from "./editor/vault.ts";
+import * as E from "./editor/credentials.ts";
 import * as P from "./passwords.ts";
 import { Schema } from "effect";
 import * as C from "./v1.ts";
@@ -22,12 +22,10 @@ const reg = <R extends RouteDef>(r: R): R => {
 };
 
 export const R = {
-  editor_vault_sync: reg({ method: "POST", path: "/v1/editor-vault/sync", summary: "Register this computer and synchronise its encrypted Editor vault", tags: ["editor"], auth: "machine", request_schema: V.Request, response_schema: V.Sync }),
-  editor_vault_recovery: reg({ method: "POST", path: "/v1/editor-vault/recovery", summary: "Register or withdraw an offline Editor vault recovery key", tags: ["editor"], auth: "machine", request_schema: V.Recovery, response_schema: P.Receipt }),
-  editor_vault_write: reg({ method: "POST", path: "/v1/editor-vault/write", summary: "Save a signed Editor credential revision from an enrolled computer", tags: ["editor"], auth: "machine", request_schema: V.Packet, response_schema: P.Receipt }),
-  passwords_editor: reg({ method: "POST", path: "/v1/passwords/editor", summary: "Synchronise this account’s Artisan Editor vault", tags: ["passwords"], auth: "passwords", request_schema: V.OwnerRequest, response_schema: V.OwnerSync }),
-  passwords_editor_write: reg({ method: "POST", path: "/v1/passwords/editor-write", summary: "Save a signed Editor credential revision from Passwords", tags: ["passwords"], auth: "passwords", request_schema: V.Packet, response_schema: P.Receipt }),
-  passwords_editor_access: reg({ method: "POST", path: "/v1/passwords/editor-access", summary: "Change computer access or revoke the Editor vault recovery key", tags: ["passwords"], auth: "passwords", request_schema: V.Access, response_schema: P.Receipt }),
+  credentials_list: reg({ method: "POST", path: "/v1/editor/credentials/list", summary: "List engine credential revisions for this computer’s account", tags: ["editor"], auth: "machine", request_schema: E.List, response_schema: E.Catalog }),
+  credentials_key: reg({ method: "POST", path: "/v1/editor/credentials/key", summary: "Unlock this account’s engine credentials on an enrolled computer", tags: ["editor"], auth: "machine", request_schema: E.List, response_schema: E.Key }),
+  credentials_read: reg({ method: "POST", path: "/v1/editor/credentials/read", summary: "Restore one current engine credential on an enrolled computer", tags: ["editor"], auth: "machine", request_schema: E.Read, response_schema: E.Released }),
+  credentials_write: reg({ method: "POST", path: "/v1/editor/credentials/write", summary: "Save, rotate or remove a managed engine login", tags: ["editor"], auth: "machine", request_schema: E.Write, response_schema: E.Receipt }),
   passwords_account: reg({ method: "GET", path: "/v1/passwords/account", summary: "Retrieve the signed-in Artisan account and Passwords fingerprint", tags: ["passwords"], auth: "session", response_schema: P.Account }),
   passwords_enroll: reg({ method: "POST", path: "/v1/passwords/enroll", summary: "Register a Passwords identity or recover a device", tags: ["passwords"], auth: "session", request_schema: P.Enroll, response_schema: P.Receipt }),
   passwords_authorize: reg({ method: "POST", path: "/v1/passwords/authorize", summary: "Approve a Passwords client for this signed-in account", tags: ["passwords"], auth: "session", request_schema: P.Authorization, response_schema: P.Lookup }),

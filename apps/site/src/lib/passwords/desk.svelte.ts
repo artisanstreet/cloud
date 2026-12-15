@@ -1,6 +1,4 @@
 import { Effect, Option } from "effect";
-import type { Snapshot as EditorVault } from "@artisanstreet/passwords/editor/model";
-import { synchronize } from "@artisanstreet/passwords/editor/vault";
 import {
   Crypto,
   Invalid,
@@ -81,11 +79,6 @@ export class Desk {
   code_request = $state<string | null>(null);
   authorization = $state.raw<Authorization | null>(null);
   account = $state.raw<Account | null>(null);
-  editor_snapshot = $state.raw<EditorVault | null>(null);
-  editor_error = $state("");
-  editor = $derived(this.editor_error ? null : this.editor_snapshot);
-  editor_sync = 0;
-  editor_request = 0;
   application = $state.raw<import("./platform.ts").Application | null>(null);
   ready = $state(false);
   busy = $state(false);
@@ -277,7 +270,6 @@ export class Desk {
     this.generation++;
     if (this.current) Crypto.forget_identity(this.current.user);
     this.current = null;
-    this.clear_editor();
     this.tickets = [];
     this.browser_request = null;
     this.pending = null;
@@ -381,7 +373,6 @@ export class Desk {
       Effect.gen({ self: this }, function* () {
         const link = session.preferences.connection;
         if (!link || (activate && this.current !== session)) return session;
-        this.clear_editor();
         const local = disconnect(session);
         yield* this.persist(local, activate);
         yield* this.clear_unlock;
@@ -472,28 +463,6 @@ export class Desk {
     this.pending = yield* Phone.request_unlock(this.platform.api, local, Date.now());
   });
 
-  clear_editor = () => {
-    this.editor_snapshot = null;
-    this.editor_error = "";
-    this.editor_sync = 0;
-    this.editor_request++;
-  };
-
-  refresh_editor = Effect.gen({ self: this }, function* () {
-    const session = this.current;
-    const connection = session?.preferences.connection;
-    if (!session || !connection) return;
-    const request = ++this.editor_request;
-    this.editor_sync = Date.now();
-    const result = yield* synchronize(session.user, this.platform.api, connection, this.editor_snapshot).pipe(
-      Effect.retry({ times: 1, while: (error) => error._tag === "Conflict" }),
-      Effect.result,
-    );
-    if (this.current?.user !== session.user || this.editor_request !== request) return;
-    if (result._tag === "Success") this.editor_snapshot = result.success;
-    this.editor_error = result._tag === "Failure" ? result.failure.message : "";
-  });
-
   refresh = (keep_both = false) =>
     Effect.gen({ self: this }, function* () {
       const local = this.current;
@@ -523,7 +492,6 @@ export class Desk {
       if (same) this.current = latest;
       else yield* this.persist(latest);
       yield* this.remember_device(latest);
-      yield* this.refresh_editor;
       this.conflict = false;
       this.offline = false;
     });

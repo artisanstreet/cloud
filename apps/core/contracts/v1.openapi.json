@@ -6,9 +6,9 @@
     "description": "AST account authority: identity, machines, grants, vault, config. Generated from runtime Effect Schemas; do not hand-edit."
   },
   "paths": {
-    "/v1/editor-vault/sync": {
+    "/v1/editor/credentials/list": {
       "post": {
-        "summary": "Register this computer and synchronise its encrypted Editor vault",
+        "summary": "List engine credential revisions for this computer’s account",
         "tags": [
           "editor"
         ],
@@ -20,426 +20,64 @@
                 "schema": {
                   "$schema": "http://json-schema.org/draft-07/schema#",
                   "$defs": {
-                    "UUID": {
-                      "type": "string",
-                      "description": "a Universally Unique Identifier",
-                      "format": "uuid",
-                      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
-                    },
                     "Int": {
                       "type": "integer",
                       "description": "an integer",
                       "title": "int"
                     }
                   },
-                  "anyOf": [
-                    {
-                      "type": "object",
-                      "required": [
-                        "vault",
-                        "stamp"
-                      ],
-                      "properties": {
-                        "vault": {
-                          "type": "object",
-                          "required": [
-                            "id",
-                            "owner",
-                            "recovery",
-                            "devices",
-                            "entries",
-                            "history"
-                          ],
-                          "properties": {
-                            "id": {
-                              "$ref": "#/$defs/UUID"
-                            },
-                            "owner": {
-                              "anyOf": [
-                                {
-                                  "type": "object",
-                                  "required": [
-                                    "id",
-                                    "kem",
-                                    "signer"
-                                  ],
-                                  "properties": {
-                                    "id": {
-                                      "type": "string",
-                                      "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
-                                      "pattern": "^[A-Za-z0-9_-]{43}$"
-                                    },
-                                    "kem": {
-                                      "type": "string",
-                                      "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                                      "title": "maxLength(2091)",
-                                      "minLength": 2091,
-                                      "maxLength": 2091,
-                                      "pattern": "^[a-zA-Z0-9_-]+$"
-                                    },
-                                    "signer": {
-                                      "type": "string",
-                                      "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                                      "title": "maxLength(3456)",
-                                      "minLength": 3456,
-                                      "maxLength": 3456,
-                                      "pattern": "^[a-zA-Z0-9_-]+$"
-                                    }
-                                  },
-                                  "additionalProperties": false
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ]
-                            },
-                            "recovery": {
-                              "anyOf": [
-                                {
-                                  "type": "object",
-                                  "required": [
-                                    "id",
-                                    "kem",
-                                    "signer"
-                                  ],
-                                  "properties": {
-                                    "id": {
-                                      "type": "string",
-                                      "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
-                                      "pattern": "^[A-Za-z0-9_-]{43}$"
-                                    },
-                                    "kem": {
-                                      "type": "string",
-                                      "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                                      "title": "maxLength(2091)",
-                                      "minLength": 2091,
-                                      "maxLength": 2091,
-                                      "pattern": "^[a-zA-Z0-9_-]+$"
-                                    },
-                                    "signer": {
-                                      "type": "string",
-                                      "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                                      "title": "maxLength(3456)",
-                                      "minLength": 3456,
-                                      "maxLength": 3456,
-                                      "pattern": "^[a-zA-Z0-9_-]+$"
-                                    }
-                                  },
-                                  "additionalProperties": false
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ]
-                            },
-                            "devices": {
-                              "type": "array",
-                              "items": {
-                                "type": "object",
-                                "required": [
-                                  "machine_id",
-                                  "label",
-                                  "profile",
-                                  "enabled",
-                                  "revision"
-                                ],
-                                "properties": {
-                                  "machine_id": {
-                                    "type": "string",
-                                    "description": "a string matching the pattern ^mch_[0-9A-HJKMNP-TV-Z]{26}$",
-                                    "pattern": "^mch_[0-9A-HJKMNP-TV-Z]{26}$"
-                                  },
-                                  "label": {
-                                    "type": "string"
-                                  },
-                                  "profile": {
-                                    "type": "object",
-                                    "required": [
-                                      "id",
-                                      "kem",
-                                      "signer"
-                                    ],
-                                    "properties": {
-                                      "id": {
-                                        "type": "string",
-                                        "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
-                                        "pattern": "^[A-Za-z0-9_-]{43}$"
-                                      },
-                                      "kem": {
-                                        "type": "string",
-                                        "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                                        "title": "maxLength(2091)",
-                                        "minLength": 2091,
-                                        "maxLength": 2091,
-                                        "pattern": "^[a-zA-Z0-9_-]+$"
-                                      },
-                                      "signer": {
-                                        "type": "string",
-                                        "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                                        "title": "maxLength(3456)",
-                                        "minLength": 3456,
-                                        "maxLength": 3456,
-                                        "pattern": "^[a-zA-Z0-9_-]+$"
-                                      }
-                                    },
-                                    "additionalProperties": false
-                                  },
-                                  "enabled": {
-                                    "type": "boolean"
-                                  },
-                                  "revision": {
-                                    "$ref": "#/$defs/Int",
-                                    "description": "a number between 1 and 2147483647",
-                                    "title": "between(1, 2147483647)",
-                                    "minimum": 1,
-                                    "maximum": 2147483647
-                                  }
-                                },
-                                "additionalProperties": false
-                              }
-                            },
-                            "entries": {
-                              "type": "array",
-                              "items": {
-                                "type": "object",
-                                "required": [
-                                  "version",
-                                  "vault",
-                                  "engine",
-                                  "revision",
-                                  "action",
-                                  "author",
-                                  "keys",
-                                  "ciphertext",
-                                  "signature"
-                                ],
-                                "properties": {
-                                  "version": {
-                                    "type": "number",
-                                    "enum": [
-                                      1
-                                    ]
-                                  },
-                                  "vault": {
-                                    "$ref": "#/$defs/UUID"
-                                  },
-                                  "engine": {
-                                    "type": "string",
-                                    "enum": [
-                                      "codex",
-                                      "claude",
-                                      "opencode",
-                                      "antigravity"
-                                    ]
-                                  },
-                                  "revision": {
-                                    "$ref": "#/$defs/Int",
-                                    "description": "a number between 1 and 2147483647",
-                                    "title": "between(1, 2147483647)",
-                                    "minimum": 1,
-                                    "maximum": 2147483647
-                                  },
-                                  "action": {
-                                    "type": "string",
-                                    "enum": [
-                                      "save",
-                                      "grant",
-                                      "remove"
-                                    ]
-                                  },
-                                  "author": {
-                                    "type": "object",
-                                    "required": [
-                                      "id",
-                                      "kem",
-                                      "signer"
-                                    ],
-                                    "properties": {
-                                      "id": {
-                                        "type": "string",
-                                        "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
-                                        "pattern": "^[A-Za-z0-9_-]{43}$"
-                                      },
-                                      "kem": {
-                                        "type": "string",
-                                        "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                                        "title": "maxLength(2091)",
-                                        "minLength": 2091,
-                                        "maxLength": 2091,
-                                        "pattern": "^[a-zA-Z0-9_-]+$"
-                                      },
-                                      "signer": {
-                                        "type": "string",
-                                        "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                                        "title": "maxLength(3456)",
-                                        "minLength": 3456,
-                                        "maxLength": 3456,
-                                        "pattern": "^[a-zA-Z0-9_-]+$"
-                                      }
-                                    },
-                                    "additionalProperties": false
-                                  },
-                                  "keys": {
-                                    "type": "array",
-                                    "items": {
-                                      "type": "object",
-                                      "required": [
-                                        "id",
-                                        "box"
-                                      ],
-                                      "properties": {
-                                        "id": {
-                                          "type": "string",
-                                          "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
-                                          "pattern": "^[A-Za-z0-9_-]{43}$"
-                                        },
-                                        "box": {
-                                          "type": "object",
-                                          "required": [
-                                            "encapsulation",
-                                            "body"
-                                          ],
-                                          "properties": {
-                                            "encapsulation": {
-                                              "type": "string",
-                                              "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                                              "title": "maxLength(2091)",
-                                              "minLength": 2091,
-                                              "maxLength": 2091,
-                                              "pattern": "^[a-zA-Z0-9_-]+$"
-                                            },
-                                            "body": {
-                                              "type": "string",
-                                              "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                                              "title": "maxLength(80)",
-                                              "minLength": 80,
-                                              "maxLength": 80,
-                                              "pattern": "^[a-zA-Z0-9_-]+$"
-                                            }
-                                          },
-                                          "additionalProperties": false
-                                        }
-                                      },
-                                      "additionalProperties": false
-                                    },
-                                    "description": "an array of at most 256 item(s)",
-                                    "title": "maxItems(256)",
-                                    "maxItems": 256
-                                  },
-                                  "ciphertext": {
-                                    "anyOf": [
-                                      {
-                                        "type": "string",
-                                        "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                                        "title": "maxLength(49152)",
-                                        "minLength": 39,
-                                        "maxLength": 49152,
-                                        "pattern": "^[a-zA-Z0-9_-]+$"
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ]
-                                  },
-                                  "signature": {
-                                    "type": "string",
-                                    "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                                    "title": "maxLength(6170)",
-                                    "minLength": 6170,
-                                    "maxLength": 6170,
-                                    "pattern": "^[a-zA-Z0-9_-]+$"
-                                  }
-                                },
-                                "additionalProperties": false
-                              }
-                            },
-                            "history": {
-                              "type": "array",
-                              "items": {
-                                "type": "object",
-                                "required": [
-                                  "engine",
-                                  "revision",
-                                  "action",
-                                  "author",
-                                  "created_at"
-                                ],
-                                "properties": {
-                                  "engine": {
-                                    "type": "string",
-                                    "enum": [
-                                      "codex",
-                                      "claude",
-                                      "opencode",
-                                      "antigravity"
-                                    ]
-                                  },
-                                  "revision": {
-                                    "$ref": "#/$defs/Int",
-                                    "description": "a number between 1 and 2147483647",
-                                    "title": "between(1, 2147483647)",
-                                    "minimum": 1,
-                                    "maximum": 2147483647
-                                  },
-                                  "action": {
-                                    "type": "string",
-                                    "enum": [
-                                      "save",
-                                      "grant",
-                                      "remove"
-                                    ]
-                                  },
-                                  "author": {
-                                    "type": "string",
-                                    "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
-                                    "pattern": "^[A-Za-z0-9_-]{43}$"
-                                  },
-                                  "created_at": {
-                                    "type": "string"
-                                  }
-                                },
-                                "additionalProperties": false
-                              }
-                            }
+                  "type": "object",
+                  "required": [
+                    "account_id",
+                    "entries"
+                  ],
+                  "properties": {
+                    "account_id": {
+                      "type": "string",
+                      "description": "a string matching the pattern ^acct_[0-9A-HJKMNP-TV-Z]{26}$",
+                      "pattern": "^acct_[0-9A-HJKMNP-TV-Z]{26}$"
+                    },
+                    "entries": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "engine",
+                          "seat",
+                          "revision",
+                          "available"
+                        ],
+                        "properties": {
+                          "engine": {
+                            "type": "string",
+                            "enum": [
+                              "claude",
+                              "codex",
+                              "opencode",
+                              "antigravity"
+                            ]
                           },
-                          "additionalProperties": false
+                          "seat": {
+                            "type": "string",
+                            "description": "a string matching the pattern ^(primary|[0-9a-f]{12})$",
+                            "pattern": "^(primary|[0-9a-f]{12})$"
+                          },
+                          "revision": {
+                            "$ref": "#/$defs/Int",
+                            "description": "a number between 1 and 2147483647",
+                            "title": "between(1, 2147483647)",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "available": {
+                            "type": "boolean"
+                          }
                         },
-                        "stamp": {
-                          "type": "string",
-                          "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
-                          "pattern": "^[A-Za-z0-9_-]{43}$"
-                        }
-                      },
-                      "additionalProperties": false
-                    },
-                    {
-                      "type": "object",
-                      "required": [
-                        "vault"
-                      ],
-                      "properties": {
-                        "vault": {
-                          "type": "null"
-                        }
-                      },
-                      "additionalProperties": false
-                    },
-                    {
-                      "type": "object",
-                      "required": [
-                        "unchanged"
-                      ],
-                      "properties": {
-                        "unchanged": {
-                          "type": "boolean",
-                          "enum": [
-                            true
-                          ]
-                        }
-                      },
-                      "additionalProperties": false
+                        "additionalProperties": false
+                      }
                     }
-                  ]
+                  },
+                  "additionalProperties": false
                 }
               }
             }
@@ -562,87 +200,28 @@
             "application/json": {
               "schema": {
                 "$schema": "http://json-schema.org/draft-07/schema#",
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "required": [
-                      "profile",
-                      "signature"
-                    ],
-                    "properties": {
-                      "profile": {
-                        "type": "object",
-                        "required": [
-                          "id",
-                          "kem",
-                          "signer"
-                        ],
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
-                            "pattern": "^[A-Za-z0-9_-]{43}$"
-                          },
-                          "kem": {
-                            "type": "string",
-                            "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                            "title": "maxLength(2091)",
-                            "minLength": 2091,
-                            "maxLength": 2091,
-                            "pattern": "^[a-zA-Z0-9_-]+$"
-                          },
-                          "signer": {
-                            "type": "string",
-                            "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                            "title": "maxLength(3456)",
-                            "minLength": 3456,
-                            "maxLength": 3456,
-                            "pattern": "^[a-zA-Z0-9_-]+$"
-                          }
-                        },
-                        "additionalProperties": false
-                      },
-                      "signature": {
-                        "type": "string",
-                        "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                        "title": "maxLength(6170)",
-                        "minLength": 6170,
-                        "maxLength": 6170,
-                        "pattern": "^[a-zA-Z0-9_-]+$"
-                      }
-                    },
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "required": [
-                      "id",
-                      "stamp"
-                    ],
-                    "properties": {
-                      "id": {
-                        "type": "string",
-                        "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
-                        "pattern": "^[A-Za-z0-9_-]{43}$"
-                      },
-                      "stamp": {
-                        "type": "string",
-                        "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
-                        "pattern": "^[A-Za-z0-9_-]{43}$"
-                      }
-                    },
-                    "additionalProperties": false
+                "type": "object",
+                "required": [
+                  "version"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "number",
+                    "enum": [
+                      1
+                    ]
                   }
-                ]
+                },
+                "additionalProperties": false
               }
             }
           }
         }
       }
     },
-    "/v1/editor-vault/recovery": {
+    "/v1/editor/credentials/key": {
       "post": {
-        "summary": "Register or withdraw an offline Editor vault recovery key",
+        "summary": "Unlock this account’s engine credentials on an enrolled computer",
         "tags": [
           "editor"
         ],
@@ -653,21 +232,190 @@
               "application/json": {
                 "schema": {
                   "$schema": "http://json-schema.org/draft-07/schema#",
-                  "$defs": {
-                    "UUID": {
-                      "type": "string",
-                      "description": "a Universally Unique Identifier",
-                      "format": "uuid",
-                      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
-                    }
-                  },
                   "type": "object",
                   "required": [
-                    "id"
+                    "account_id",
+                    "key"
                   ],
                   "properties": {
-                    "id": {
-                      "$ref": "#/$defs/UUID"
+                    "account_id": {
+                      "type": "string",
+                      "description": "a string matching the pattern ^acct_[0-9A-HJKMNP-TV-Z]{26}$",
+                      "pattern": "^acct_[0-9A-HJKMNP-TV-Z]{26}$"
+                    },
+                    "key": {
+                      "type": "string",
+                      "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
+                      "pattern": "^[A-Za-z0-9_-]{43}$"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "type": "object",
+                "required": [
+                  "version"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "number",
+                    "enum": [
+                      1
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/editor/credentials/read": {
+      "post": {
+        "summary": "Restore one current engine credential on an enrolled computer",
+        "tags": [
+          "editor"
+        ],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "credential"
+                  ],
+                  "properties": {
+                    "credential": {
+                      "type": "string",
+                      "description": "a string at most 349526 character(s) long",
+                      "pattern": "^[A-Za-z0-9_-]+$",
+                      "title": "maxLength(349526)",
+                      "minLength": 39,
+                      "maxLength": 349526
                     }
                   },
                   "additionalProperties": false
@@ -794,1162 +542,249 @@
               "schema": {
                 "$schema": "http://json-schema.org/draft-07/schema#",
                 "$defs": {
-                  "UUID": {
-                    "type": "string",
-                    "description": "a Universally Unique Identifier",
-                    "format": "uuid",
-                    "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                  "Int": {
+                    "type": "integer",
+                    "description": "an integer",
+                    "title": "int"
                   }
                 },
                 "type": "object",
                 "required": [
-                  "vault",
-                  "previous",
-                  "next"
+                  "engine",
+                  "seat",
+                  "revision"
                 ],
                 "properties": {
-                  "vault": {
-                    "$ref": "#/$defs/UUID"
+                  "engine": {
+                    "type": "string",
+                    "enum": [
+                      "claude",
+                      "codex",
+                      "opencode",
+                      "antigravity"
+                    ]
+                  },
+                  "seat": {
+                    "type": "string",
+                    "description": "a string matching the pattern ^(primary|[0-9a-f]{12})$",
+                    "pattern": "^(primary|[0-9a-f]{12})$"
+                  },
+                  "revision": {
+                    "$ref": "#/$defs/Int",
+                    "description": "a number between 1 and 2147483647",
+                    "title": "between(1, 2147483647)",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/editor/credentials/write": {
+      "post": {
+        "summary": "Save, rotate or remove a managed engine login",
+        "tags": [
+          "editor"
+        ],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "$defs": {
+                    "Int": {
+                      "type": "integer",
+                      "description": "an integer",
+                      "title": "int"
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "revision"
+                  ],
+                  "properties": {
+                    "revision": {
+                      "$ref": "#/$defs/Int",
+                      "description": "a number between 1 and 2147483647",
+                      "title": "between(1, 2147483647)",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "$defs": {
+                  "Int": {
+                    "type": "integer",
+                    "description": "an integer",
+                    "title": "int"
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "engine",
+                  "seat",
+                  "previous",
+                  "credential"
+                ],
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "enum": [
+                      "claude",
+                      "codex",
+                      "opencode",
+                      "antigravity"
+                    ]
+                  },
+                  "seat": {
+                    "type": "string",
+                    "description": "a string matching the pattern ^(primary|[0-9a-f]{12})$",
+                    "pattern": "^(primary|[0-9a-f]{12})$"
                   },
                   "previous": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
-                        "pattern": "^[A-Za-z0-9_-]{43}$"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "next": {
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "required": [
-                          "profile",
-                          "signature"
-                        ],
-                        "properties": {
-                          "profile": {
-                            "type": "object",
-                            "required": [
-                              "id",
-                              "kem",
-                              "signer"
-                            ],
-                            "properties": {
-                              "id": {
-                                "type": "string",
-                                "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
-                                "pattern": "^[A-Za-z0-9_-]{43}$"
-                              },
-                              "kem": {
-                                "type": "string",
-                                "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                                "title": "maxLength(2091)",
-                                "minLength": 2091,
-                                "maxLength": 2091,
-                                "pattern": "^[a-zA-Z0-9_-]+$"
-                              },
-                              "signer": {
-                                "type": "string",
-                                "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                                "title": "maxLength(3456)",
-                                "minLength": 3456,
-                                "maxLength": 3456,
-                                "pattern": "^[a-zA-Z0-9_-]+$"
-                              }
-                            },
-                            "additionalProperties": false
-                          },
-                          "signature": {
-                            "type": "string",
-                            "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                            "title": "maxLength(6170)",
-                            "minLength": 6170,
-                            "maxLength": 6170,
-                            "pattern": "^[a-zA-Z0-9_-]+$"
-                          }
-                        },
-                        "additionalProperties": false
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                },
-                "additionalProperties": false
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/editor-vault/write": {
-      "post": {
-        "summary": "Save a signed Editor credential revision from an enrolled computer",
-        "tags": [
-          "editor"
-        ],
-        "responses": {
-          "200": {
-            "description": "ok",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "http://json-schema.org/draft-07/schema#",
-                  "$defs": {
-                    "UUID": {
-                      "type": "string",
-                      "description": "a Universally Unique Identifier",
-                      "format": "uuid",
-                      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
-                    }
-                  },
-                  "type": "object",
-                  "required": [
-                    "id"
-                  ],
-                  "properties": {
-                    "id": {
-                      "$ref": "#/$defs/UUID"
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "400",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "http://json-schema.org/draft-07/schema#",
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "required": [
-                        "code",
-                        "message",
-                        "request_id"
-                      ],
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "request_id": {
-                          "type": "string"
-                        }
-                      },
-                      "additionalProperties": false
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "401",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "http://json-schema.org/draft-07/schema#",
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "required": [
-                        "code",
-                        "message",
-                        "request_id"
-                      ],
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "request_id": {
-                          "type": "string"
-                        }
-                      },
-                      "additionalProperties": false
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "403",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "http://json-schema.org/draft-07/schema#",
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "required": [
-                        "code",
-                        "message",
-                        "request_id"
-                      ],
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "request_id": {
-                          "type": "string"
-                        }
-                      },
-                      "additionalProperties": false
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$schema": "http://json-schema.org/draft-07/schema#",
-                "$defs": {
-                  "UUID": {
-                    "type": "string",
-                    "description": "a Universally Unique Identifier",
-                    "format": "uuid",
-                    "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
-                  },
-                  "Int": {
-                    "type": "integer",
-                    "description": "an integer",
-                    "title": "int"
-                  }
-                },
-                "type": "object",
-                "required": [
-                  "version",
-                  "vault",
-                  "engine",
-                  "revision",
-                  "action",
-                  "author",
-                  "keys",
-                  "ciphertext",
-                  "signature"
-                ],
-                "properties": {
-                  "version": {
-                    "type": "number",
-                    "enum": [
-                      1
-                    ]
-                  },
-                  "vault": {
-                    "$ref": "#/$defs/UUID"
-                  },
-                  "engine": {
-                    "type": "string",
-                    "enum": [
-                      "codex",
-                      "claude",
-                      "opencode",
-                      "antigravity"
-                    ]
-                  },
-                  "revision": {
                     "$ref": "#/$defs/Int",
-                    "description": "a number between 1 and 2147483647",
-                    "title": "between(1, 2147483647)",
-                    "minimum": 1,
-                    "maximum": 2147483647
+                    "description": "a number between 0 and 2147483646",
+                    "title": "between(0, 2147483646)",
+                    "minimum": 0,
+                    "maximum": 2147483646
                   },
-                  "action": {
-                    "type": "string",
-                    "enum": [
-                      "save",
-                      "grant",
-                      "remove"
-                    ]
-                  },
-                  "author": {
-                    "type": "object",
-                    "required": [
-                      "id",
-                      "kem",
-                      "signer"
-                    ],
-                    "properties": {
-                      "id": {
-                        "type": "string",
-                        "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
-                        "pattern": "^[A-Za-z0-9_-]{43}$"
-                      },
-                      "kem": {
-                        "type": "string",
-                        "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                        "title": "maxLength(2091)",
-                        "minLength": 2091,
-                        "maxLength": 2091,
-                        "pattern": "^[a-zA-Z0-9_-]+$"
-                      },
-                      "signer": {
-                        "type": "string",
-                        "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                        "title": "maxLength(3456)",
-                        "minLength": 3456,
-                        "maxLength": 3456,
-                        "pattern": "^[a-zA-Z0-9_-]+$"
-                      }
-                    },
-                    "additionalProperties": false
-                  },
-                  "keys": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "required": [
-                        "id",
-                        "box"
-                      ],
-                      "properties": {
-                        "id": {
-                          "type": "string",
-                          "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
-                          "pattern": "^[A-Za-z0-9_-]{43}$"
-                        },
-                        "box": {
-                          "type": "object",
-                          "required": [
-                            "encapsulation",
-                            "body"
-                          ],
-                          "properties": {
-                            "encapsulation": {
-                              "type": "string",
-                              "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                              "title": "maxLength(2091)",
-                              "minLength": 2091,
-                              "maxLength": 2091,
-                              "pattern": "^[a-zA-Z0-9_-]+$"
-                            },
-                            "body": {
-                              "type": "string",
-                              "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                              "title": "maxLength(80)",
-                              "minLength": 80,
-                              "maxLength": 80,
-                              "pattern": "^[a-zA-Z0-9_-]+$"
-                            }
-                          },
-                          "additionalProperties": false
-                        }
-                      },
-                      "additionalProperties": false
-                    },
-                    "description": "an array of at most 256 item(s)",
-                    "title": "maxItems(256)",
-                    "maxItems": 256
-                  },
-                  "ciphertext": {
+                  "credential": {
                     "anyOf": [
                       {
                         "type": "string",
-                        "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                        "title": "maxLength(49152)",
+                        "description": "a string at most 349526 character(s) long",
+                        "pattern": "^[A-Za-z0-9_-]+$",
+                        "title": "maxLength(349526)",
                         "minLength": 39,
-                        "maxLength": 49152,
-                        "pattern": "^[a-zA-Z0-9_-]+$"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "signature": {
-                    "type": "string",
-                    "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                    "title": "maxLength(6170)",
-                    "minLength": 6170,
-                    "maxLength": 6170,
-                    "pattern": "^[a-zA-Z0-9_-]+$"
-                  }
-                },
-                "additionalProperties": false
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/passwords/editor": {
-      "post": {
-        "summary": "Synchronise this account’s Artisan Editor vault",
-        "tags": [
-          "passwords"
-        ],
-        "responses": {
-          "200": {
-            "description": "ok",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "http://json-schema.org/draft-07/schema#",
-                  "$defs": {
-                    "UUID": {
-                      "type": "string",
-                      "description": "a Universally Unique Identifier",
-                      "format": "uuid",
-                      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
-                    },
-                    "Int": {
-                      "type": "integer",
-                      "description": "an integer",
-                      "title": "int"
-                    }
-                  },
-                  "anyOf": [
-                    {
-                      "type": "object",
-                      "required": [
-                        "vault",
-                        "stamp"
-                      ],
-                      "properties": {
-                        "vault": {
-                          "type": "object",
-                          "required": [
-                            "id",
-                            "owner",
-                            "recovery",
-                            "devices",
-                            "entries",
-                            "history"
-                          ],
-                          "properties": {
-                            "id": {
-                              "$ref": "#/$defs/UUID"
-                            },
-                            "owner": {
-                              "anyOf": [
-                                {
-                                  "type": "object",
-                                  "required": [
-                                    "id",
-                                    "kem",
-                                    "signer"
-                                  ],
-                                  "properties": {
-                                    "id": {
-                                      "type": "string",
-                                      "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
-                                      "pattern": "^[A-Za-z0-9_-]{43}$"
-                                    },
-                                    "kem": {
-                                      "type": "string",
-                                      "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                                      "title": "maxLength(2091)",
-                                      "minLength": 2091,
-                                      "maxLength": 2091,
-                                      "pattern": "^[a-zA-Z0-9_-]+$"
-                                    },
-                                    "signer": {
-                                      "type": "string",
-                                      "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                                      "title": "maxLength(3456)",
-                                      "minLength": 3456,
-                                      "maxLength": 3456,
-                                      "pattern": "^[a-zA-Z0-9_-]+$"
-                                    }
-                                  },
-                                  "additionalProperties": false
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ]
-                            },
-                            "recovery": {
-                              "anyOf": [
-                                {
-                                  "type": "object",
-                                  "required": [
-                                    "id",
-                                    "kem",
-                                    "signer"
-                                  ],
-                                  "properties": {
-                                    "id": {
-                                      "type": "string",
-                                      "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
-                                      "pattern": "^[A-Za-z0-9_-]{43}$"
-                                    },
-                                    "kem": {
-                                      "type": "string",
-                                      "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                                      "title": "maxLength(2091)",
-                                      "minLength": 2091,
-                                      "maxLength": 2091,
-                                      "pattern": "^[a-zA-Z0-9_-]+$"
-                                    },
-                                    "signer": {
-                                      "type": "string",
-                                      "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                                      "title": "maxLength(3456)",
-                                      "minLength": 3456,
-                                      "maxLength": 3456,
-                                      "pattern": "^[a-zA-Z0-9_-]+$"
-                                    }
-                                  },
-                                  "additionalProperties": false
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ]
-                            },
-                            "devices": {
-                              "type": "array",
-                              "items": {
-                                "type": "object",
-                                "required": [
-                                  "machine_id",
-                                  "label",
-                                  "profile",
-                                  "enabled",
-                                  "revision"
-                                ],
-                                "properties": {
-                                  "machine_id": {
-                                    "type": "string",
-                                    "description": "a string matching the pattern ^mch_[0-9A-HJKMNP-TV-Z]{26}$",
-                                    "pattern": "^mch_[0-9A-HJKMNP-TV-Z]{26}$"
-                                  },
-                                  "label": {
-                                    "type": "string"
-                                  },
-                                  "profile": {
-                                    "type": "object",
-                                    "required": [
-                                      "id",
-                                      "kem",
-                                      "signer"
-                                    ],
-                                    "properties": {
-                                      "id": {
-                                        "type": "string",
-                                        "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
-                                        "pattern": "^[A-Za-z0-9_-]{43}$"
-                                      },
-                                      "kem": {
-                                        "type": "string",
-                                        "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                                        "title": "maxLength(2091)",
-                                        "minLength": 2091,
-                                        "maxLength": 2091,
-                                        "pattern": "^[a-zA-Z0-9_-]+$"
-                                      },
-                                      "signer": {
-                                        "type": "string",
-                                        "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                                        "title": "maxLength(3456)",
-                                        "minLength": 3456,
-                                        "maxLength": 3456,
-                                        "pattern": "^[a-zA-Z0-9_-]+$"
-                                      }
-                                    },
-                                    "additionalProperties": false
-                                  },
-                                  "enabled": {
-                                    "type": "boolean"
-                                  },
-                                  "revision": {
-                                    "$ref": "#/$defs/Int",
-                                    "description": "a number between 1 and 2147483647",
-                                    "title": "between(1, 2147483647)",
-                                    "minimum": 1,
-                                    "maximum": 2147483647
-                                  }
-                                },
-                                "additionalProperties": false
-                              }
-                            },
-                            "entries": {
-                              "type": "array",
-                              "items": {
-                                "type": "object",
-                                "required": [
-                                  "version",
-                                  "vault",
-                                  "engine",
-                                  "revision",
-                                  "action",
-                                  "author",
-                                  "keys",
-                                  "ciphertext",
-                                  "signature"
-                                ],
-                                "properties": {
-                                  "version": {
-                                    "type": "number",
-                                    "enum": [
-                                      1
-                                    ]
-                                  },
-                                  "vault": {
-                                    "$ref": "#/$defs/UUID"
-                                  },
-                                  "engine": {
-                                    "type": "string",
-                                    "enum": [
-                                      "codex",
-                                      "claude",
-                                      "opencode",
-                                      "antigravity"
-                                    ]
-                                  },
-                                  "revision": {
-                                    "$ref": "#/$defs/Int",
-                                    "description": "a number between 1 and 2147483647",
-                                    "title": "between(1, 2147483647)",
-                                    "minimum": 1,
-                                    "maximum": 2147483647
-                                  },
-                                  "action": {
-                                    "type": "string",
-                                    "enum": [
-                                      "save",
-                                      "grant",
-                                      "remove"
-                                    ]
-                                  },
-                                  "author": {
-                                    "type": "object",
-                                    "required": [
-                                      "id",
-                                      "kem",
-                                      "signer"
-                                    ],
-                                    "properties": {
-                                      "id": {
-                                        "type": "string",
-                                        "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
-                                        "pattern": "^[A-Za-z0-9_-]{43}$"
-                                      },
-                                      "kem": {
-                                        "type": "string",
-                                        "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                                        "title": "maxLength(2091)",
-                                        "minLength": 2091,
-                                        "maxLength": 2091,
-                                        "pattern": "^[a-zA-Z0-9_-]+$"
-                                      },
-                                      "signer": {
-                                        "type": "string",
-                                        "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                                        "title": "maxLength(3456)",
-                                        "minLength": 3456,
-                                        "maxLength": 3456,
-                                        "pattern": "^[a-zA-Z0-9_-]+$"
-                                      }
-                                    },
-                                    "additionalProperties": false
-                                  },
-                                  "keys": {
-                                    "type": "array",
-                                    "items": {
-                                      "type": "object",
-                                      "required": [
-                                        "id",
-                                        "box"
-                                      ],
-                                      "properties": {
-                                        "id": {
-                                          "type": "string",
-                                          "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
-                                          "pattern": "^[A-Za-z0-9_-]{43}$"
-                                        },
-                                        "box": {
-                                          "type": "object",
-                                          "required": [
-                                            "encapsulation",
-                                            "body"
-                                          ],
-                                          "properties": {
-                                            "encapsulation": {
-                                              "type": "string",
-                                              "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                                              "title": "maxLength(2091)",
-                                              "minLength": 2091,
-                                              "maxLength": 2091,
-                                              "pattern": "^[a-zA-Z0-9_-]+$"
-                                            },
-                                            "body": {
-                                              "type": "string",
-                                              "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                                              "title": "maxLength(80)",
-                                              "minLength": 80,
-                                              "maxLength": 80,
-                                              "pattern": "^[a-zA-Z0-9_-]+$"
-                                            }
-                                          },
-                                          "additionalProperties": false
-                                        }
-                                      },
-                                      "additionalProperties": false
-                                    },
-                                    "description": "an array of at most 256 item(s)",
-                                    "title": "maxItems(256)",
-                                    "maxItems": 256
-                                  },
-                                  "ciphertext": {
-                                    "anyOf": [
-                                      {
-                                        "type": "string",
-                                        "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                                        "title": "maxLength(49152)",
-                                        "minLength": 39,
-                                        "maxLength": 49152,
-                                        "pattern": "^[a-zA-Z0-9_-]+$"
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ]
-                                  },
-                                  "signature": {
-                                    "type": "string",
-                                    "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                                    "title": "maxLength(6170)",
-                                    "minLength": 6170,
-                                    "maxLength": 6170,
-                                    "pattern": "^[a-zA-Z0-9_-]+$"
-                                  }
-                                },
-                                "additionalProperties": false
-                              }
-                            },
-                            "history": {
-                              "type": "array",
-                              "items": {
-                                "type": "object",
-                                "required": [
-                                  "engine",
-                                  "revision",
-                                  "action",
-                                  "author",
-                                  "created_at"
-                                ],
-                                "properties": {
-                                  "engine": {
-                                    "type": "string",
-                                    "enum": [
-                                      "codex",
-                                      "claude",
-                                      "opencode",
-                                      "antigravity"
-                                    ]
-                                  },
-                                  "revision": {
-                                    "$ref": "#/$defs/Int",
-                                    "description": "a number between 1 and 2147483647",
-                                    "title": "between(1, 2147483647)",
-                                    "minimum": 1,
-                                    "maximum": 2147483647
-                                  },
-                                  "action": {
-                                    "type": "string",
-                                    "enum": [
-                                      "save",
-                                      "grant",
-                                      "remove"
-                                    ]
-                                  },
-                                  "author": {
-                                    "type": "string",
-                                    "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
-                                    "pattern": "^[A-Za-z0-9_-]{43}$"
-                                  },
-                                  "created_at": {
-                                    "type": "string"
-                                  }
-                                },
-                                "additionalProperties": false
-                              }
-                            }
-                          },
-                          "additionalProperties": false
-                        },
-                        "stamp": {
-                          "type": "string",
-                          "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
-                          "pattern": "^[A-Za-z0-9_-]{43}$"
-                        }
-                      },
-                      "additionalProperties": false
-                    },
-                    {
-                      "type": "object",
-                      "required": [
-                        "unchanged"
-                      ],
-                      "properties": {
-                        "unchanged": {
-                          "type": "boolean",
-                          "enum": [
-                            true
-                          ]
-                        }
-                      },
-                      "additionalProperties": false
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "400",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "http://json-schema.org/draft-07/schema#",
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "required": [
-                        "code",
-                        "message",
-                        "request_id"
-                      ],
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "request_id": {
-                          "type": "string"
-                        }
-                      },
-                      "additionalProperties": false
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "401",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "http://json-schema.org/draft-07/schema#",
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "required": [
-                        "code",
-                        "message",
-                        "request_id"
-                      ],
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "request_id": {
-                          "type": "string"
-                        }
-                      },
-                      "additionalProperties": false
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "403",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "http://json-schema.org/draft-07/schema#",
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "required": [
-                        "code",
-                        "message",
-                        "request_id"
-                      ],
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "request_id": {
-                          "type": "string"
-                        }
-                      },
-                      "additionalProperties": false
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "404",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "http://json-schema.org/draft-07/schema#",
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "required": [
-                        "code",
-                        "message",
-                        "request_id"
-                      ],
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "request_id": {
-                          "type": "string"
-                        }
-                      },
-                      "additionalProperties": false
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "409",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "http://json-schema.org/draft-07/schema#",
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "required": [
-                        "code",
-                        "message",
-                        "request_id"
-                      ],
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "request_id": {
-                          "type": "string"
-                        }
-                      },
-                      "additionalProperties": false
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "410": {
-            "description": "410",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "http://json-schema.org/draft-07/schema#",
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "required": [
-                        "code",
-                        "message",
-                        "request_id"
-                      ],
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "request_id": {
-                          "type": "string"
-                        }
-                      },
-                      "additionalProperties": false
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "413",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "http://json-schema.org/draft-07/schema#",
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "required": [
-                        "code",
-                        "message",
-                        "request_id"
-                      ],
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "request_id": {
-                          "type": "string"
-                        }
-                      },
-                      "additionalProperties": false
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "429",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "http://json-schema.org/draft-07/schema#",
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "required": [
-                        "code",
-                        "message",
-                        "request_id"
-                      ],
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "request_id": {
-                          "type": "string"
-                        }
-                      },
-                      "additionalProperties": false
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$schema": "http://json-schema.org/draft-07/schema#",
-                "type": "object",
-                "required": [
-                  "stamp"
-                ],
-                "properties": {
-                  "stamp": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
-                        "pattern": "^[A-Za-z0-9_-]{43}$"
+                        "maxLength": 349526
                       },
                       {
                         "type": "null"
@@ -1958,938 +793,6 @@
                   }
                 },
                 "additionalProperties": false
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/passwords/editor-write": {
-      "post": {
-        "summary": "Save a signed Editor credential revision from Passwords",
-        "tags": [
-          "passwords"
-        ],
-        "responses": {
-          "200": {
-            "description": "ok",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "http://json-schema.org/draft-07/schema#",
-                  "$defs": {
-                    "UUID": {
-                      "type": "string",
-                      "description": "a Universally Unique Identifier",
-                      "format": "uuid",
-                      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
-                    }
-                  },
-                  "type": "object",
-                  "required": [
-                    "id"
-                  ],
-                  "properties": {
-                    "id": {
-                      "$ref": "#/$defs/UUID"
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "400",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "http://json-schema.org/draft-07/schema#",
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "required": [
-                        "code",
-                        "message",
-                        "request_id"
-                      ],
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "request_id": {
-                          "type": "string"
-                        }
-                      },
-                      "additionalProperties": false
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "401",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "http://json-schema.org/draft-07/schema#",
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "required": [
-                        "code",
-                        "message",
-                        "request_id"
-                      ],
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "request_id": {
-                          "type": "string"
-                        }
-                      },
-                      "additionalProperties": false
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "403",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "http://json-schema.org/draft-07/schema#",
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "required": [
-                        "code",
-                        "message",
-                        "request_id"
-                      ],
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "request_id": {
-                          "type": "string"
-                        }
-                      },
-                      "additionalProperties": false
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "404",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "http://json-schema.org/draft-07/schema#",
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "required": [
-                        "code",
-                        "message",
-                        "request_id"
-                      ],
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "request_id": {
-                          "type": "string"
-                        }
-                      },
-                      "additionalProperties": false
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "409",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "http://json-schema.org/draft-07/schema#",
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "required": [
-                        "code",
-                        "message",
-                        "request_id"
-                      ],
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "request_id": {
-                          "type": "string"
-                        }
-                      },
-                      "additionalProperties": false
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "410": {
-            "description": "410",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "http://json-schema.org/draft-07/schema#",
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "required": [
-                        "code",
-                        "message",
-                        "request_id"
-                      ],
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "request_id": {
-                          "type": "string"
-                        }
-                      },
-                      "additionalProperties": false
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "413",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "http://json-schema.org/draft-07/schema#",
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "required": [
-                        "code",
-                        "message",
-                        "request_id"
-                      ],
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "request_id": {
-                          "type": "string"
-                        }
-                      },
-                      "additionalProperties": false
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "429",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "http://json-schema.org/draft-07/schema#",
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "required": [
-                        "code",
-                        "message",
-                        "request_id"
-                      ],
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "request_id": {
-                          "type": "string"
-                        }
-                      },
-                      "additionalProperties": false
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$schema": "http://json-schema.org/draft-07/schema#",
-                "$defs": {
-                  "UUID": {
-                    "type": "string",
-                    "description": "a Universally Unique Identifier",
-                    "format": "uuid",
-                    "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
-                  },
-                  "Int": {
-                    "type": "integer",
-                    "description": "an integer",
-                    "title": "int"
-                  }
-                },
-                "type": "object",
-                "required": [
-                  "version",
-                  "vault",
-                  "engine",
-                  "revision",
-                  "action",
-                  "author",
-                  "keys",
-                  "ciphertext",
-                  "signature"
-                ],
-                "properties": {
-                  "version": {
-                    "type": "number",
-                    "enum": [
-                      1
-                    ]
-                  },
-                  "vault": {
-                    "$ref": "#/$defs/UUID"
-                  },
-                  "engine": {
-                    "type": "string",
-                    "enum": [
-                      "codex",
-                      "claude",
-                      "opencode",
-                      "antigravity"
-                    ]
-                  },
-                  "revision": {
-                    "$ref": "#/$defs/Int",
-                    "description": "a number between 1 and 2147483647",
-                    "title": "between(1, 2147483647)",
-                    "minimum": 1,
-                    "maximum": 2147483647
-                  },
-                  "action": {
-                    "type": "string",
-                    "enum": [
-                      "save",
-                      "grant",
-                      "remove"
-                    ]
-                  },
-                  "author": {
-                    "type": "object",
-                    "required": [
-                      "id",
-                      "kem",
-                      "signer"
-                    ],
-                    "properties": {
-                      "id": {
-                        "type": "string",
-                        "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
-                        "pattern": "^[A-Za-z0-9_-]{43}$"
-                      },
-                      "kem": {
-                        "type": "string",
-                        "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                        "title": "maxLength(2091)",
-                        "minLength": 2091,
-                        "maxLength": 2091,
-                        "pattern": "^[a-zA-Z0-9_-]+$"
-                      },
-                      "signer": {
-                        "type": "string",
-                        "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                        "title": "maxLength(3456)",
-                        "minLength": 3456,
-                        "maxLength": 3456,
-                        "pattern": "^[a-zA-Z0-9_-]+$"
-                      }
-                    },
-                    "additionalProperties": false
-                  },
-                  "keys": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "required": [
-                        "id",
-                        "box"
-                      ],
-                      "properties": {
-                        "id": {
-                          "type": "string",
-                          "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
-                          "pattern": "^[A-Za-z0-9_-]{43}$"
-                        },
-                        "box": {
-                          "type": "object",
-                          "required": [
-                            "encapsulation",
-                            "body"
-                          ],
-                          "properties": {
-                            "encapsulation": {
-                              "type": "string",
-                              "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                              "title": "maxLength(2091)",
-                              "minLength": 2091,
-                              "maxLength": 2091,
-                              "pattern": "^[a-zA-Z0-9_-]+$"
-                            },
-                            "body": {
-                              "type": "string",
-                              "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                              "title": "maxLength(80)",
-                              "minLength": 80,
-                              "maxLength": 80,
-                              "pattern": "^[a-zA-Z0-9_-]+$"
-                            }
-                          },
-                          "additionalProperties": false
-                        }
-                      },
-                      "additionalProperties": false
-                    },
-                    "description": "an array of at most 256 item(s)",
-                    "title": "maxItems(256)",
-                    "maxItems": 256
-                  },
-                  "ciphertext": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                        "title": "maxLength(49152)",
-                        "minLength": 39,
-                        "maxLength": 49152,
-                        "pattern": "^[a-zA-Z0-9_-]+$"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "signature": {
-                    "type": "string",
-                    "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                    "title": "maxLength(6170)",
-                    "minLength": 6170,
-                    "maxLength": 6170,
-                    "pattern": "^[a-zA-Z0-9_-]+$"
-                  }
-                },
-                "additionalProperties": false
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/passwords/editor-access": {
-      "post": {
-        "summary": "Change computer access or revoke the Editor vault recovery key",
-        "tags": [
-          "passwords"
-        ],
-        "responses": {
-          "200": {
-            "description": "ok",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "http://json-schema.org/draft-07/schema#",
-                  "$defs": {
-                    "UUID": {
-                      "type": "string",
-                      "description": "a Universally Unique Identifier",
-                      "format": "uuid",
-                      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
-                    }
-                  },
-                  "type": "object",
-                  "required": [
-                    "id"
-                  ],
-                  "properties": {
-                    "id": {
-                      "$ref": "#/$defs/UUID"
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "400",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "http://json-schema.org/draft-07/schema#",
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "required": [
-                        "code",
-                        "message",
-                        "request_id"
-                      ],
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "request_id": {
-                          "type": "string"
-                        }
-                      },
-                      "additionalProperties": false
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "401",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "http://json-schema.org/draft-07/schema#",
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "required": [
-                        "code",
-                        "message",
-                        "request_id"
-                      ],
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "request_id": {
-                          "type": "string"
-                        }
-                      },
-                      "additionalProperties": false
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "403",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "http://json-schema.org/draft-07/schema#",
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "required": [
-                        "code",
-                        "message",
-                        "request_id"
-                      ],
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "request_id": {
-                          "type": "string"
-                        }
-                      },
-                      "additionalProperties": false
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "404",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "http://json-schema.org/draft-07/schema#",
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "required": [
-                        "code",
-                        "message",
-                        "request_id"
-                      ],
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "request_id": {
-                          "type": "string"
-                        }
-                      },
-                      "additionalProperties": false
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "409",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "http://json-schema.org/draft-07/schema#",
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "required": [
-                        "code",
-                        "message",
-                        "request_id"
-                      ],
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "request_id": {
-                          "type": "string"
-                        }
-                      },
-                      "additionalProperties": false
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "410": {
-            "description": "410",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "http://json-schema.org/draft-07/schema#",
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "required": [
-                        "code",
-                        "message",
-                        "request_id"
-                      ],
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "request_id": {
-                          "type": "string"
-                        }
-                      },
-                      "additionalProperties": false
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "413",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "http://json-schema.org/draft-07/schema#",
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "required": [
-                        "code",
-                        "message",
-                        "request_id"
-                      ],
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "request_id": {
-                          "type": "string"
-                        }
-                      },
-                      "additionalProperties": false
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "429",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "http://json-schema.org/draft-07/schema#",
-                  "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "required": [
-                        "code",
-                        "message",
-                        "request_id"
-                      ],
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "request_id": {
-                          "type": "string"
-                        }
-                      },
-                      "additionalProperties": false
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$schema": "http://json-schema.org/draft-07/schema#",
-                "$defs": {
-                  "UUID": {
-                    "type": "string",
-                    "description": "a Universally Unique Identifier",
-                    "format": "uuid",
-                    "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
-                  },
-                  "Int": {
-                    "type": "integer",
-                    "description": "an integer",
-                    "title": "int"
-                  }
-                },
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "required": [
-                      "vault",
-                      "id",
-                      "enabled",
-                      "revision",
-                      "signature"
-                    ],
-                    "properties": {
-                      "vault": {
-                        "$ref": "#/$defs/UUID"
-                      },
-                      "id": {
-                        "type": "string",
-                        "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
-                        "pattern": "^[A-Za-z0-9_-]{43}$"
-                      },
-                      "enabled": {
-                        "type": "boolean"
-                      },
-                      "revision": {
-                        "$ref": "#/$defs/Int",
-                        "description": "a number between 1 and 2147483647",
-                        "title": "between(1, 2147483647)",
-                        "minimum": 1,
-                        "maximum": 2147483647
-                      },
-                      "signature": {
-                        "type": "string",
-                        "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                        "title": "maxLength(6170)",
-                        "minLength": 6170,
-                        "maxLength": 6170,
-                        "pattern": "^[a-zA-Z0-9_-]+$"
-                      }
-                    },
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "required": [
-                      "vault",
-                      "id",
-                      "signature"
-                    ],
-                    "properties": {
-                      "vault": {
-                        "$ref": "#/$defs/UUID"
-                      },
-                      "id": {
-                        "type": "string",
-                        "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
-                        "pattern": "^[A-Za-z0-9_-]{43}$"
-                      },
-                      "signature": {
-                        "type": "string",
-                        "description": "a string matching the pattern ^[a-zA-Z0-9_-]+$",
-                        "title": "maxLength(6170)",
-                        "minLength": 6170,
-                        "maxLength": 6170,
-                        "pattern": "^[a-zA-Z0-9_-]+$"
-                      }
-                    },
-                    "additionalProperties": false
-                  }
-                ]
               }
             }
           }

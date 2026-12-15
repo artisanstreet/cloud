@@ -8,11 +8,22 @@ described here. Contact us at [privacy contact email].
 
 ## What we never collect
 
-We do not collect your threads, prompts, code, files, engine replies, file
-paths, voice recordings or transcripts, and we do not collect the identity of
-your accounts with coding engine providers. None of this leaves machines you
-control, except over the relay, which is end-to-end encrypted between your
-devices and which we cannot read.
+We do not collect your threads, prompts, code, project files or their paths,
+engine replies, voice recordings or transcripts. The relay carries traffic
+between your devices with end-to-end encryption. We cannot read that traffic.
+
+## Engine sign-in
+
+When you connect a computer to your Artisan account, Editor automatically
+syncs supported engine sign-ins with your other connected computers. These
+can include API keys, provider account identifiers and session tokens.
+Editor encrypts them before upload. Artisan manages the encryption key, so
+we can decrypt this data and a newly connected computer can restore it
+when you install the engine.
+
+Removing a synced engine account deletes its saved credentials at the next
+sync. Disconnecting a computer prevents it from retrieving new copies.
+It cannot revoke credentials already issued by the provider.
 
 ## Your account
 

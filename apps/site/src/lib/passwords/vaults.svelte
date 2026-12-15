@@ -14,7 +14,6 @@
   let prompt = $state<"rename" | "remove" | null>(null)
   const vault = $derived(desk.vault)
   const owned = $derived(vault && owner_of(vault.packet.access) === session.user.profile.id)
-  const credentials = $derived(desk.editor?.entries.filter(packet => packet.ciphertext).length ?? 0)
   const invitations = $derived(session.vaults.filter(v => !trusted(session, v)))
   const create = Effect.gen(function* () {
     if (!name.trim()) return yield* invalid("Enter a name for this vault.")
@@ -50,7 +49,7 @@
       <Field label="Vault name"><input type="text" bind:value={name} maxlength="256" placeholder="Work" /></Field>
       <p class="note">You’re the only member. You can invite people and set agent permissions later.</p>
       <div class="actions">
-        <Button onclick={() => desk.go(Page.Section({name:"Vaults"}))}>Cancel</Button>
+        <Button onclick={() => desk.go(Page.SwitchVault())}>Cancel</Button>
         <Button tone="horizon" disabled={desk.busy || !name.trim()} onclick={yield* desk.handle(create)}>Create vault</Button>
       </div>
     </div>
@@ -67,15 +66,8 @@
         detail={(member_role(access, session.user.profile.id) ?? "") + " · " + count + (count === 1 ? " item" : " items")}
         onclick={() => desk.select(access.vault)} />
     {:else}
-      {#if !session.preferences.connection}
-        <Row title="No vaults on this device" detail="Create a vault or accept an invitation." />
-      {/if}
+      <Row title="No vaults on this device" detail="Create a vault or accept an invitation." />
     {/each}
-    {#if session.preferences.connection}
-      <Row title="Artisan Editor" icon="folder-code"
-        detail={desk.editor ? "Owner · " + credentials + (credentials === 1 ? " engine credential" : " engine credentials") : desk.editor_error ? "Sync unavailable" : "Syncing…"}
-        onclick={() => desk.go(Page.Editor())} />
-    {/if}
   </Section>
   {#if invitations.length}
     <Section title="Invitations">
