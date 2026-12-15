@@ -16447,6 +16447,1033 @@
         }
       }
     },
+    "/v1/config/fleet": {
+      "get": {
+        "summary": "Read fleet preferences",
+        "tags": [
+          "config"
+        ],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "revision",
+                    "preferences"
+                  ],
+                  "properties": {
+                    "revision": {
+                      "type": "number"
+                    },
+                    "preferences": {
+                      "type": "object",
+                      "required": [],
+                      "properties": {
+                        "claude_enabled": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "codex_enabled": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "opencode_enabled": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "antigravity_enabled": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "claude_code_mode": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "codex_code_mode": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "codex_background_compaction": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "opencode_code_mode": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "hide_bad_model_options": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "model_customizations": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "suggestions": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "you_should_know": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "summary_titles": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "continue_after_restart": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "retry_when_overloaded": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "continue_after_usage_limit": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "curated_models": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "show_all_models": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "notifications": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "lower_refresh_rate": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "theme": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "speech_language": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "artisan_system_prompt": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "dark_mode": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "browser": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "font_set": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "streaming_mode": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "displayed_artwork": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "graphics_vsync": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "reduced_motion": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "high_contrast": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "zoom": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "default_engine_config": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "global_prompt": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "model_engine_configs": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "harness_engine_configs": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "model_groups": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Merge fleet preferences",
+        "tags": [
+          "config"
+        ],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "revision",
+                    "preferences"
+                  ],
+                  "properties": {
+                    "revision": {
+                      "type": "number"
+                    },
+                    "preferences": {
+                      "type": "object",
+                      "required": [],
+                      "properties": {
+                        "claude_enabled": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "codex_enabled": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "opencode_enabled": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "antigravity_enabled": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "claude_code_mode": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "codex_code_mode": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "codex_background_compaction": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "opencode_code_mode": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "hide_bad_model_options": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "model_customizations": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "suggestions": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "you_should_know": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "summary_titles": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "continue_after_restart": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "retry_when_overloaded": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "continue_after_usage_limit": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "curated_models": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "show_all_models": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "notifications": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "lower_refresh_rate": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "theme": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "speech_language": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "artisan_system_prompt": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "dark_mode": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "browser": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "font_set": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "streaming_mode": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "displayed_artwork": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "graphics_vsync": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "reduced_motion": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "high_contrast": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "zoom": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "default_engine_config": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "global_prompt": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "model_engine_configs": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "harness_engine_configs": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "model_groups": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "type": "object",
+                "required": [
+                  "initialize",
+                  "preferences"
+                ],
+                "properties": {
+                  "initialize": {
+                    "type": "boolean"
+                  },
+                  "preferences": {
+                    "type": "object",
+                    "required": [],
+                    "properties": {
+                      "claude_enabled": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "codex_enabled": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "opencode_enabled": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "antigravity_enabled": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "claude_code_mode": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "codex_code_mode": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "codex_background_compaction": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "opencode_code_mode": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "hide_bad_model_options": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "model_customizations": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "suggestions": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "you_should_know": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "summary_titles": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "continue_after_restart": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "retry_when_overloaded": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "continue_after_usage_limit": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "curated_models": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "show_all_models": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "notifications": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "lower_refresh_rate": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "theme": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "speech_language": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "artisan_system_prompt": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "dark_mode": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "browser": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "font_set": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "streaming_mode": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "displayed_artwork": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "graphics_vsync": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "reduced_motion": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "high_contrast": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "zoom": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "default_engine_config": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "global_prompt": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "model_engine_configs": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "harness_engine_configs": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "model_groups": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/activity": {
       "get": {
         "summary": "Recent activity",

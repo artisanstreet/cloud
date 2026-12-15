@@ -10,7 +10,9 @@ import { new_id } from "../../ids.ts";
 import { AppConfigTag, DbTag, db_run } from "../../services/deps.ts";
 import { record } from "../../services/activity.ts";
 import { get_blob, put_blob } from "../../services/storage.ts";
-import { EditorManifest } from "../../contracts/v1.ts";
+import read_fleet_query from "../../db/queries/config/read-fleet.sql"
+import update_fleet_query from "../../db/queries/config/update-fleet.sql"
+import { EditorManifest, FleetPreferences, FleetUpdate } from "../../contracts/v1.ts";
 import { StoredManifest, is_manifest_resp, to_editor_manifest_resp } from "../../contracts/response.ts";
 import insert_bundle from "../../db/queries/config/insert-bundle.sql"
 import get_latest_bundle_by_account from "../../db/queries/config/get-latest-bundle-by-account.sql"
@@ -191,3 +193,22 @@ export const read_machine_state = (account_id: string, machine_id: string) =>
       version: row.version,
       content_hash: row.content_hash };
   });
+
+const fleet_state = (row: { revision: number, preferences: string }) =>
+  Schema.decodeUnknown(Schema.parseJson(FleetPreferences))(row.preferences).pipe(
+    Effect.mapError((cause) => internal("invalid stored fleet preferences", { cause })),
+    Effect.map((preferences) => ({ revision: row.revision, preferences })),
+  );
+
+export const read_fleet = Effect.fn("read_fleet")(function* (account_id: string) {
+  const { db } = yield* DbTag;
+  const row = yield* db_run(() => read_fleet_query.run(db, { account_id }));
+  return row ? yield* fleet_state(row) : { revision: 0, preferences: {} };
+});
+
+export const update_fleet = Effect.fn("update_fleet")(function* (account_id: string, input: typeof FleetUpdate.Type) {
+  const { db } = yield* DbTag;
+  const preferences = JSON.stringify(input.preferences);
+  const row = yield* db_run(() => update_fleet_query.run(db, { account_id, preferences, initialize: input.initialize }));
+  return row ? yield* fleet_state(row) : yield* read_fleet(account_id);
+});

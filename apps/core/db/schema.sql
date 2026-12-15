@@ -178,6 +178,11 @@ create table if not exists relay_usage_monthly (
   primary key (account_id, period)
 );
 
+create table editor_fleet (
+  account_id text primary key references accounts (id) on delete cascade,
+  revision integer not null check (revision > 0),
+  preferences jsonb not null
+);
 create table if not exists config_bundles (
   id text primary key,
   account_id text not null references accounts (id),

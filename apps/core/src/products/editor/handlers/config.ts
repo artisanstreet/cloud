@@ -106,7 +106,24 @@ const config_report_handler = Effect.gen(function* () {
   return encode_ok(C.ConfigStateResp, data);
 });
 
+const fleet_read = Effect.gen(function* () {
+  const req = yield* HttpServerRequest.HttpServerRequest;
+  const { principal } = yield* (has_machine_header(req) ? proof_for_machine : session_of);
+  const state = yield* ConfigSvc.read_fleet(principal.account_id);
+  return encode_ok(C.FleetState, state).pipe(HttpServerResponse.setHeader("Cache-Control", "private, no-store"));
+});
+
+const fleet_update = Effect.gen(function* () {
+  const me = yield* session_for_mutation;
+  const { json } = yield* read_json_body;
+  const input = yield* decode_request(C.FleetUpdate, json);
+  const state = yield* ConfigSvc.update_fleet(me.account_id, input);
+  return encode_ok(C.FleetState, state);
+});
+
 export const router = HttpRouter.empty.pipe(
+  register_route(R.fleet_read, fleet_read),
+  register_route(R.fleet_update, fleet_update),
   register_route(
     R.bundle_publish,
       bundle_publish_handler,
