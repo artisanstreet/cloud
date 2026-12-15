@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Effect } from "effect";
+  import tux from "../lib/assets/tux.png";
   import "../lib/landing/editor.css";
   import Outline from "../lib/landing/outline.svelte";
   import Header from "../lib/landing/header.svelte";
@@ -34,6 +35,10 @@
           <svg width="14" height="14" viewBox="0 0 21 21" fill="currentColor" aria-hidden="true">
             <path d="M0 0h10v10H0zM11 0h10v10H11zM0 11h10v10H0zM11 11h10v10H11z" />
           </svg>
+        {:else if data.download.icon === "tux"}
+          <img src={tux} width="18" height="18" alt="" />
+        {:else if data.download.icon === "apple"}
+          <span class="apple-icon" aria-hidden="true"></span>
         {:else}
           <span class="download-icon" aria-hidden="true"></span>
         {/if}
@@ -137,10 +142,20 @@
     text-decoration: none;
   }
 
+  .download img {object-fit: contain;}
+
+  .apple-icon,
   .download-icon {
     width: 18px;
     height: 18px;
     background: currentColor;
+  }
+
+  .apple-icon {
+    mask: url("../lib/assets/apple.svg") center / contain no-repeat;
+  }
+
+  .download-icon {
     mask: url("../lib/assets/tabler/download.svg") center / contain no-repeat;
   }
 
