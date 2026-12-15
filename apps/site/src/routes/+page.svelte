@@ -68,9 +68,13 @@
 
   main {
     --panel-gap: clamp(28px, 5svh, 64px);
+    --intro-width: clamp(17rem, 36cqw, 25rem);
+    --column-gap: clamp(36px, 5vw, 100px);
+    --card-height: min(100cqh, (100cqw - var(--intro-width) - var(--column-gap) - 8px) / 1.5 + 8px);
+    container-type: size;
     display: grid;
     grid-template-columns: clamp(17rem, 36%, 25rem) minmax(0, 1fr);
-    gap: clamp(36px, 5vw, 100px);
+    gap: var(--column-gap);
     margin-top: var(--panel-gap);
   }
 
@@ -91,8 +95,20 @@
   }
 
   .intro {
-    margin-top: calc(clamp(64px, 13svh, 160px) - var(--panel-gap));
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    height: var(--card-height);
     max-width: 25rem;
+  }
+
+  .intro::before {
+    content: "";
+    flex: 0 1 calc(clamp(64px, 13svh, 160px) - var(--panel-gap));
+  }
+
+  .intro > :global(*) {
+    flex-shrink: 0;
   }
 
   h1 {
@@ -157,7 +173,7 @@
       margin-top: min(7dvh, 64px);
       gap: min(5dvh, 36px);
     }
-    .intro {margin-top: 0;}
+    .intro {display: block; height: auto;}
     .showcase {justify-items: center;}
   }
 
@@ -167,7 +183,7 @@
 
   @media (max-height: 500px) {
     main {margin-top: 12px; gap: 16px;}
-    .intro {margin-top: 0;}
+    .intro {display: block; height: auto;}
     h1 {font-size: 1.75rem;}
     p, .download {margin-top: 10px;}
   }
