@@ -42,7 +42,7 @@
     {#if desk.menu && desk.query}<Button tone="horizon" onclick={() => desk.menu = false}>See results</Button>{/if}
     <div class="group">
       {#each sections as [name, icon] (name)}
-        <button type="button" class="nav" onclick={() => desk.go(Page.Section({ name }))} aria-current={desk.page._tag === "Section" && desk.page.name === name ? "page" : undefined}>
+        <button type="button" class="nav" onclick={() => desk.go(Page.Section({ name }))} aria-current={(desk.page._tag === "Section" && desk.page.name === name) || (name === "Vaults" && desk.page._tag === "Editor") ? "page" : undefined}>
           <Icon name={icon} />{name}
         </button>
       {/each}

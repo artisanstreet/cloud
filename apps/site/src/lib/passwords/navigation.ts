@@ -54,6 +54,7 @@ export type Page = Data.TaggedEnum<{
   Item: { id: string; via?: "Security" | undefined };
   Form: { kind: Kind; id: string | null; via?: "Security" | undefined };
   NewVault: {};
+  Editor: {};
   Request: { reference: string };
 }>;
 export const Page = Data.taggedEnum<Page>();
@@ -65,5 +66,6 @@ export const title = (page: Page, category: Category) =>
     Item: () => "Item details",
     Form: ({ kind, id }) => (id ? "Edit " : "New ") + kinds[kind].toLowerCase(),
     NewVault: () => "New vault",
+    Editor: () => "Artisan Editor",
     Request: () => "Approve request",
   });

@@ -14,6 +14,7 @@
   import Report from "./report.svelte"
   import Rail from "./rail.svelte"
   import Vaults from "./vaults.svelte"
+  import Editor from "./editor/vault.svelte"
   import Access from "./access.svelte"
   import Settings from "./settings.svelte"
   import Transfer from "./transfer.svelte"
@@ -33,6 +34,7 @@
   const shortcuts = (event: KeyboardEvent) => {
     if (event.key === "Escape") {
       if (desk.menu) desk.menu = false
+      else if (page._tag === "Editor") desk.go(Page.Section({name:"Vaults"}))
       else if (page._tag === "Item" && page.via) desk.go(Page.Section({name:page.via}))
       else if (page._tag !== "List" && page._tag !== "Form" && page._tag !== "NewVault") desk.list()
     }
@@ -48,6 +50,8 @@
     }
   }
   yield* Effect.forever(Effect.gen(function* () {
+    if (!document.hidden && (!desk.editor_sync || (!desk.busy && Date.now() - desk.editor_sync >= 30000)))
+      yield* desk.refresh_editor
     yield* desk.inbox
     yield* Effect.sleep(4000)
     yield* desk.retain
@@ -62,7 +66,9 @@
   <Frame {caption}>
     {#snippet heading()}
       <button type="button" class="mobile" aria-label="Passwords navigation" onclick={() => desk.menu = true}>Passwords</button>
-      {#if vault}
+      {#if page._tag === "Editor"}
+        <button type="button" class="scope" onclick={() => desk.go(Page.Section({name:"Vaults"}))}>Vaults</button>
+      {:else if vault}
         <button type="button" class="scope" onclick={() => desk.go(Page.Section({ name:"Vaults" }))} aria-label={"Switch vault, " + vault.vault.name}>
           <span aria-hidden="true" class="letter" data-initial={Array.from(vault.vault.name)[0]?.toUpperCase()}></span>
           <span class="ellipsis">{vault.vault.name}</span>
@@ -116,7 +122,9 @@
       </Section>
     {/if}
     {#if desk.message}<p class="note" role="status">{desk.message}</p>{/if}
-    {#if page._tag === "List" && vault}
+    {#if page._tag === "Editor" && session.preferences.connection}
+      <Editor {desk} {session} connection={session.preferences.connection} />
+    {:else if page._tag === "List" && vault}
       <Library {desk} local={vault} />
     {:else if page._tag === "Form" && vault}
       <Form {desk} kind={page.kind} entry={vault.vault.entries.find(e => e.id === page.id)} />
