@@ -32,7 +32,7 @@
     padding-block: 0.5625rem;
     text-box: trim-both cap alphabetic;
     color: var(--ink);
-    font-size: 1.125rem;
+    font-size: 1.5rem;
     font-weight: 500;
     line-height: 1.4;
     text-decoration: none;
