@@ -13,7 +13,7 @@ const downloads = {
     label: "Download for Mac",
     icon: "download",
     title: "Artisan Editor for Apple silicon (macOS 14 or later)",
-    href: `${latest}/download/Artisan-Editor-macos-aarch64.tar.gz`,
+    href: `${latest}/download/Artisan-Editor-macos-aarch64.dmg`,
   },
   Linux: {
     label: "Download for Linux",

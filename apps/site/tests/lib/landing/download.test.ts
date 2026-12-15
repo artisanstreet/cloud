@@ -3,7 +3,7 @@ import { editor_download } from "../../../src/lib/landing/download.ts";
 
 it.each([
   ["Mozilla/5.0 (Windows NT 10.0; Win64; x64)", "Windows", "Artisan-Editor-x86_64.exe"],
-  ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", "Mac", "Artisan-Editor-macos-aarch64.tar.gz"],
+  ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", "Mac", "Artisan-Editor-macos-aarch64.dmg"],
   ["Mozilla/5.0 (X11; Linux x86_64)", "Linux", "Artisan-Editor-linux-x86_64"],
 ])("matches the download label and release asset for %s", (agent, system, asset) => {
   const download = editor_download(agent);
