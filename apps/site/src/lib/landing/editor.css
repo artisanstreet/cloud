@@ -9,10 +9,7 @@ body:has(.landing) {
   --secondary: oklch(0.47 0.03 260);
   --focus: oklch(0.623 0.214 259.815);
   --link: oklch(0.497 0.106 256.73);
-  --sky-accent: var(--link);
   --sky-link-gradient: linear-gradient(in srgb, oklch(0.37 0.16 262) 25%, oklch(0.55 0.145 250) 79%);
-  --rule-shade: oklch(from var(--gray-900) l c h / 0.08);
-  --rule-light: oklch(1 0 0 / 0.9);
   --rim: var(--gray-900);
   --rim-top: 0.1;
   --rim-bottom: 0.16;
@@ -30,8 +27,6 @@ body:has(.landing.dark) {
   --focus: oklch(0.707 0.165 254.624);
   --link: oklch(0.676 0.075 250.22);
   --sky-link-gradient: linear-gradient(in srgb, oklch(0.68 0.155 262) 25%, oklch(0.91 0.065 244) 79%);
-  --rule-shade: oklch(0 0 0 / 0.22);
-  --rule-light: oklch(1 0 0 / 0.08);
   --rim: var(--black);
   --rim-top: 0.4;
   --rim-bottom: 0.64;

@@ -3,6 +3,7 @@
   import "../lib/landing/editor.css";
   import Outline from "../lib/landing/outline.svelte";
   import Header from "../lib/landing/header.svelte";
+  import Products from "../lib/landing/products.svelte";
   import Showcase from "../lib/landing/showcase.svelte";
   import type { PageProps } from "./$types";
 
@@ -40,6 +41,7 @@
         {data.download.label}
         <Outline radius={6.4} />
       </a>
+      <Products />
     </div>
     <div class="showcase">
       <div class="preview">
