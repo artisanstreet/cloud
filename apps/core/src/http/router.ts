@@ -1,3 +1,4 @@
+import { router as editor_vault_router } from "../products/editor/handlers/vault.ts";
 import { router as passwords_router } from "../products/passwords/router.ts";
 import { Effect } from "effect";
 import * as HttpRouter from "@effect/platform/HttpRouter";
@@ -24,6 +25,7 @@ export const base_router = HttpRouter.empty.pipe(
   HttpRouter.concat(machines_router),
   HttpRouter.concat(relay_router),
   HttpRouter.concat(config_router),
+  HttpRouter.concat(editor_vault_router),
   HttpRouter.concat(account_router),
   HttpRouter.concat(sign_in_router),
   HttpRouter.concat(profile_router),
