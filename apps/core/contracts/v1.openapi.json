@@ -16473,6 +16473,18 @@
                       "type": "object",
                       "required": [],
                       "properties": {
+                        "skill_states": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "mcp_endpoints": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
                         "claude_enabled": {
                           "type": "string",
                           "description": "a string at most 131072 character(s) long",
@@ -16842,6 +16854,18 @@
                       "type": "object",
                       "required": [],
                       "properties": {
+                        "skill_states": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "mcp_endpoints": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
                         "claude_enabled": {
                           "type": "string",
                           "description": "a string at most 131072 character(s) long",
@@ -17241,6 +17265,18 @@
                     "type": "object",
                     "required": [],
                     "properties": {
+                      "skill_states": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "mcp_endpoints": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
                       "claude_enabled": {
                         "type": "string",
                         "description": "a string at most 131072 character(s) long",

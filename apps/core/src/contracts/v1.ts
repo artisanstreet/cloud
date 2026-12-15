@@ -320,6 +320,8 @@ export const SkillRefResp = Schema.Struct({
   ),
 });
 export const FleetPreferences = Schema.Struct({
+  skill_states: Schema.optional(Schema.String.pipe(Schema.maxLength(131072))),
+  mcp_endpoints: Schema.optional(Schema.String.pipe(Schema.maxLength(131072))),
   claude_enabled: Schema.optional(Schema.String.pipe(Schema.maxLength(131072))),
   codex_enabled: Schema.optional(Schema.String.pipe(Schema.maxLength(131072))),
   opencode_enabled: Schema.optional(Schema.String.pipe(Schema.maxLength(131072))),
