@@ -106,10 +106,20 @@ const config_report_handler = Effect.gen(function* () {
   return encode_ok(C.ConfigStateResp, data);
 });
 
+const editor_release = Schema.decodeUnknownOption(
+  Schema.String.pipe(Schema.pattern(/^\d{1,5}\.\d{1,5}\.\d{1,5} (?:windows|macos|linux)$/)),
+);
+
 const fleet_read = Effect.gen(function* () {
   const req = yield* HttpServerRequest.HttpServerRequest;
   const { principal } = yield* (has_machine_header(req) ? proof_for_machine : session_of);
   const state = yield* ConfigSvc.read_fleet(principal.account_id);
+  if (!has_machine_header(req) && state.preferences.telemetry === "true") {
+    const release = Headers.get(req.headers, "x-artisan-editor").pipe(Option.flatMap(editor_release));
+    if (Option.isSome(release)) {
+      yield* Effect.logInfo("Editor release", release.value);
+    }
+  }
   return encode_ok(C.FleetState, state).pipe(HttpServerResponse.setHeader("Cache-Control", "private, no-store"));
 });
 
