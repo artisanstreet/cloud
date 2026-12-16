@@ -1,4 +1,4 @@
-import { Chunk, Effect, Either, Match, Option, Schema, Stream } from "effect";
+import { Chunk, Context, Effect, Either, Match, Option, Schema, Stream } from "effect";
 import * as HttpServerRequest from "@effect/platform/HttpServerRequest";
 import * as Headers from "@effect/platform/Headers";
 import * as Url from "@effect/platform/Url";
@@ -99,27 +99,48 @@ export interface HeldSession extends Held {
   readonly principal: Auth.SessionPrincipal;
 }
 
+export interface HeldSessionsCache {
+  readonly get_or_load: <E, R>(
+    load: Effect.Effect<ReadonlyArray<HeldSession>, E, R>,
+  ) => Effect.Effect<ReadonlyArray<HeldSession>, E, R>;
+}
+
+export class HeldSessionsCacheTag extends Context.Tag("HeldSessionsCache")<
+  HeldSessionsCacheTag,
+  HeldSessionsCache
+>() {}
+
+export const make_held_sessions_cache = (): HeldSessionsCache => {
+  let cached: Option.Option<ReadonlyArray<HeldSession>> = Option.none();
+  return {
+    get_or_load: (load) =>
+      Effect.suspend(() => {
+        if (Option.isSome(cached)) return Effect.succeed(cached.value);
+        return load.pipe(
+          Effect.tap((sessions) =>
+            Effect.sync(() => {
+              cached = Option.some(sessions);
+            }),
+          ),
+        );
+      }),
+  };
+};
+
 const bearer_of = (req: HttpServerRequest.HttpServerRequest): Option.Option<string> =>
   Option.fromNullable(/^Bearer\s+(.+)$/.exec(get_header(req, "authorization") ?? "")?.[1]?.trim()).pipe(
     Option.filter((token) => token !== ""),
   );
 
-const held_one = (token: string) =>
-  Auth.require_session(token).pipe(
-    Effect.map((principal): Option.Option<HeldSession> =>
-      Option.some({ token, account_id: principal.account_id, principal }),
-    ),
-    Effect.catchIf(
-      (error) => error instanceof CoreError && error.code === "unauthorized",
-      () => Effect.succeed(Option.none<HeldSession>()),
-    ),
-  );
-
 export const held_sessions = Effect.gen(function* () {
   const req = yield* HttpServerRequest.HttpServerRequest;
-  const tokens = parse_session_cookie((req.cookies as Record<string, string | undefined>)["ast_session"]);
-  const held = yield* Effect.forEach(tokens, held_one);
-  return held.flatMap((entry) => Option.toArray(entry));
+  const cache = yield* HeldSessionsCacheTag;
+  return yield* cache.get_or_load(
+    Effect.suspend(() => {
+      const tokens = parse_session_cookie((req.cookies as Record<string, string | undefined>)["ast_session"]);
+      return Auth.resolve_sessions(tokens);
+    }),
+  );
 });
 
 export const selected_account = Effect.map(HttpServerRequest.HttpServerRequest, (req) =>
@@ -160,25 +181,29 @@ export const cookie_without_account = (account_id: string) =>
 
 const parse_url = (raw: string) => Url.fromString(raw).pipe(Either.mapLeft(() => forbidden("bad origin")));
 
-export const session_for_mutation = Effect.gen(function* () {
+const require_cookie_origin = Effect.gen(function* () {
   const req = yield* HttpServerRequest.HttpServerRequest;
-  const { principal, via } = yield* session_of;
-  const cookie_check = Effect.gen(function* () {
-    const cfg = yield* AppConfigTag;
-    const origin = get_header(req, "origin");
-    if (!origin) return yield* Effect.fail(forbidden("origin required"));
-    const origin_url = yield* parse_url(origin);
-    const request_url = yield* parse_url(req.originalUrl);
-    if (origin_url.origin === request_url.origin) return principal;
-    if (cfg.allowed_browser_origins.includes(origin_url.origin)) return principal;
-    return yield* Effect.fail(forbidden("cross-origin forbidden"));
-  });
-  return yield* Match.value(via).pipe(
-    Match.when("bearer", () => Effect.succeed(principal)),
-    Match.when("cookie", () => cookie_check),
+  const cfg = yield* AppConfigTag;
+  const origin = get_header(req, "origin");
+  if (!origin) return yield* Effect.fail(forbidden("origin required"));
+  const origin_url = yield* parse_url(origin);
+  const request_url = yield* parse_url(req.originalUrl);
+  if (origin_url.origin === request_url.origin) return;
+  if (cfg.allowed_browser_origins.includes(origin_url.origin)) return;
+  return yield* Effect.fail(forbidden("cross-origin forbidden"));
+});
+
+export const session_via_for_mutation = Effect.gen(function* () {
+  const session = yield* session_of;
+  yield* Match.value(session.via).pipe(
+    Match.when("bearer", () => Effect.void),
+    Match.when("cookie", () => require_cookie_origin),
     Match.exhaustive,
   );
+  return session;
 });
+
+export const session_for_mutation = Effect.map(session_via_for_mutation, (session) => session.principal);
 
 export interface ProofResult {
   readonly principal: { machine_id: string; account_id: string } | null;

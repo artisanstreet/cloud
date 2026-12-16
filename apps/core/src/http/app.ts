@@ -5,6 +5,7 @@ import * as HttpServerResponse from "@effect/platform/HttpServerResponse";
 import { compiled_app } from "./router.ts";
 import type { ServiceEnv } from "./context.ts";
 import { encode_fail, preflight_response, RequestIdTag, with_cors_headers, with_security_headers } from "./response.ts";
+import { HeldSessionsCacheTag, make_held_sessions_cache } from "./request.ts";
 import { CoreError } from "../errors.ts";
 import type { Layer } from "effect";
 
@@ -37,6 +38,7 @@ export const http_effect = (
     Effect.provide(layers),
     Effect.provideService(HttpServerRequest.HttpServerRequest, req),
     Effect.provideService(RequestIdTag, request_id),
+    Effect.provideService(HeldSessionsCacheTag, make_held_sessions_cache()),
     Effect.map((res) => HttpServerResponse.toWeb(res)),
   );
 };
