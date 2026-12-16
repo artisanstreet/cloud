@@ -173,7 +173,8 @@ describe("browser auth: AUTH_PUBLIC_BASE_URL approve + CORS + CSRF allowlist", (
       CORE_PUBLIC_BASE_URL: "https://api.artisan.st",
       CORE_MASTER_KEY: master,
       MAIL_PROVIDER: "cloudflare",
-      MAIL_FROM: "auth@mail.artisan.st" } as Record<string, string | undefined>);
+      MAIL_FROM: "auth@mail.artisan.st",
+      RELAY_INTERNAL_TOKEN: "test-relay-internal-token" } as Record<string, string | undefined>);
     expect(prod.auth_public_base_url).toBe("https://artisan.st");
     expect(prod.dashboard_public_base_url).toBe("https://artisan.st");
     expect(prod.allowed_browser_origins).toContain("https://api.artisan.st");

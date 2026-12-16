@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { parse_cookie_domain } from "../../src/services/deps.ts";
+import { config_from_env, parse_cookie_domain } from "../../src/services/deps.ts";
+
+const MASTER_KEY = "QkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI";
 
 describe("parse_cookie_domain", () => {
   const sites = ["https://auth.artisan.st", "https://dashboard.artisan.st"];
@@ -18,5 +20,25 @@ describe("parse_cookie_domain", () => {
   it("refuses anything that is not a bare domain", () => {
     expect(() => parse_cookie_domain("https://artisan.st", sites)).toThrow(/bare domain/);
     expect(() => parse_cookie_domain("localhost", sites)).toThrow(/bare domain/);
+  });
+});
+
+describe("config_from_env", () => {
+  const prod_base = {
+    CORE_ENV: "production",
+    CORE_PUBLIC_BASE_URL: "https://api.artisan.st",
+    CORE_MASTER_KEY: MASTER_KEY,
+    MAIL_PROVIDER: "cloudflare",
+  };
+
+  it("refuses unset, empty, or whitespace-only RELAY_INTERNAL_TOKEN in production", () => {
+    expect(() => config_from_env(prod_base)).toThrow(/RELAY_INTERNAL_TOKEN/);
+    expect(() => config_from_env({ ...prod_base, RELAY_INTERNAL_TOKEN: "" })).toThrow(/RELAY_INTERNAL_TOKEN/);
+    expect(() => config_from_env({ ...prod_base, RELAY_INTERNAL_TOKEN: "   \t\n " })).toThrow(/RELAY_INTERNAL_TOKEN/);
+  });
+
+  it("accepts and trims a non-empty RELAY_INTERNAL_TOKEN in production", () => {
+    const cfg = config_from_env({ ...prod_base, RELAY_INTERNAL_TOKEN: "  prod-relay-secret  " });
+    expect(cfg.relay_internal_token).toBe("prod-relay-secret");
   });
 });

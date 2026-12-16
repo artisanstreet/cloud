@@ -197,6 +197,7 @@ describe("mail native cloudflare binding", () => {
         CORE_PUBLIC_BASE_URL: "https://test.invalid",
         CORE_MASTER_KEY: MASTER_KEY,
         MAIL_PROVIDER: "log",
+        RELAY_INTERNAL_TOKEN: "test-relay-internal-token",
       }),
     ).toThrow();
     const cfg = config_from_env({
@@ -206,6 +207,7 @@ describe("mail native cloudflare binding", () => {
       MAIL_PROVIDER: "cloudflare",
       MAIL_FROM: "auth@mail.artisan.st",
       MAIL_FROM_NAME: "Artisan Street",
+      RELAY_INTERNAL_TOKEN: "test-relay-internal-token",
     });
     expect(cfg.mailer).toBe("cloudflare");
     expect(cfg.resend_api_key).toBeUndefined();
