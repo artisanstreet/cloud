@@ -60,6 +60,11 @@ const resume = Effect.try(() => {
   return reference_from(reference);
 }).pipe(Effect.orElseSucceed(() => null));
 
+export interface Announcement {
+  readonly id: number;
+  readonly text: string;
+}
+
 export class Desk {
   readonly platform: Platform;
   readonly selected = $state({ id: "" });
@@ -82,9 +87,12 @@ export class Desk {
   application = $state.raw<import("./platform.ts").Application | null>(null);
   ready = $state(false);
   busy = $state(false);
-  error = $state("");
+  #error = $state("");
   message = $state("");
-  conflict = $state(false);
+  #conflict = $state(false);
+  polite = $state.raw<Announcement>({ id: 0, text: "" });
+  assertive = $state.raw<Announcement>({ id: 0, text: "" });
+  #announcement_seq = 0;
   offline = $state(false);
   website = $state<string | null>(null);
   site_fields = $state.raw<SiteFields | null>(null);
@@ -147,9 +155,43 @@ export class Desk {
     this.list(this.platform.popup ? "This website" : "All items");
   };
 
+  get error() {
+    return this.#error;
+  }
+
+  set error(value: string) {
+    this.#error = value;
+    if (value) this.announce(value, "assertive");
+  }
+
+  get conflict() {
+    return this.#conflict;
+  }
+
+  set conflict(value: boolean) {
+    const was = this.#conflict;
+    this.#conflict = value;
+    if (value && !was && !this.#error) {
+      queueMicrotask(() => {
+        if (this.#conflict && !this.#error) {
+          this.announce("Review the edits from the other device.", "assertive");
+        }
+      });
+    }
+  }
+
+  announce = (text: string, priority: "polite" | "assertive" = "polite") => {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    const next = { id: ++this.#announcement_seq, text: trimmed };
+    if (priority === "assertive") this.assertive = next;
+    else this.polite = next;
+  };
+
   notify = (message: string) => {
     this.message = message;
     this.notice_until = Date.now() + 3500;
+    this.announce(message, "polite");
   };
 
   handle = (task: Operation<unknown>) =>

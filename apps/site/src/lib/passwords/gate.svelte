@@ -219,8 +219,8 @@
       </Button>
     </div>
   {/if}
-  {#if desk.ready && desk.error}<p role="alert" class="error note">{desk.error}</p>{/if}
-  {#if desk.message}<p role="status" class="note">{desk.message}</p>{/if}
+  {#if desk.ready && desk.error}<p class="error note">{desk.error}</p>{/if}
+  {#if desk.message}<p class="note">{desk.message}</p>{/if}
 </main>
 
 <style>
