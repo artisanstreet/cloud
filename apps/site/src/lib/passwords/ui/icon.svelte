@@ -1,18 +1,30 @@
 <script lang="ts">
-  const icons = import.meta.glob<string>("../icons/*.svg", { query: "?url", import: "default", eager: true })
+  const icons = Object.fromEntries(
+    Object.entries(
+      import.meta.glob<string>("../icons/*.svg", { query: "?raw", import: "default", eager: true }),
+    ).map(([path, raw]) => [
+      path,
+      raw.replace("<svg ", '<svg aria-hidden="true" focusable="false" '),
+    ]),
+  )
   let { name, size = 16 }: { name: string; size?: number } = $props()
-  const path = $derived(icons["../icons/" + name + ".svg"])
+  const markup = $derived(icons["../icons/" + name + ".svg"])
 </script>
 
-<span class="glyph" aria-hidden="true" style:width="{size}px" style:height="{size}px" style:mask-image={'url("' + path + '")'}></span>
+<span class="glyph" aria-hidden="true" style:width="{size}px" style:height="{size}px">
+  {#if markup}{@html markup}{/if}
+</span>
 
 <style>
   .glyph {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     flex: none;
-    mask-position: center;
-    mask-size: contain;
-    mask-repeat: no-repeat;
-    background-color: currentColor;
+  }
+  .glyph :global(svg) {
+    width: 100%;
+    height: 100%;
+    display: block;
   }
 </style>

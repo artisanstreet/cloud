@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte"
   import type { HTMLButtonAttributes } from "svelte/elements"
-  import Outline from "../../landing/outline.svelte"
   import Icon from "./icon.svelte"
   let { tone = "secondary", icon, children, ...attributes }: HTMLButtonAttributes & {
     tone?: "horizon" | "secondary" | "danger" | "quiet"
@@ -11,7 +10,6 @@
 </script>
 
 <button type="button" class={tone} class:square={!children} {...attributes}>
-  {#if tone !== "quiet"}<Outline responsive radius={6} />{/if}
   {#if icon}<Icon name={icon} />{/if}
   {@render children?.()}
 </button>
@@ -33,7 +31,11 @@
     background: radial-gradient(ellipse 70% 110% at 50% 115%, color-mix(in oklch, var(--bg), var(--ink) 7%), var(--bg) 70%);
     white-space: nowrap;
   }
+  .secondary {
+    border: 1px solid var(--control-border);
+  }
   .secondary:enabled:hover {
+    border-color: var(--control-border-strong);
     background: radial-gradient(ellipse 70% 110% at 50% 115%, color-mix(in oklch, var(--bg), var(--ink) 11%), var(--raised) 75%);
   }
   .horizon, .danger { background: var(--polar-face); color: var(--white); box-shadow: var(--cast-press); }
@@ -50,5 +52,22 @@
   @media (pointer: coarse) {
     button { min-height: 44px; }
     .square { width: 44px; }
+  }
+  @media (forced-colors: active) {
+    button {
+      border: 1px solid ButtonText;
+    }
+    button:disabled {
+      border-color: GrayText;
+      color: GrayText;
+    }
+    :is(.horizon, .danger):disabled {
+      color: GrayText;
+      filter: none;
+    }
+    button:focus-visible {
+      outline: 2px solid Highlight;
+      outline-offset: 2px;
+    }
   }
 </style>
