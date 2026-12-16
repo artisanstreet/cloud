@@ -117,7 +117,7 @@
   --pressed: var(--gray-200);
 
   --ink: var(--black);
-  --ink-dim: var(--gray-500);
+  --ink-dim: var(--gray-600);
   --ink-faint: var(--gray-400);
 
   --primary: var(--black);
@@ -128,6 +128,7 @@
   --selection: var(--blue-100);
   --focus: var(--blue-300);
 
+  --ok: var(--emerald-950);
   --err-surface: var(--red-50);
   --danger-active: var(--red-700);
   --danger-edge: var(--red-600);

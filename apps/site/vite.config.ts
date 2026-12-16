@@ -36,4 +36,5 @@ export default defineConfig({
     include: ["tests/**/*.test.ts"],
     passWithNoTests: true,
   },
+  ...(process.env.VITEST ? { resolve: { conditions: ["browser"] } } : {}),
 });
