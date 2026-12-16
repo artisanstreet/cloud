@@ -12,6 +12,7 @@ import prune_rate_counters from "../db/queries/rate/prune-rate-counters.sql";
 import prune_totp_steps from "../db/queries/totp/prune-totp-steps.sql";
 import prune_oauth_flows from "../db/queries/oauth/prune-oauth-flows.sql";
 import prune_desktop_grants from "../db/queries/desktop/prune-desktop-grants.sql";
+import prune_passkey_requests from "../db/queries/passkeys/prune-requests.sql";
 import prune_relay_tickets from "../db/queries/relay/prune-relay-tickets.sql";
 
 export const janitor = (now_ms: number) =>
@@ -28,6 +29,7 @@ export const janitor = (now_ms: number) =>
     const oauth_flows = yield* db_run(() => prune_oauth_flows.run(db, { before: day_ago }));
     const desktop_grants = yield* db_run(() => prune_desktop_grants.run(db, { before: day_ago }));
     const relay_tickets = yield* db_run(() => prune_relay_tickets.run(db, { before: day_ago }));
+    const passkey_requests = yield* db_run(() => prune_passkey_requests.run(db, { before: now }));
     yield* db_run(() => prune_phone.run(db, { before: now }));
     yield* db_run(() => prune_links.run(db, { before: now }));
     yield* db_run(() => prune_exchanges.run(db, { before: now }));
@@ -41,6 +43,7 @@ export const janitor = (now_ms: number) =>
       pruned_totp_steps: steps.length,
       pruned_oauth_flows: oauth_flows.length,
       pruned_desktop_grants: desktop_grants.length,
+      pruned_passkey_requests: passkey_requests.length,
       pruned_relay_tickets: relay_tickets.length,
       purged_accounts: purged,
     };

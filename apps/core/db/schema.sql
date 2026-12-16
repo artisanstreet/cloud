@@ -17,6 +17,7 @@ create table if not exists accounts (
   totp_enrolled_at timestamptz,
   created_at timestamptz not null default now(),
   deletion_requested_at timestamptz,
+  passkey_handle text unique,
   disabled_at timestamptz,
   deleted_at timestamptz,
   check (email <> '')
@@ -350,3 +351,25 @@ create table editor_credentials (
   ciphertext bytea check (octet_length(ciphertext) between 57 and 262172),
   primary key (account_id, engine, seat)
 );
+
+create table passkeys (
+  id text primary key,
+  account_id text not null references accounts (id) on delete cascade,
+  credential_id text not null unique,
+  public_key bytea not null,
+  sign_count bigint not null check (sign_count >= 0),
+  name text not null check (name <> ''),
+  created_at timestamptz not null default now(),
+  last_used_at timestamptz
+);
+
+create index passkeys_account on passkeys (account_id, created_at);
+
+create table passkey_requests (
+  id text primary key,
+  account_id text references accounts (id) on delete cascade,
+  challenge text not null,
+  expires_at timestamptz not null
+);
+
+create index passkey_requests_expiry on passkey_requests (expires_at);

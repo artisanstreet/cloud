@@ -42,6 +42,9 @@ for all inputs. Summary:
   not separate custom-domain ownership). **Stage-specific values only**:
   never demonstrate or run prod and preview/dev with the same `.env`
   domains — the second custom-domain attach would move ownership.
+- Passkeys: `CORE_PASSKEY_RP_ID` defaults to the `AST_SITE_ORIGIN` hostname
+  and `CORE_PASSKEY_ORIGINS` (comma-separated) to `https://<rp id>`. Changing
+  the RP ID makes every registered passkey unusable.
 - Secrets (operator-supplied, `Config.Redacted`, never logged/output):
   `AST_CORE_DATABASE_URL` (external Postgres direct URL; no hosting
   choice here), `CORE_MASTER_KEY` (32B base64url), `CORE_ADMIN_TOKEN`,

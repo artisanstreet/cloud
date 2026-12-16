@@ -23,6 +23,7 @@
     "@oslojs/otp": "1.1.0",
     "@reylosql/postgres": "0.5.0",
     "@scure/base": "2.4.0",
+    "@simplewebauthn/server": "14.2.0",
     "effect": "3.22.4",
     "jose": "6.2.13",
     "postgres": "3.4.9",

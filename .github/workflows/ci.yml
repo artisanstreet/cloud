@@ -105,6 +105,8 @@ jobs:
           RELAY_INTERNAL_TOKEN: ${{ secrets.RELAY_INTERNAL_TOKEN }}
           MAIL_FROM: ${{ vars.MAIL_FROM }}
           MAIL_FROM_NAME: ${{ vars.MAIL_FROM_NAME }}
+          CORE_PASSKEY_RP_ID: ${{ vars.CORE_PASSKEY_RP_ID }}
+          CORE_PASSKEY_ORIGINS: ${{ vars.CORE_PASSKEY_ORIGINS }}
           GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           GITHUB_CLIENT_ID: ${{ vars.AST_GITHUB_CLIENT_ID }}

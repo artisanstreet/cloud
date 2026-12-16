@@ -42,4 +42,7 @@ pnpm exec wrangler deploy --dry-run   # Workers config check (needs wrangler log
 
 Env (see `.env.example`): `DATABASE_URL` (optional; defaults to PGlite file),
 `CORE_MASTER_KEY` (base64url 32B; dev default only when `CORE_ENV=dev`),
-`CORE_JWT_ISSUER`, `MAIL_PROVIDER=log`, `CORE_ENV=dev`.
+`CORE_JWT_ISSUER`, `MAIL_PROVIDER=log`, `CORE_ENV=dev`,
+`CORE_PASSKEY_RP_ID` (optional; defaults to the public site's hostname, or
+`localhost`), `CORE_PASSKEY_ORIGINS` (optional, comma-separated; defaults to
+`https://<rp id>`).

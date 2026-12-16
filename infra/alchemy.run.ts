@@ -86,6 +86,8 @@ const stack_program = Effect.gen(function* () {
   });
 
   const mail_from_name = (Option.getOrUndefined(deploy_env.MAIL_FROM_NAME) ?? "").trim() || MAIL_SENDER_NAME;
+  const passkey_rp_id = Option.getOrUndefined(deploy_env.CORE_PASSKEY_RP_ID);
+  const passkey_origins = Option.getOrUndefined(deploy_env.CORE_PASSKEY_ORIGINS);
   const google_client_id = Option.getOrUndefined(deploy_env.GOOGLE_CLIENT_ID);
   const google_client_secret = Option.getOrUndefined(deploy_env.GOOGLE_CLIENT_SECRET);
   const github_client_id = Option.getOrUndefined(deploy_env.GITHUB_CLIENT_ID);
@@ -117,6 +119,8 @@ const stack_program = Effect.gen(function* () {
       CORE_MASTER_KEY: deploy_env.CORE_MASTER_KEY,
       CORE_ADMIN_TOKEN: deploy_env.CORE_ADMIN_TOKEN,
       RELAY_INTERNAL_TOKEN: deploy_env.RELAY_INTERNAL_TOKEN,
+      ...(passkey_rp_id ? { CORE_PASSKEY_RP_ID: passkey_rp_id } : {}),
+      ...(passkey_origins ? { CORE_PASSKEY_ORIGINS: passkey_origins } : {}),
       ...(google_client_id && google_client_secret
         ? { GOOGLE_CLIENT_ID: google_client_id, GOOGLE_CLIENT_SECRET: google_client_secret }
         : {}),
