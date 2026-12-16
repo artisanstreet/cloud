@@ -21,6 +21,7 @@
   let replace = $state(false)
   const count = $derived(preview ? preview.added.length + (replace ? preview.rotations.length : 0) : 0)
   let exporting = $state<string | null>(null)
+  const export_id = $props.id()
   let password = $state("")
   const biometric = $derived(desk.enrolled && !!desk.platform.biometric)
   const local = $derived(desk.vault)
@@ -126,10 +127,10 @@
   </Row>
   {#if local}
     <Row title={"Export " + local.vault.name} detail="An unencrypted JSON file with every item, version and attachment.">
-      {#snippet action()}<Button disabled={desk.busy} onclick={toggle_export}>{exporting ? "Cancel" : "Export"}</Button>{/snippet}
+      {#snippet action()}<Button disabled={desk.busy} aria-expanded={!!exporting} aria-controls={export_id} onclick={toggle_export}>{exporting ? "Cancel" : "Export"}</Button>{/snippet}
     </Row>
     {#if exporting}
-      <div class="form">
+      <div id={export_id} class="form">
         <p class="note">Anyone with this file can read passwords, passkeys, project secrets and saved verification keys, including items in Trash. Delete the file when you finish.</p>
         <p class="note">Phone-only keys, activity and grants stay out of this file. Confirm {biometric ? "on your device" : "with your passphrase"} to export.</p>
         {#if !biometric}

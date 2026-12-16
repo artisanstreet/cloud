@@ -5,6 +5,7 @@
   import { detached, restore, Snapshot } from "@artisanstreet/passwords/session"
   import type { Desk } from "./desk.svelte.ts"
   import { read_file } from "./storage.ts"
+  import { focus_within } from "./focus.svelte.ts"
   import Outline from "../landing/outline.svelte"
   import Qr from "../settings/qr.svelte"
   import Install from "./install.svelte"
@@ -24,8 +25,28 @@
   let saved = $state(false)
   let file = $state<FileList>()
   let sync = $state(false)
+  let main = $state<HTMLElement | null>(null)
   const request = $derived(desk.pending ? desk.platform.site + "/passwords#request=" + desk.pending.exchange.id : "")
   const existing = $derived(desk.account?.profile_id)
+  const view = $derived(
+    !desk.ready
+      ? "loading"
+      : desk.pending?.intent._tag === "Unlock"
+        ? "unlock"
+        : request
+          ? "request"
+          : kit
+            ? "kit"
+            : step,
+  )
+  let previous_view: string | null = null
+  $effect(() => {
+    const current = view
+    if (previous_view !== null && previous_view !== current) {
+      void focus_within(() => main?.querySelector("section"))
+    }
+    previous_view = current
+  })
   const check = (password: string, confirm: string) => Effect.gen(function* () {
     if (password !== confirm) return yield* invalid("The passphrases don’t match.")
     yield* Crypto.check_passphrase(password)
@@ -96,7 +117,7 @@
 </script>
 
 <svelte:window onkeydown={keydown} />
-<main class="gate" aria-busy={desk.busy}>
+<main class="gate" bind:this={main} aria-busy={desk.busy}>
   <Outline responsive radius={20} />
   <div class="brand">
     <div class="controls"><span class="wordmark" aria-hidden="true"></span><h1>Artisan Passwords</h1></div>

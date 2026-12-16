@@ -41,6 +41,7 @@ import { first_login, waiting_for_approval } from "@artisanstreet/passwords/agen
 import * as Phone from "@artisanstreet/passwords/unlock";
 import { copy, read, read_unlock, save_unlock, store, download } from "./storage.ts";
 import { Page, type Category } from "./navigation.ts";
+import { focus_after } from "./focus.svelte.ts";
 
 const resume_key = "artisan.passwords.approval";
 
@@ -128,11 +129,23 @@ export class Desk {
     if (!this.offline) this.error = "";
     this.message = "";
     this.page = page;
-    const focus = document.activeElement?.matches(":focus-visible");
-    requestAnimationFrame(() => {
+    if (typeof document === "undefined") return;
+    const prior = document.activeElement;
+    void focus_after(() => {
       const content = document.querySelector<HTMLElement>(".passwords .frame .content");
       content?.scrollTo(0, 0);
-      if (focus) content?.focus({ preventScroll: true });
+      if (!content) return null;
+      const active = document.activeElement;
+      if (
+        active &&
+        active !== document.body &&
+        active !== document.documentElement &&
+        active !== prior &&
+        content.contains(active)
+      ) {
+        return null;
+      }
+      return content;
     });
   };
 

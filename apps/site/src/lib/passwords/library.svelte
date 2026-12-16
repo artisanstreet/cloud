@@ -5,10 +5,12 @@
   import type { Desk } from "./desk.svelte.ts"
   import { filter, icons, Page, type Kind } from "./navigation.ts"
   import Button from "./ui/button.svelte"
+  import Icon from "./ui/icon.svelte"
   import Section from "./ui/section.svelte"
   import Row from "./ui/row.svelte"
   import Project from "./project.svelte"
   import { retrieve } from "./code.ts"
+  import { focus_after } from "./focus.svelte.ts"
   import Field from "./ui/field.svelte"
 
   let { desk, local }: { desk: Desk; local: Local } = $props()
@@ -38,6 +40,13 @@
     desk.go(Page.Item({id:entry.id}))
   }
   let confirming=$state("")
+  const autofill_id = $props.id()
+  const cancel_autofill = (id: string) => {
+    confirming = ""
+    void focus_after(() =>
+      document.querySelector<HTMLElement>(`[data-autofill-trigger="${autofill_id}:${id}"] button.summary`),
+    )
+  }
   const suggestions=$derived(desk.vaults.flatMap(vault=>collect(vault,vault.vault.entries.filter(entry=>{
     const type=entry.fields.content._tag
     return !entry.trashed && ((type==="Identity" && desk.site_fields?.identity) || (type==="Card" && desk.site_fields?.card))
@@ -83,7 +92,7 @@
           <Button tone="quiet" icon="copy" title={copy.title} aria-label={copy.title + " for " + entry.fields.title} onclick={yield* desk.copy(copy.value)} />
         {/if}
       {/if}
-      <Button tone="quiet" icon="chevron-right" aria-label={"Open " + entry.fields.title} onclick={() => show(vault,entry)} />
+      <span class="chevron" aria-hidden="true"><Icon name="chevron-right" /></span>
     {/snippet}
   </Row>
 {/snippet}
@@ -137,13 +146,19 @@
     <Section title="Autofill">
       {#each suggestions as choice (choice.id)}
         {@const content=choice.entry.fields.content}
-        <Row icon={icons[content._tag]} title={choice.entry.fields.title}
-          detail={description(content)+" · "+choice.vault.vault.name} onclick={()=>confirming=choice.id} />
+        {@const panel_id=`${autofill_id}-${choice.id}`}
+        <div data-autofill-trigger="{autofill_id}:{choice.id}">
+          <Row icon={icons[content._tag]} title={choice.entry.fields.title}
+            detail={description(content)+" · "+choice.vault.vault.name}
+            expanded={confirming===choice.id}
+            controls={panel_id}
+            onclick={()=>confirming=confirming===choice.id?"":choice.id} />
+        </div>
         {#if confirming===choice.id}
-          <div class="form">
+          <div id={panel_id} class="form">
             <p class="note">Fill {content._tag==="Card"?"payment details, including the security code":"identity and address fields"} on {desk.website}?</p>
             <div class="actions">
-              <Button disabled={desk.busy} tone="quiet" onclick={()=>confirming=""}>Cancel</Button>
+              <Button disabled={desk.busy} tone="quiet" onclick={()=>cancel_autofill(choice.id)}>Cancel</Button>
               <Button disabled={desk.busy} tone="horizon" onclick={yield* details(choice.entry)}>{content._tag==="Card"?"Fill card":"Fill identity"}</Button>
             </div>
           </div>
@@ -176,5 +191,6 @@
 
 <style>
   .compact { display: none; }
+  .chevron { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; color: var(--secondary); pointer-events: none; }
   @media (max-width: 720px) { .compact { display: block; } }
 </style>

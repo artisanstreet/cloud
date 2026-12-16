@@ -5,6 +5,7 @@
   import { revoke_all, revocable, type Local, type Session } from "@artisanstreet/passwords/session"
   import { available } from "@artisanstreet/passwords/grants"
   import { Page } from "./navigation.ts"
+  import { focus_handoff } from "./focus.svelte.ts"
   import type { Desk } from "./desk.svelte.ts"
   import Section from "./ui/section.svelte"
   import Row from "./ui/row.svelte"
@@ -22,6 +23,7 @@
   let code = $state("")
   let role = $state<"Editor" | "Viewer">("Viewer")
   let removing = $state("")
+  const handoff = focus_handoff()
   let policy = $state<AccessPolicy>(untrack(() => ({...local.packet.access.policy})))
   const update = (action: string, subject: string, members: readonly Member[], policy: AccessPolicy) =>
     desk.update(Change.Audit({action,subject}), {members, policy})
@@ -80,11 +82,11 @@
       {#snippet action()}
         {#if owner && member.role !== "Owner"}
           {#if removing === id}
-            <Button tone="quiet" onclick={() => removing = ""}>Cancel</Button>
+            <Button tone="quiet" data-handoff-target={handoff.target(id)} onclick={() => { removing = ""; void handoff.cancel(id) }}>Cancel</Button>
             <Button tone="danger" disabled={desk.busy} onclick={yield* change_role(id, null)}>Remove access</Button>
           {:else}
             <Button disabled={desk.busy} onclick={yield* change_role(id, member.role === "Editor" ? "Viewer" : "Editor")}>{member.role === "Editor" ? "Make viewer" : "Make editor"}</Button>
-            <Button icon="trash" tone="quiet" aria-label="Remove member" onclick={() => removing = id} />
+            <Button icon="trash" tone="quiet" aria-label="Remove member" data-handoff-trigger={handoff.trigger(id)} onclick={() => { removing = id; void handoff.open(id) }} />
           {/if}
         {:else}
           <Button icon="copy" title="Copy sharing code" aria-label="Copy sharing code" onclick={yield* desk.copy(id,"Sharing code copied")} />
@@ -155,10 +157,10 @@
     <Row title="Revoke all agent access" detail="End browser sessions and project grants in vaults you own and your browser sessions in shared vaults. This stops future delivery after sync.">
       {#snippet action()}
         {#if confirm_all}
-          <Button disabled={desk.busy} tone="quiet" onclick={()=>confirm_all=false}>Cancel</Button>
+          <Button disabled={desk.busy} tone="quiet" data-handoff-target={handoff.target("all")} onclick={() => { confirm_all = false; void handoff.cancel("all") }}>Cancel</Button>
           <Button disabled={desk.busy} tone="danger" onclick={yield* desk.handle(end_all)}>Revoke across {eligible.length} {eligible.length===1?"vault":"vaults"}</Button>
         {:else}
-          <Button disabled={desk.busy} onclick={()=>confirm_all=true}>Revoke all</Button>
+          <Button disabled={desk.busy} data-handoff-trigger={handoff.trigger("all")} onclick={() => { confirm_all = true; void handoff.open("all") }}>Revoke all</Button>
         {/if}
       {/snippet}
     </Row>

@@ -7,7 +7,7 @@
 <section>
   {#if title || actions}
     <div class="head">
-      <h2>{title ?? ""}</h2>
+      <h2 tabindex="-1">{title ?? ""}</h2>
       {#if actions}<div class="controls">{@render actions()}</div>{/if}
     </div>
   {/if}

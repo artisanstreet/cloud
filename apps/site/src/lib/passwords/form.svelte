@@ -140,7 +140,7 @@
           <input type="password" value={form.value} oninput={event => form.value = event.currentTarget.value} autocomplete="off" />
         {/if}
       </Field>
-      <div class="controls"><Button icon="eye" onclick={() => visible = !visible}>{visible ? "Hide" : "Show or edit multiple lines"}</Button></div>
+      <div class="controls"><Button icon="eye" aria-pressed={visible} onclick={() => visible = !visible}>{visible ? "Hide" : "Show or edit multiple lines"}</Button></div>
     {/if}
     <Field label="Notes"><textarea bind:value={form.notes} rows={form.kind === "Note" ? 8 : 3} autocomplete="off" spellcheck="false"></textarea></Field>
     <Field label="Tags"><input bind:value={form.tags} placeholder="Separate tags with commas" autocomplete="off" /></Field>

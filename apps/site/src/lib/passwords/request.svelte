@@ -397,7 +397,7 @@
             <label class="check"><input type="checkbox" disabled={desk.busy} checked={!literal.has(name)} onchange={e=>e.currentTarget.checked ? literal.delete(name) : literal.add(name)} />Read as JSON in the SDK</label>
           {/if}
           <div class="controls">
-            <Button icon="eye" disabled={desk.busy} onclick={()=>revealed.has(name) ? revealed.delete(name) : revealed.add(name)}>{revealed.has(name)?"Hide":"Show"}</Button>
+            <Button icon="eye" aria-pressed={revealed.has(name)} disabled={desk.busy} onclick={()=>revealed.has(name) ? revealed.delete(name) : revealed.add(name)}>{revealed.has(name)?"Hide":"Show"}</Button>
             {#if value===undefined}
               <Button icon="refresh" disabled={desk.busy} onclick={yield* generate(name)}>Generate</Button>
               <Button disabled={desk.busy} onclick={()=>values.set(name,"")}>Use empty string</Button>
