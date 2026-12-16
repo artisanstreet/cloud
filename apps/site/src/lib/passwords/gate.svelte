@@ -96,7 +96,7 @@
 </script>
 
 <svelte:window onkeydown={keydown} />
-<main class="gate" aria-busy={desk.busy}>
+<main id="main-content" class="gate" tabindex="-1" aria-busy={desk.busy}>
   <Outline responsive radius={20} />
   <div class="brand">
     <div class="controls"><span class="wordmark" aria-hidden="true"></span><h1>Artisan Passwords</h1></div>
