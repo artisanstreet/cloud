@@ -21,7 +21,7 @@
 
 <label class="visually-hidden" for={id}>{label}</label>
 <div class="control">
-  <Card surface="var(--bg)" radius="var(--field-radius)">
+  <Card surface="var(--bg)" radius="var(--field-radius)" focus_ring>
     <input {id} class:spaced {...input} readonly={busy || input.readonly} bind:value />
   </Card>
   <Continue disabled={busy} {busy} />

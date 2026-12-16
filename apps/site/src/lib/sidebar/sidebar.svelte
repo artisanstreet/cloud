@@ -57,7 +57,7 @@
         <div class="inner">
           <Card surface={surface} radius="var(--inner-radius)" />
           <div class="footer">
-            <Card surface={surface} radius="var(--inner-radius)">
+            <Card surface={surface} radius="var(--inner-radius)" focus_ring>
               {#if Session.$is("SignedIn")(session)}
               {@const account = session.account}
               {@const accounts = session.accounts}

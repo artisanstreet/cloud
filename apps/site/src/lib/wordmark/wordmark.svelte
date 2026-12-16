@@ -64,7 +64,7 @@
 
 <button
   type="button"
-  class="wordmark"
+  class="wordmark focus-ring"
   aria-label={label}
   aria-controls="sidebar"
   aria-expanded={expanded}
@@ -85,6 +85,7 @@
 
 <style>
   .wordmark {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -98,7 +99,11 @@
     cursor: pointer;
     background: none;
     border: 0;
-    outline: none;
+    border-radius: var(--radius-sm);
+  }
+
+  .wordmark:focus-visible {
+    z-index: 2;
   }
 
   .row {

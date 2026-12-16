@@ -13,7 +13,7 @@
 <div class="field">
   <label for={id}>{label}</label>
   <div class="box">
-    <Card surface="var(--bg)" radius="calc(var(--radius-md) - 6px)">
+    <Card surface="var(--bg)" radius="calc(var(--radius-md) - 6px)" focus_ring>
       <input {id} autocomplete="one-time-code" inputmode="text" spellcheck="false" {placeholder} {readonly} bind:value />
     </Card>
   </div>
