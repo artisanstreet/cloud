@@ -63,7 +63,7 @@
     {#snippet heading()}
       <button type="button" class="mobile" aria-label="Passwords navigation" onclick={() => desk.menu = true}>Passwords</button>
       {#if vault}
-        <button type="button" class="scope" onclick={() => desk.go(Page.Section({ name:"Vaults" }))} aria-label={"Switch vault, " + vault.vault.name}>
+        <button type="button" class="scope" onclick={() => desk.go(Page.SwitchVault())} aria-label={"Switch vault, " + vault.vault.name}>
           <span aria-hidden="true" class="letter" data-initial={Array.from(vault.vault.name)[0]?.toUpperCase()}></span>
           <span class="ellipsis">{vault.vault.name}</span>
         </button>

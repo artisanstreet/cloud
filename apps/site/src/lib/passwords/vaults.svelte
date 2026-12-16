@@ -49,7 +49,7 @@
       <Field label="Vault name"><input type="text" bind:value={name} maxlength="256" placeholder="Work" /></Field>
       <p class="note">You’re the only member. You can invite people and set agent permissions later.</p>
       <div class="actions">
-        <Button onclick={() => desk.go(Page.Section({name:"Vaults"}))}>Cancel</Button>
+        <Button onclick={() => desk.go(Page.SwitchVault())}>Cancel</Button>
         <Button tone="horizon" disabled={desk.busy || !name.trim()} onclick={yield* desk.handle(create)}>Create vault</Button>
       </div>
     </div>

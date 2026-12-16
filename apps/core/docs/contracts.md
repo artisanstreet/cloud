@@ -5,7 +5,7 @@ Rust/Forge contributors implement against this file. On drift, this file wins;
 coordinate changes via root before editing wire format.
 
 Status: initial decisions published for Relay + Rust integration. Auth session,
-vault, config, and deletion endpoints are listed as paths; their full schemas
+credential, config, and deletion endpoints are listed as paths; their full schemas
 land with the implementation. Machine identity, request proof, grant JWT/JWKS,
 and pairing lifecycle below are normative for v1.
 
@@ -107,7 +107,7 @@ Standards JWT, JWS compact, `alg: "EdDSA"` (Ed25519), `typ: "JWT"`.
   - `iss` (string): `https://api.artisan.st` (value equals
     `CORE_JWT_ISSUER`; dev `http://127.0.0.1:8787`).
   - `aud` (string, exact match): `ast-relay` (present to Relay / used inside
-    tunnel setup) or `ast-core` (machine sync: vault/config). One audience
+    tunnel setup) or `ast-core` (machine sync). One audience
     per token; tokens are not cross-honored.
   - `sub` (string): account id `acct_…`.
   - `mid` (string): explicit target machine `mch_…`. For machine grants this
@@ -262,20 +262,45 @@ TOTP `…/totp/{enroll|verify|disable}`, recovery codes, `…/sessions/*`.
 `POST /v1/sessions/:id/revoke` revokes another session owned by the authenticated account; the current session uses the existing current-session endpoint.
 Requester-secret binding + explicit original-session approval for
 cross-browser flows; email alone never bypasses TOTP (normative behavior,
-schemas follow). Vault: provider connections + per-machine assignment, decrypt
-only for assigned authenticated machines. Machine discovery for sync: the two
-list endpoints accept machine auth and return ONLY the caller's own assigned
-metadata (`GET /v1/vault/connections`, `GET /v1/engine-artifacts`; secrets and
-envelopes are never listed, and no other machine's assignments leak), so Forge
-learns its assigned IDs without a session. Per-id download/release stay
-machine-proofed and account-bound. Engine artifacts: opaque envelopes from the
-harness's own local login (Core performs no OAuth), strict shape validation.
+schemas follow).
 Config: versioned MCP/skill bundles
 (content SHA-256, R2 manifest, applied-revision reports). Activity + account
 deletion lifecycle. Full request/response/event schemas in Effect Schema with
 strict requests; OpenAPI export; fixtures under `fixtures/v1/`.
 
 `POST /v1/account/disable` requires a session and disables its owning account until a successful sign-in. It revokes all account sessions, rejects machine authentication, and includes its machines in the grant revocation list. A completed sign-in restores the account and machines; revoked sessions stay revoked. Relay enforcement follows revocation polling and existing grant lifetimes.
+
+### Background engine credentials
+
+Forge sends JSON by POST to `/v1/editor/credentials/{list,key,read,write}`.
+Each request requires a fresh machine proof over the exact path and body.
+Core derives ownership from the active enrollment, checks the machine and
+account inside the transaction, and marks every response `no-store`.
+Browser sessions alone cannot call these endpoints. All enrolled computers
+belonging to one account can use these credentials independently of Passwords.
+
+- `list` takes `{"version":1}` and returns `account_id` and `entries`. Each
+  entry contains `engine`, `seat`, `revision` and `available`. An empty list
+  is the initial state for every account.
+- `key` takes `{"version":1}` and returns `account_id` and `key`, the
+  account's 32-byte encryption key encoded in unpadded base64url.
+- `read` takes `engine`, `seat` and the current positive `revision`. It
+  returns `credential`, an opaque envelope encoded in unpadded base64url.
+- `write` takes `engine`, `seat`, `previous` and `credential`. Send zero for
+  the first revision. A successful write returns the incremented `revision`.
+  A null credential removes the envelope and retains its revision so offline
+  computers cannot recreate it with an old write. Stale reads and writes
+  return 409. Writes share a budget of 60 requests per account per minute.
+
+Supported engines are `claude`, `codex`, `opencode` and `antigravity`.
+Use `primary` for the main seat. Claude and Codex also support a 12-character
+lowercase hexadecimal account ID. Forge seals each portable login using
+AES-256-GCM with a random 12-byte nonce, followed by ciphertext and the
+16-byte tag (29–262144 bytes total). Authenticated data is the UTF-8 encoding
+of compact JSON `[{"version":1},account_id,{"engine":engine,"seat":seat},revision]`
+in the indicated field order, using the new revision. Core wraps this
+envelope again for storage using a separate derived key. Core holds the
+key material needed to decrypt both layers. It never signs in to the provider.
 
 ### Sign-in link entry (API-only)
 
