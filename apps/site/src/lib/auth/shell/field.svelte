@@ -1,5 +1,7 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import type { HTMLInputAttributes } from "svelte/elements";
+  import { cubicOut } from "svelte/easing";
   import Card from "../card/card.svelte";
   import Continue from "../action/continue.svelte";
 
@@ -9,6 +11,9 @@
     value = $bindable(""),
     busy = false,
     spaced = false,
+    captioned = false,
+    action = true,
+    trailing,
     ...input
   }: {
     id: string;
@@ -16,22 +21,63 @@
     value?: string;
     busy?: boolean;
     spaced?: boolean;
+    captioned?: boolean;
+    action?: boolean;
+    trailing?: Snippet;
   } & Omit<HTMLInputAttributes, "value" | "id"> = $props();
+
+  const recede = (_node: Element) => ({
+    duration: 250,
+    easing: cubicOut,
+    css: (t: number, u: number) => `opacity: ${t}; transform: translateX(${u * 12}px) scale(${1 - u * 0.15}); filter: blur(${u * 2}px)`,
+  });
 </script>
 
-<label class="visually-hidden" for={id}>{label}</label>
-<div class="control">
+{#if !captioned}
+  <label class="visually-hidden" for={id}>{label}</label>
+{/if}
+<div class="control" data-action={action} data-trailing={trailing !== undefined}>
   <Card surface="var(--bg)" radius="var(--field-radius)">
     <input {id} class:spaced {...input} readonly={busy || input.readonly} bind:value />
+    {#if trailing}
+      <span class="trailing">{@render trailing()}</span>
+    {/if}
   </Card>
-  <Continue disabled={busy} {busy} />
+  {#if action}
+    <div class="action" transition:recede>
+      <Continue disabled={busy} {busy} />
+    </div>
+  {/if}
 </div>
 
 <style>
   .control {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) var(--field-height);
     align-items: stretch;
+    transition: grid-template-columns var(--resize-dur) var(--ease-smooth-out);
+  }
+
+  .control[data-action="false"] {
+    grid-template-columns: minmax(0, 1fr) 0px;
+  }
+
+  .control[data-trailing="true"] input {
+    padding-right: calc(var(--sp-3) * 2 + var(--trailing-width, 1rem));
+  }
+
+  .trailing {
+    position: absolute;
+    inset: 0 var(--sp-3) 0 auto;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .control {
+      transition: none;
+    }
   }
 
   .control > :global(.card) {

@@ -15,6 +15,9 @@
   import { debug_scenes } from "../../lib/auth/debug/scenes.svelte.ts";
   import { dashboard_url } from "../../lib/auth/return-to.ts";
   import { abandon, complete, edited, Flow, sign_in } from "../../lib/auth/sign-in/flow.ts";
+  import { Accounts } from "../../lib/auth/sign-up/accounts.ts";
+  import { Creation, Entry } from "../../lib/auth/sign-up/draft.ts";
+  import SignUp from "../../lib/auth/sign-up/sign-up.svelte";
   import { Scene } from "../../lib/auth/sign-in/scenarios.ts";
   import { second_factor } from "../../lib/auth/sign-in/state.ts";
   import { OauthProblem, provider_problem_of, start_provider } from "../../lib/auth/sign-in/oauth.ts";
@@ -52,6 +55,9 @@
     }),
   );
   let field: EmailField = $derived(typed_email(value));
+  let entry: Entry = $state.raw(Entry.SignIn());
+  let attempt = $state(0);
+  let creation: Creation = $state.raw(Creation.Waiting());
   let generation = 0;
   let scene_shown = false;
 
@@ -64,7 +70,8 @@
   const view = $derived(Option.getOrElse(scene_view, () => view_of(flow, field, { kind, code })));
   const shown_page = $derived(page_of(view));
   const on_email = $derived(Page.$is("Email")(shown_page));
-  const busy = $derived(locked(view));
+  const signing_up = $derived(Entry.$is("SignUp")(entry));
+  const busy = $derived(locked(view) || Entry.$is("Looking")(entry));
   const feedback = $derived(feedback_of(view));
   const email_feedback = $derived(on_email ? feedback : Feedback.None());
   const code_feedback = $derived(on_email ? Feedback.None() : feedback);
@@ -120,9 +127,31 @@
   const submit_email = Effect.gen(function* () {
     const checked = checked_email(value);
     field = checked;
-    yield* EmailField.$is("Filled")(checked) && !busy
-      ? next_run.pipe(Effect.flatMap((run) => sign_in(checked.email, destination, emitter(run))))
-      : Effect.void;
+    if (!EmailField.$is("Filled")(checked) || busy) return;
+    const run = yield* next_run;
+    attempt += 1;
+    entry = Entry.Looking({ email: checked.email });
+    const accounts = yield* Accounts;
+    const exists = yield* accounts.exists(checked.email);
+    if (run !== generation) return;
+    entry = exists ? Entry.SignIn() : Entry.SignUp({ email: checked.email });
+    yield* exists ? sign_in(checked.email, destination, emitter(run)) : Effect.void;
+  });
+
+  const create_account = Effect.gen(function* () {
+    if (!Creation.$is("Waiting")(creation)) return;
+    creation = Creation.Creating();
+    const accounts = yield* Accounts;
+    yield* accounts.create;
+    creation = Creation.Created();
+  });
+
+  const submit = Effect.suspend(() => (signing_up ? create_account : submit_email));
+
+  const change_email = Effect.gen(function* () {
+    yield* next_run;
+    entry = Entry.SignIn();
+    creation = Creation.Waiting();
   });
 
   const phone_login=$derived((Flow.$is("Approved")(flow) || Flow.$is("Finishing")(flow)) && flow.login.phone ? flow.login : null)
@@ -183,6 +212,10 @@
   });
 </script>
 
+{#snippet change()}
+  <button type="button" class="change" onclick={yield* change_email}>Change</button>
+{/snippet}
+
 <AuthCard padded={false}>
             <div
               class="pages"
@@ -191,7 +224,7 @@
               style:height={height === undefined ? undefined : `${height}px`}
             >
             <section class="page" data-page-id="1" inert={!on_email} bind:this={email_page}>
-            <form class="fields" method="dialog" novalidate onsubmit={yield* submit_email}>
+            <form class="fields" method="dialog" novalidate onsubmit={yield* submit}>
               <Field
                 id="signin-email"
                 label="Email"
@@ -202,11 +235,16 @@
                 aria-invalid={tone === "error"}
                 aria-describedby="signin-feedback"
                 {busy}
+                readonly={signing_up}
+                action={!signing_up}
+                trailing={signing_up && !Creation.$is("Created")(creation) ? change : undefined}
                 bind:value
                 oninput={on_edit}
                 placeholder="you@artisan.email"
               />
               <FeedbackLabel feedback={email_feedback} id="signin-feedback" />
+              <div class="under">
+              <div class="choices" data-shown={!signing_up} inert={signing_up}>
               <div class="divider" role="separator"><span>or</span></div>
               <div class="providers">
                 {#each providers as provider (provider.id)}
@@ -238,6 +276,13 @@
                   <a href="/privacy">Privacy Policy</a>. Click
                   <a href="/recover">here</a> to recover accounts.
                 </Well>
+              </div>
+              </div>
+              <div class="joining" data-shown={signing_up} inert={!signing_up}>
+                {#key attempt}
+                  <SignUp email={value} shown={signing_up} {creation} />
+                {/key}
+              </div>
               </div>
             </form>
             </section>
@@ -286,6 +331,70 @@
   .pages {
     position: relative;
     z-index: 2;
+    overflow: clip;
+  }
+
+  .fields {
+    --trailing-width: 3rem;
+  }
+
+  .under {
+    --trailing-width: 1rem;
+  }
+
+  .change {
+    padding: 0;
+    font: inherit;
+    font-size: 0.75rem;
+    color: var(--sky-accent);
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    animation: change-in var(--resize-dur) var(--ease-smooth-out) var(--duration-quick) backwards;
+  }
+
+  @keyframes change-in {
+    from {
+      opacity: 0;
+      transform: translateX(8px);
+    }
+  }
+
+  .under {
+    position: relative;
+  }
+
+  .choices,
+  .joining {
+    position: absolute;
+    inset: 0 0 auto 0;
+    pointer-events: none;
+  }
+
+  .choices[data-shown="true"],
+  .joining[data-shown="true"] {
+    position: relative;
+    pointer-events: auto;
+  }
+
+  .choices {
+    opacity: 0;
+    filter: blur(3px);
+    transform: translateY(-8px) scale(0.98);
+    transition:
+      opacity var(--duration-quick) ease-out,
+      filter var(--duration-quick) ease-out,
+      transform var(--duration-fast) var(--ease-smooth-out);
+  }
+
+  .choices[data-shown="true"] {
+    opacity: 1;
+    filter: blur(0);
+    transform: none;
+    transition-duration: var(--duration-fast);
+    transition-delay: var(--duration-micro);
   }
 
   .pages[data-settled="true"] {
@@ -326,7 +435,8 @@
 
   @media (prefers-reduced-motion: reduce) {
     .pages,
-    .page {
+    .page,
+    .choices {
       transition: none !important;
     }
   }
