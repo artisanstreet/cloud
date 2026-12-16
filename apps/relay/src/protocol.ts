@@ -21,6 +21,44 @@ export const FrameKind = {
 
 export type FrameKindValue = (typeof FrameKind)[keyof typeof FrameKind];
 
+export interface BinaryFrameHeader {
+  readonly kind: FrameKindValue;
+  readonly channel_id: number;
+}
+
+export type BinaryHeaderResult =
+  | { readonly ok: true; readonly header: BinaryFrameHeader }
+  | { readonly ok: false; readonly reason: string };
+
+export const validate_binary_header = (raw: Uint8Array): BinaryHeaderResult => {
+  const len = raw.byteLength;
+  if (len < HEADER_BYTES) {
+    return { ok: false, reason: "frame shorter than 4-byte header" };
+  }
+  if (len > MAX_FRAME_BYTES) {
+    return { ok: false, reason: "frame exceeds maximum size" };
+  }
+  if (raw[0] !== FRAME_VERSION) {
+    return { ok: false, reason: "unsupported frame version" };
+  }
+  const raw_kind = raw[1];
+  let kind: FrameKindValue;
+  if (raw_kind === FrameKind.Noise) {
+    kind = FrameKind.Noise;
+  } else if (raw_kind === FrameKind.Open) {
+    kind = FrameKind.Open;
+  } else if (raw_kind === FrameKind.Close) {
+    kind = FrameKind.Close;
+  } else {
+    return { ok: false, reason: "unknown frame kind" };
+  }
+  const channel_id = ((raw[2] ?? 0) << 8) | (raw[3] ?? 0);
+  if (channel_id === 0) {
+    return { ok: false, reason: "channel_id 0 is reserved" };
+  }
+  return { ok: true, header: { kind, channel_id } };
+};
+
 export interface BinaryFrame {
   readonly kind: FrameKindValue;
   readonly channel_id: number;
