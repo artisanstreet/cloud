@@ -11,10 +11,10 @@ with input as (
     :r2_key::text as r2_key,
     :manifest::jsonb as manifest
 )
-insert into config_bundles (id, account_id, version, content_hash, r2_key, manifest)
+insert into config_bundles (id, account_id, version, content_hash, r2_key, manifest, canonical)
 select input.id, input.account_id,
   (select coalesce(max(version), 0) + 1 from config_bundles where account_id = input.account_id),
-  input.content_hash, input.r2_key, input.manifest
+  input.content_hash, input.r2_key, input.manifest, true
 from input
 on conflict do nothing
 returning id, version, r2_key, created_at
