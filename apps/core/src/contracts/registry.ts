@@ -85,6 +85,8 @@ export const R = {
   bundle_latest: reg({ method: "GET", path: "/v1/config/bundles/latest", summary: "Latest bundle + manifest", tags: ["config"], auth: "either", response_schema: C.BundleLatestResp }),
   bundle_manifest: reg({ method: "GET", path: "/v1/config/bundles/:version/manifest", summary: "Manifest bytes from R2", tags: ["config"], auth: "machine", response_schema: Schema.Unknown }),
   config_report: reg({ method: "POST", path: "/v1/config/state", summary: "Report applied revision", tags: ["config"], auth: "machine", request_schema: C.ConfigStateReq, response_schema: C.ConfigStateResp }),
+  fleet_read: reg({ method: "GET", path: "/v1/config/fleet", summary: "Read fleet preferences", tags: ["config"], auth: "either", response_schema: C.FleetState }),
+  fleet_update: reg({ method: "POST", path: "/v1/config/fleet", summary: "Merge fleet preferences", tags: ["config"], auth: "session", request_schema: C.FleetUpdate, response_schema: C.FleetState }),
   config_read: reg({ method: "GET", path: "/v1/config/state", summary: "Read machine state", tags: ["config"], auth: "session", response_schema: C.ConfigStateResp }),
   activity: reg({ method: "GET", path: "/v1/activity", summary: "Recent activity", tags: ["account"], auth: "session", response_schema: C.ActivityResp }),
   sign_in_methods: reg({ method: "GET", path: "/v1/account/sign-in-methods", summary: "List sign-in methods", tags: ["account"], auth: "session", response_schema: C.SignInMethodsResp }),
