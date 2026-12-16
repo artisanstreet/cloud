@@ -54,6 +54,10 @@ export class MachineRoom implements DurableObject {
   private readonly core_cfg: CoreClientConfig;
   private pending_bytes = 0;
   private pending_account_id: string | null = null;
+  private quota_remaining_bytes: number | null = null;
+  private in_flight_bytes = 0;
+  private flush_seq = 0;
+  private applied_flush_seq = 0;
   private readonly channel_owners = new Map<number, string>();
   private next_forge_channel = 1;
 
@@ -160,13 +164,21 @@ export class MachineRoom implements DurableObject {
         close_quietly(ws, code, admitted.left.reason);
         return;
       }
+      const admitted_quota = Math.max(0, admitted.right.quota_remaining_bytes);
+      const adjusted_admitted = Math.max(0, admitted_quota - this.in_flight_bytes);
+      if (this.quota_remaining_bytes === null || (this.pending_bytes === 0 && this.in_flight_bytes === 0)) {
+        this.set_quota_remaining(adjusted_admitted);
+      } else {
+        this.set_quota_remaining(Math.min(this.quota_remaining_bytes, adjusted_admitted));
+      }
+      const effective_quota = this.quota_remaining_bytes ?? adjusted_admitted;
       const nonce = random_nonce();
       const next: SocketAttachment = {
         ...att,
         phase: "challenge",
         role: admitted.right.role,
         cnf_pub_x: admitted.right.cnf_pub_x,
-        quota_remaining_bytes: admitted.right.quota_remaining_bytes,
+        quota_remaining_bytes: effective_quota,
         nonce,
       };
       ws.serializeAttachment(next);
@@ -194,6 +206,7 @@ export class MachineRoom implements DurableObject {
         }
       }
     }
+    const effective_quota = this.quota_remaining_bytes ?? att.quota_remaining_bytes ?? 0;
     const ready: SocketAttachment = {
       conn_id: att.conn_id,
       account_id: att.account_id,
@@ -201,7 +214,7 @@ export class MachineRoom implements DurableObject {
       phase: "ready",
       role: att.role,
       cnf_pub_x: att.cnf_pub_x,
-      quota_remaining_bytes: att.quota_remaining_bytes,
+      quota_remaining_bytes: effective_quota,
     };
     ws.serializeAttachment(ready);
     this.pending_account_id = att.account_id;
@@ -211,7 +224,7 @@ export class MachineRoom implements DurableObject {
       t: "ready",
       role: att.role,
       forge_online,
-      quota_remaining_bytes: att.quota_remaining_bytes ?? 0,
+      quota_remaining_bytes: effective_quota,
     });
     if (att.role === "forge") {
       this.broadcast_presence(true);
@@ -225,7 +238,9 @@ export class MachineRoom implements DurableObject {
       return;
     }
     const frame = decoded.right;
-    this.record_bytes(att.account_id, bytes.byteLength, att.quota_remaining_bytes ?? 0, ws);
+    if (!this.record_bytes(att.account_id, bytes.byteLength, att.quota_remaining_bytes)) {
+      return;
+    }
 
     if (att.role === "client") {
       const forge = this.find_forge();
@@ -266,17 +281,21 @@ export class MachineRoom implements DurableObject {
     }
   }
 
-  private record_bytes(account_id: string, delta: number, quota_remaining: number, ws: WebSocket): void {
+  private record_bytes(account_id: string, delta: number, fallback_quota_remaining: number | undefined): boolean {
     this.pending_account_id = account_id;
-    this.pending_bytes += delta;
-    if (quota_remaining > 0 && this.pending_bytes > quota_remaining) {
-      this.flush_usage_background();
-      close_quietly(ws, CLOSE_QUOTA, "quota-exceeded");
-      return;
+    if (this.quota_remaining_bytes === null) {
+      this.quota_remaining_bytes = Math.max(0, fallback_quota_remaining ?? 0);
     }
+    if (this.pending_bytes + delta > this.quota_remaining_bytes) {
+      this.flush_usage_background();
+      this.close_all_quota_exceeded();
+      return false;
+    }
+    this.pending_bytes += delta;
     if (this.pending_bytes >= USAGE_FLUSH_BYTES) {
       this.flush_usage_background();
     }
+    return true;
   }
 
   private flush_usage_background(): void {
@@ -284,7 +303,48 @@ export class MachineRoom implements DurableObject {
     const account_id = this.pending_account_id;
     const delta_bytes = this.pending_bytes;
     this.pending_bytes = 0;
-    this.state.waitUntil(Effect.runPromise(report_usage(this.core_cfg, { account_id, delta_bytes })));
+    this.in_flight_bytes += delta_bytes;
+    const seq = ++this.flush_seq;
+    if (this.quota_remaining_bytes !== null) {
+      this.set_quota_remaining(this.quota_remaining_bytes - delta_bytes);
+    }
+    this.state.waitUntil(
+      (async () => {
+        const updated = await Effect.runPromise(report_usage(this.core_cfg, { account_id, delta_bytes }));
+        this.in_flight_bytes = Math.max(0, this.in_flight_bytes - delta_bytes);
+        if (updated !== null && seq > this.applied_flush_seq) {
+          this.applied_flush_seq = seq;
+          this.set_quota_remaining(updated.bytes_remaining - this.in_flight_bytes);
+        }
+        if (this.quota_remaining_bytes !== null && this.quota_remaining_bytes <= 0) {
+          this.close_all_quota_exceeded();
+        }
+      })(),
+    );
+  }
+
+  private set_quota_remaining(remaining: number): void {
+    const clamped = Math.max(0, remaining);
+    this.quota_remaining_bytes = clamped;
+    for (const ws of this.state.getWebSockets()) {
+      try {
+        const att = ws.deserializeAttachment() as SocketAttachment | null;
+        if (!att || att.quota_remaining_bytes === undefined) continue;
+        if (att.quota_remaining_bytes === clamped) continue;
+        ws.serializeAttachment({
+          ...att,
+          quota_remaining_bytes: clamped,
+        });
+      } catch {
+      }
+    }
+  }
+
+  private close_all_quota_exceeded(): void {
+    for (const ws of this.state.getWebSockets()) {
+      close_quietly(ws, CLOSE_QUOTA, "quota-exceeded");
+    }
+    this.channel_owners.clear();
   }
 
   private cleanup_socket(ws: WebSocket): void {
