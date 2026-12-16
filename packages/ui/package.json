@@ -10,6 +10,7 @@
     "./tokens.css": "./src/styles/tokens.css",
     "./base.css": "./src/styles/base.css",
     "./surfaces.css": "./src/styles/surfaces.css",
+    "./editor-kit.css": "./src/styles/editor-kit.css",
     "./danger-button.css": "./src/styles/danger-button.css",
     "./default-button.css": "./src/styles/default-button.css",
     "./secondary-button.css": "./src/styles/secondary-button.css",

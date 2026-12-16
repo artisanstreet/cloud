@@ -1,44 +1,48 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import Outline from "./outline.svelte";
 
-  let {
-    children,
-    surface = "var(--bg)",
-    radius = "var(--radius-lg)",
-    key = false,
-  }: { children?: Snippet; surface?: string; radius?: string; key?: boolean } = $props();
+  let { children, kind }: { children?: Snippet; kind: "card" | "inset" | "field" } = $props();
 </script>
 
-<div class="card" data-key={key} style:--card-surface={surface} style:--card-radius={radius}>
-  <Outline />
+<div class="surface kit-outline" data-kind={kind}>
   {@render children?.()}
 </div>
 
 <style>
-  .card {
-    position: relative;
-    flex: 1;
+  .surface {
     display: flex;
     flex-direction: column;
-    min-height: 0;
-    border-radius: var(--card-radius);
-    background: var(--card-surface);
-    box-shadow: var(--shadow-rest);
+    min-width: 0;
+    background: linear-gradient(
+      in oklab,
+      light-dark(color-mix(in oklab, var(--base), black 3%), color-mix(in oklab, var(--base), white 4%)),
+      var(--base) 38%
+    );
   }
 
-  .card[data-key="true"] {
-    overflow: hidden;
-    box-shadow: var(--shadow-press);
-    transition:
-      transform var(--duration-quick) var(--ease-smooth-out),
-      box-shadow var(--duration-quick) var(--ease-smooth-out);
+  .surface[data-kind="card"] {
+    --base: var(--kit-bg);
+    --outline-radius: var(--kit-radius-shell);
+    padding: 8px;
+    box-shadow: var(--kit-cast-rest);
   }
 
-  .card[data-key="true"]:has(:global(:active:enabled)) {
-    transform: translateY(1.5px);
-    box-shadow: none;
-    transition-duration: var(--duration-micro);
-    transition-timing-function: ease-out;
+  .surface[data-kind="inset"] {
+    --base: var(--kit-inner);
+    --outline-radius: var(--kit-radius-panel);
+    padding: 6px;
+    box-shadow: var(--kit-cast-rest);
+  }
+
+  .surface[data-kind="field"] {
+    --base: var(--kit-bg);
+    --outline-radius: var(--kit-radius-field);
+    box-shadow: var(--kit-cast-key);
+  }
+
+  @media (prefers-contrast: more) {
+    .surface {
+      background: var(--base);
+    }
   }
 </style>

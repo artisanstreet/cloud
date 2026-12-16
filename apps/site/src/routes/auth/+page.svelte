@@ -4,11 +4,12 @@
   import Phone from "../../lib/auth/sign-in/phone.svelte"
   import { page } from "$app/state";
   import { VITE_EDITOR_ORIGIN } from "$app/env/public";
-  import "@artisanstreet/ui/secondary-button.css";
   import FeedbackLabel from "../../lib/auth/feedback/feedback.svelte";
   import AuthCard from "../../lib/auth/shell/auth-card.svelte";
+  import Divider from "../../lib/auth/shell/divider.svelte";
   import Field from "../../lib/auth/shell/field.svelte";
   import Heading from "../../lib/auth/shell/heading.svelte";
+  import Key from "../../lib/auth/shell/key.svelte";
   import Well from "../../lib/auth/shell/well.svelte";
   import google_url from "../../lib/auth/providers/google.svg?url";
   import github_url from "../../lib/auth/providers/github.svg?url";
@@ -187,6 +188,7 @@
     yield* abandon(flow);
     yield* next_run;
     flow = Flow.Idle();
+    entry = Entry.SignIn();
     reset_factor();
   });
 
@@ -213,305 +215,198 @@
 </script>
 
 {#snippet change()}
-  <button type="button" class="change" onclick={yield* change_email}>Change</button>
+  <Key label="Change email" onclick={yield* change_email} />
+{/snippet}
+
+{#snippet stop()}
+  <Key label="Cancel sign-in" onclick={yield* cancel} />
+{/snippet}
+
+{#snippet legal()}
+  <Well>
+    By continuing, you agree to our
+    <a href="/terms">Terms of Service</a> and confirm you have read our
+    <a href="/privacy">Privacy Policy</a>. Click
+    <a href="/recover">here</a> to recover accounts.
+  </Well>
 {/snippet}
 
 <AuthCard padded={false}>
-            <div
-              class="pages"
-              data-page={on_email ? "1" : "2"}
-              data-settled={settled}
-              style:height={height === undefined ? undefined : `${height}px`}
-            >
-            <section class="page" data-page-id="1" inert={!on_email} bind:this={email_page}>
-            <form class="fields" method="dialog" novalidate onsubmit={yield* submit}>
-              <Field
-                id="signin-email"
-                label="Email"
-                name="email"
-                type="email"
-                required
-                autocomplete="email"
-                aria-invalid={tone === "error"}
-                aria-describedby="signin-feedback"
-                {busy}
-                readonly={signing_up}
-                action={!signing_up}
-                trailing={signing_up && !Creation.$is("Created")(creation) ? change : undefined}
-                bind:value
-                oninput={on_edit}
-                placeholder="you@artisan.email"
-              />
-              <FeedbackLabel feedback={email_feedback} id="signin-feedback" />
-              <div class="under">
-              <div class="choices" data-shown={!signing_up} inert={signing_up}>
-              <div class="divider" role="separator"><span>or</span></div>
-              <div class="providers">
-                {#each providers as provider (provider.id)}
-                  {@const provider_feedback = provider_feedback_of(view, provider.id)}
-                  <div class="slot">
-                    <button
-                      type="button"
-                      class="provider secondary-button"
-                      aria-label={`Continue with ${provider.name}`}
-                      aria-describedby={`${provider.id}-feedback`}
-                      disabled={busy}
-                      onclick={yield* choose(provider.id)}
-                    >
-                      <span class="icon" style:--icon={`url("${provider.url}")`} aria-hidden="true"></span>
-                    </button>
-                  </div>
-                {/each}
-              </div>
+  <div
+    class="pages"
+    data-page={on_email ? "1" : "2"}
+    data-settled={settled}
+    style:height={height === undefined ? undefined : `${height}px`}
+  >
+    <section class="page" data-side="left" data-shown={on_email} inert={!on_email} bind:this={email_page}>
+      <form method="dialog" novalidate onsubmit={yield* submit}>
+        <Field
+          id="signin-email"
+          label="Email"
+          name="email"
+          type="email"
+          required
+          autocomplete="email"
+          aria-invalid={tone === "error"}
+          aria-describedby="signin-feedback"
+          {busy}
+          readonly={signing_up}
+          action={!signing_up}
+          onstop={yield* cancel}
+          cancel={signing_up && Creation.$is("Waiting")(creation) ? change : undefined}
+          bind:value
+          oninput={on_edit}
+          placeholder="you@artisan.email"
+        />
+        <FeedbackLabel feedback={email_feedback} id="signin-feedback" />
+        <div class="under">
+          <div class="page choices" data-side="left" data-shown={!signing_up} inert={signing_up}>
+            <Divider label="or" />
+            <div class="providers">
               {#each providers as provider (provider.id)}
-                <FeedbackLabel
-                  feedback={provider_feedback_of(view, provider.id)}
-                  id={`${provider.id}-feedback`}
-                />
+                <Key
+                  wide
+                  label={`Continue with ${provider.name}`}
+                  aria-describedby={`${provider.id}-feedback`}
+                  disabled={busy}
+                  onclick={yield* choose(provider.id)}
+                >
+                  <span class="icon" style:--icon={`url("${provider.url}")`} aria-hidden="true"></span>
+                </Key>
               {/each}
-              <div class="legal">
-                <Well>
-                  By continuing, you agree to our
-                  <a href="/terms">Terms of Service</a> and confirm you have read our
-                  <a href="/privacy">Privacy Policy</a>. Click
-                  <a href="/recover">here</a> to recover accounts.
-                </Well>
-              </div>
-              </div>
-              <div class="joining" data-shown={signing_up} inert={!signing_up}>
-                {#key attempt}
-                  <SignUp email={value} shown={signing_up} {creation} />
-                {/key}
-              </div>
-              </div>
-            </form>
-            </section>
-            <section class="page" data-page-id="2" inert={on_email} bind:this={code_page}>
-            {#if phone_login}
-              <div class="fields phone">
-                <Phone id={phone_login.request_id} submit={finish_phone} {busy} problem={code_tone==="error"} />
-                <Well><button type="button" disabled={busy} onclick={yield* cancel}>Cancel sign-in</button></Well>
-              </div>
-            {:else}
-            <form class="fields" method="dialog" novalidate onsubmit={yield* submit_code}>
-              <div class="lead">
-                <Heading
-                  title="Two-step verification"
-                  text={recovery
-                    ? "Enter one of your saved recovery codes."
-                    : "Enter the 6-digit code from your authenticator app."}
-                />
-              </div>
-              <Field
-                id="signin-code"
-                label={recovery ? "Recovery code" : "Authenticator code"}
-                name="code"
-                spaced={!recovery}
-                inputmode={recovery ? "text" : "numeric"}
-                autocomplete={recovery ? "off" : "one-time-code"}
-                aria-invalid={code_tone === "error"}
-                aria-describedby="signin-code-feedback"
-                {busy}
-                bind:value={code}
-                oninput={on_edit}
-                placeholder={recovery ? "xxxx-xxxx-xxxx" : "123456"}
-              />
-              <FeedbackLabel feedback={code_feedback} id="signin-code-feedback" />
-              <div class="cancel">
-                <Well>Click <button type="button" onclick={yield* cancel}>here</button> if you want to cancel.</Well>
-              </div>
-            </form>
-            {/if}
-            </section>
             </div>
+            {#each providers as provider (provider.id)}
+              <FeedbackLabel feedback={provider_feedback_of(view, provider.id)} id={`${provider.id}-feedback`} />
+            {/each}
+            <div class="legal">{@render legal()}</div>
+          </div>
+          <div class="page" data-side="right" data-shown={signing_up} inert={!signing_up}>
+            {#key attempt}
+              <SignUp email={value} {creation} />
+            {/key}
+          </div>
+        </div>
+      </form>
+    </section>
+    <section class="page" data-side="right" data-shown={!on_email} inert={on_email} bind:this={code_page}>
+      {#if phone_login}
+        <div class="code">
+          <Phone id={phone_login.request_id} submit={finish_phone} {busy} problem={code_tone === "error"} />
+          <Well><button type="button" disabled={busy} onclick={yield* cancel}>Cancel sign-in</button></Well>
+        </div>
+      {:else}
+        <form class="code" method="dialog" novalidate onsubmit={yield* submit_code}>
+          <Heading
+            title="Two-step verification"
+            text={recovery
+              ? "Enter one of your saved recovery codes."
+              : "Enter the 6-digit code from your authenticator app."}
+          />
+          <div>
+            <Field
+              id="signin-code"
+              label={recovery ? "Recovery code" : "Authenticator code"}
+              name="code"
+              inputmode={recovery ? "text" : "numeric"}
+              autocomplete={recovery ? "off" : "one-time-code"}
+              aria-invalid={code_tone === "error"}
+              aria-describedby="signin-code-feedback"
+              {busy}
+              cancel={busy ? undefined : stop}
+              onstop={yield* cancel}
+              bind:value={code}
+              oninput={on_edit}
+              placeholder={recovery ? "xxxx-xxxx-xxxx" : "123456"}
+            />
+            <FeedbackLabel feedback={code_feedback} id="signin-code-feedback" />
+          </div>
+          {@render legal()}
+        </form>
+      {/if}
+    </section>
+  </div>
 </AuthCard>
 
 <style>
-
   .pages {
     position: relative;
-    z-index: 2;
+    margin: -6px;
     overflow: clip;
   }
 
-  .fields {
-    --trailing-width: 3rem;
-  }
-
-  .under {
-    --trailing-width: 1rem;
-  }
-
-  .change {
-    padding: 0;
-    font: inherit;
-    font-size: 0.75rem;
-    color: var(--sky-accent);
-    text-decoration: underline;
-    text-underline-offset: 0.15em;
-    background: none;
-    border: 0;
-    cursor: pointer;
-    animation: change-in var(--resize-dur) var(--ease-smooth-out) var(--duration-quick) backwards;
-  }
-
-  @keyframes change-in {
-    from {
-      opacity: 0;
-      transform: translateX(8px);
-    }
-  }
-
-  .under {
-    position: relative;
-  }
-
-  .choices,
-  .joining {
-    position: absolute;
-    inset: 0 0 auto 0;
-    pointer-events: none;
-  }
-
-  .choices[data-shown="true"],
-  .joining[data-shown="true"] {
-    position: relative;
-    pointer-events: auto;
-  }
-
-  .choices {
-    opacity: 0;
-    filter: blur(3px);
-    transform: translateY(-8px) scale(0.98);
-    transition:
-      opacity var(--duration-quick) ease-out,
-      filter var(--duration-quick) ease-out,
-      transform var(--duration-fast) var(--ease-smooth-out);
-  }
-
-  .choices[data-shown="true"] {
-    opacity: 1;
-    filter: blur(0);
-    transform: none;
-    transition-duration: var(--duration-fast);
-    transition-delay: var(--duration-micro);
-  }
-
   .pages[data-settled="true"] {
-    transition: height var(--resize-dur) var(--ease-smooth-out);
+    transition: height 300ms var(--kit-smooth-out);
+  }
+
+  .pages > .page {
+    padding: 18px;
+  }
+
+  .under {
+    position: relative;
+    margin-top: 12px;
   }
 
   .page {
     position: absolute;
     inset: 0 0 auto 0;
     opacity: 0;
+    filter: blur(3px);
     pointer-events: none;
-    transform: translateX(calc(var(--t-page-from-x, 0px) * var(--page-exit-enabled)));
-    filter: blur(calc(var(--page-blur) * var(--page-exit-enabled)));
     transition:
-      opacity var(--page-fade-dur) var(--page-fade-ease),
-      transform var(--page-slide-dur) var(--page-slide-ease),
-      filter var(--page-slide-dur) var(--page-slide-ease);
-    will-change: opacity, transform, filter;
+      opacity 250ms var(--kit-smooth-out),
+      transform 250ms var(--kit-smooth-out),
+      filter 250ms var(--kit-smooth-out);
   }
 
-  .page[data-page-id="1"] {
-    --t-page-from-x: calc(var(--page-slide-distance) * -1);
+  .page[data-side="left"] {
+    transform: translateX(-8px);
   }
 
-  .page[data-page-id="2"] {
-    --t-page-from-x: var(--page-slide-distance);
+  .page[data-side="right"] {
+    transform: translateX(8px);
   }
 
-  .pages[data-page="1"] .page[data-page-id="1"],
-  .pages[data-page="2"] .page[data-page-id="2"] {
+  .page[data-shown="true"] {
     position: relative;
     opacity: 1;
+    filter: none;
+    transform: none;
     pointer-events: auto;
-    transform: translateX(0);
-    filter: blur(0);
-    transition-delay: var(--page-stagger);
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .pages,
-    .page,
-    .choices {
-      transition: none !important;
-    }
-  }
-
-  .phone {
+  .choices {
     display: flex;
     flex-direction: column;
-    gap: var(--sp-4);
-  }
-
-  .lead {
-    margin-bottom: var(--sp-4);
-  }
-
-  .legal {
-    margin-top: calc(var(--sp-8) * 1.5);
-  }
-
-  .cancel {
-    margin-top: var(--sp-4);
-  }
-
-  .fields {
-    position: relative;
-    z-index: 2;
-    padding: var(--field-inset);
-  }
-
-  .divider {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-3);
-    margin: var(--sp-4) 0;
-    font-size: 0.75rem;
-    line-height: 1rem;
-    color: var(--ink-dim);
-  }
-
-  .divider::before,
-  .divider::after {
-    content: "";
-    flex: 1;
-    height: 1px;
-    background: color-mix(in oklch, var(--ink) 18%, transparent);
-  }
-
-  .divider::after {
-    flex: 3;
-  }
-
-  .icon {
-    display: block;
-    width: 18px;
-    height: 18px;
-    background-color: var(--ink-dim);
-    mask: var(--icon) center / contain no-repeat;
   }
 
   .providers {
     display: flex;
-    gap: var(--sp-3);
+    gap: 12px;
+    margin-top: 12px;
   }
 
-  .slot {
+  .legal {
+    margin-top: 32px;
+  }
+
+  .code {
     display: flex;
-    flex: 1;
-    min-width: 0;
+    flex-direction: column;
+    gap: 16px;
   }
 
-  .provider {
-    --secondary-button-radius: var(--field-radius);
-    --secondary-button-height: var(--field-height);
-    flex: 1;
-    width: 100%;
+  .icon {
+    width: 16px;
+    height: 16px;
+    background-color: var(--kit-muted);
+    mask: var(--icon) center / contain no-repeat;
   }
 
-
+  @media (prefers-reduced-motion: reduce) {
+    .pages,
+    .page {
+      transition: none !important;
+    }
+  }
 </style>

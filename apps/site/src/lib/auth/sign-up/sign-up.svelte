@@ -1,13 +1,13 @@
 <script lang="ts" effect>
   import { Effect } from "effect";
-  import "@artisanstreet/ui/secondary-button.css";
   import FeedbackLabel from "../feedback/feedback.svelte";
+  import Button from "../shell/button.svelte";
   import Field from "../shell/field.svelte";
   import Heading from "../shell/heading.svelte";
+  import Otp from "../shell/otp.svelte";
+  import Well from "../shell/well.svelte";
   import { tone_of } from "../sign-in/view.ts";
   import { Accounts } from "./accounts.ts";
-  import CreateButton from "./create-button.svelte";
-  import Mark from "./mark.svelte";
   import {
     can_create,
     code_feedback,
@@ -23,7 +23,7 @@
     type Draft,
   } from "./draft.ts";
 
-  let { email, shown, creation }: { email: string; shown: boolean; creation: Creation } = $props();
+  let { email, creation }: { email: string; creation: Creation } = $props();
 
   let display_name = $state("");
   let username_input = $state("");
@@ -86,175 +86,103 @@
   });
 </script>
 
-<div class="sign-up" data-shown={shown}>
-  <div class="line" style:--line="0">
-    <Heading title="You're new here. Let's make your account" text="No account uses that email yet. We sent it a 6-digit code." />
-  </div>
-  <div class="line pair" style:--line="1">
-    <div>
-      <label for="signup-name">Display name</label>
-      <Field
-        id="signup-name"
-        label="Display name"
-        captioned
-        action={false}
-        name="name"
-        autocomplete="name"
-        maxlength={80}
-        {busy}
-        bind:value={display_name}
-        placeholder="Ada Lovelace"
-      />
+<div class="sign-up">
+  <Heading title="You’re new here. Let’s make your account" text="No account uses that email yet. We sent it a 6-digit code." />
+  <div>
+    <div class="names">
+      <div>
+        <Field
+          id="signup-name"
+          label="Display name"
+          named
+          action={false}
+          name="name"
+          autocomplete="name"
+          maxlength={80}
+          {busy}
+          bind:value={display_name}
+          placeholder="Ada Lovelace"
+        />
+      </div>
+      <div>
+        <Field
+          id="signup-username"
+          label="Username"
+          named
+          action={false}
+          name="username"
+          autocomplete="off"
+          autocapitalize="none"
+          spellcheck={false}
+          maxlength={32}
+          aria-invalid={tone_of(username_problem) === "error"}
+          aria-describedby="signup-username-feedback"
+          {busy}
+          bind:value={username_input}
+          oninput={yield* check_username}
+          placeholder="ada"
+        />
+      </div>
     </div>
-    <div>
-      <label for="signup-username">Username</label>
-      <Field
-        id="signup-username"
-        label="Username"
-        captioned
-        action={false}
-        name="username"
-        autocomplete="off"
-        autocapitalize="none"
-        spellcheck={false}
-        maxlength={32}
-        aria-invalid={tone_of(username_problem) === "error"}
-        aria-describedby="signup-username-feedback"
-        {busy}
-        bind:value={username_input}
-        oninput={yield* check_username}
-        placeholder="ada"
-      >
-        {#snippet trailing()}
-          <Mark state={Username.$is("Checking")(username) ? "working" : Username.$is("Free")(username) ? "done" : "none"} />
-        {/snippet}
-      </Field>
-    </div>
+    <FeedbackLabel feedback={username_problem} id="signup-username-feedback" />
   </div>
-  <FeedbackLabel feedback={username_problem} id="signup-username-feedback" />
-  <div class="line code" style:--line="2">
-    <label for="signup-code">Code from your email</label>
-    <Field
+  <div>
+    <Otp
       id="signup-code"
       label="Code from your email"
-      captioned
-      action={false}
       name="code"
-      spaced
-      inputmode="numeric"
-      autocomplete="one-time-code"
-      maxlength={6}
       aria-invalid={tone_of(code_problem) === "error"}
       aria-describedby="signup-code-feedback"
-      busy={busy || EmailCode.$is("Confirmed")(code)}
+      readonly={busy || EmailCode.$is("Confirmed")(code)}
       bind:value={code_input}
       oninput={yield* check_code}
-      placeholder="123456"
-    >
-      {#snippet trailing()}
-        <Mark state={EmailCode.$is("Checking")(code) ? "working" : EmailCode.$is("Confirmed")(code) ? "done" : "none"} />
-      {/snippet}
-    </Field>
+    />
     <FeedbackLabel feedback={code_problem} id="signup-code-feedback" />
   </div>
-  <div class="line actions" style:--line="3">
-    <button
-      type="button"
-      class="passkey secondary-button"
-      disabled={!details || asking || passkey_ready || busy}
-      data-ready={passkey_ready}
-      onclick={yield* make_passkey}
-    >
-      <Mark state={asking ? "working" : passkey_ready ? "done" : "none"} />
-      <span>{passkey_ready ? "Passkey ready" : asking ? "Waiting for your device…" : passkey_text}</span>
-    </button>
-    <CreateButton {open} label={create_text} working={busy} />
+  <div class="actions">
+    <Button type="button" tone="secondary" disabled={!details || asking || passkey_ready || busy} onclick={yield* make_passkey}>
+      {#if passkey_ready}
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5l10 -10" /></svg>
+      {/if}
+      {passkey_ready ? "Passkey ready" : asking ? "Waiting for your device…" : passkey_text}
+    </Button>
+    <Button type="submit" tone={open ? "horizon" : "secondary"} disabled={!open || busy} aria-busy={busy}>{create_text}</Button>
   </div>
-  <p class="line legal" style:--line="4">
+  <Well>
     By creating an account, you agree to our <a href="/terms">Terms of Service</a> and confirm you have read our
     <a href="/privacy">Privacy Policy</a>.
-  </p>
+  </Well>
 </div>
 
 <style>
-  .sign-up {
-    padding-top: var(--sp-4);
-  }
-
-  .line {
-    opacity: 0;
-    filter: blur(3px);
-    transform: translateY(12px);
-    transition:
-      opacity var(--duration-quick) ease-out,
-      filter var(--duration-quick) ease-out,
-      transform var(--duration-quick) ease-out;
-  }
-
-  [data-shown="true"] .line {
-    opacity: 1;
-    filter: blur(0);
-    transform: translateY(0);
-    transition-duration: 420ms;
-    transition-timing-function: var(--ease-smooth-out);
-    transition-delay: calc(140ms + var(--line) * 55ms);
-  }
-
-  .pair {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--sp-3);
-    margin-top: var(--sp-4);
-  }
-
-  .code {
-    margin-top: var(--sp-3);
-  }
-
-  label {
-    display: block;
-    margin-bottom: var(--sp-1);
-    font-size: 0.75rem;
-    line-height: 1rem;
-    color: var(--ink-dim);
-  }
-
+  .sign-up,
   .actions {
     display: flex;
     flex-direction: column;
-    gap: var(--sp-3);
-    margin-top: var(--sp-4);
+    gap: 16px;
   }
 
-  .passkey {
-    --secondary-button-radius: var(--field-radius);
-    --secondary-button-height: var(--field-height);
-    width: 100%;
+  .sign-up {
+    padding-top: 4px;
   }
 
-  .passkey > :global(.mark[data-state="none"]) {
-    display: none;
+  .actions {
+    gap: 12px;
   }
 
-  .passkey[data-ready="true"]:disabled {
-    color: var(--ink);
+  .names {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
   }
 
-  .legal {
-    margin: var(--sp-4) 0 0;
-    font-size: 0.75rem;
-    line-height: 1.125rem;
-    color: var(--ink-dim);
-  }
-
-  .legal a,
-  .legal a:visited {
-    color: var(--sky-accent);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .line {
-      transition: none !important;
-    }
+  svg {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 </style>

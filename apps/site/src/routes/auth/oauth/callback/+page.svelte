@@ -150,7 +150,6 @@
       <Field
         id="callback-code"
         label={use_recovery ? "Recovery code" : "Authenticator code"}
-        spaced={!use_recovery}
         inputmode={use_recovery ? "text" : "numeric"}
         autocomplete={use_recovery ? "off" : "one-time-code"}
         placeholder={use_recovery ? "xxxx-xxxx-xxxx" : "123456"}
@@ -214,11 +213,11 @@
 
   .avatar {
     flex: none;
-    border-radius: var(--field-radius);
-    box-shadow: var(--shadow-inset);
+    border-radius: var(--kit-radius-field);
+    box-shadow: var(--kit-cast-key);
   }
 
   .email {
-    color: var(--ink);
+    color: var(--kit-ink);
   }
 </style>

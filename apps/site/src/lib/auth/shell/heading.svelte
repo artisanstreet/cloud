@@ -29,7 +29,7 @@
   .heading {
     display: flex;
     align-items: center;
-    gap: var(--sp-3);
+    gap: 12px;
   }
 
   .words {
@@ -41,18 +41,16 @@
 
   h1 {
     margin: 0;
-    font-size: 0.9375rem;
-    line-height: 1.25rem;
-    font-weight: 600;
+    font: var(--kit-title);
   }
 
   h1[data-working="true"] {
     color: transparent;
     background: linear-gradient(
         100deg,
-        var(--ink) 35%,
-        color-mix(in oklch, var(--ink), var(--ink-dim) 70%) 50%,
-        var(--ink) 65%
+        var(--kit-ink) 35%,
+        color-mix(in oklch, var(--kit-ink), var(--kit-muted) 70%) 50%,
+        var(--kit-ink) 65%
       )
       0 0 / 250% 100%;
     background-clip: text;
@@ -71,15 +69,14 @@
 
   p {
     margin: 0;
-    font-size: 0.75rem;
-    line-height: 1.125rem;
-    color: var(--ink-dim);
+    font: var(--kit-caption);
+    color: var(--kit-muted);
   }
 
   @media (prefers-reduced-motion: reduce) {
     h1[data-working="true"] {
       animation: none;
-      color: var(--ink);
+      color: var(--kit-ink);
       background: none;
     }
   }

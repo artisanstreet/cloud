@@ -134,7 +134,6 @@
         <Field
           id="approve-code"
           label={use_recovery ? "Recovery code" : "Authenticator code"}
-          spaced={!use_recovery}
           inputmode={use_recovery ? "text" : "numeric"}
           autocomplete={use_recovery ? "off" : "one-time-code"}
           aria-describedby="approve-feedback"

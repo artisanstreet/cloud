@@ -76,7 +76,7 @@
   <form method="dialog" novalidate onsubmit={yield* send}>
     <Field id="phone-code" label={recovery ? "Sign-in recovery code" : "Authenticator code"}
       type={recovery ? "password" : "text"} inputmode={recovery ? "text" : "numeric"}
-      autocomplete={recovery ? "off" : "one-time-code"} spaced={!recovery} {busy}
+      autocomplete={recovery ? "off" : "one-time-code"} {busy}
       placeholder={recovery ? "AST-PHONE-…" : "123456"} bind:value={code} oninput={()=>edited=true}
       aria-describedby="phone-feedback" />
     <FeedbackLabel id="phone-feedback" feedback={problem && !edited ? Feedback.Error({message:"Check the code and try again."}) : Feedback.None()} />
