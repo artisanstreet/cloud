@@ -4,7 +4,7 @@
   import Phone from "../../lib/auth/sign-in/phone.svelte"
   import { page } from "$app/state";
   import { VITE_EDITOR_ORIGIN } from "$app/env/public";
-  import Notice from "../../lib/auth/feedback/notice.svelte";
+  import FeedbackLabel from "../../lib/auth/feedback/feedback.svelte";
   import AuthCard from "../../lib/auth/shell/auth-card.svelte";
   import Divider from "../../lib/auth/shell/divider.svelte";
   import Field from "../../lib/auth/shell/field.svelte";
@@ -258,7 +258,7 @@
           oninput={on_edit}
           placeholder="you@artisan.email"
         />
-        <Notice feedback={email_feedback} id="signin-feedback" />
+        <FeedbackLabel feedback={email_feedback} id="signin-feedback" />
         <div class="under">
           <div class="page choices" data-side="left" data-shown={!signing_up} inert={signing_up}>
             <Divider label="or" />
@@ -276,7 +276,7 @@
               {/each}
             </div>
             {#each providers as provider (provider.id)}
-              <Notice feedback={provider_feedback_of(view, provider.id)} id={`${provider.id}-feedback`} />
+              <FeedbackLabel feedback={provider_feedback_of(view, provider.id)} id={`${provider.id}-feedback`} />
             {/each}
             <div class="legal">{@render legal()}</div>
           </div>
@@ -318,7 +318,7 @@
               oninput={on_edit}
               placeholder={recovery ? "xxxx-xxxx-xxxx" : "123456"}
             />
-            <Notice feedback={code_feedback} id="signin-code-feedback" />
+            <FeedbackLabel feedback={code_feedback} id="signin-code-feedback" />
           </div>
           {@render legal()}
         </form>

@@ -78,14 +78,14 @@ export const username_feedback = Username.$match({
   Empty: () => Feedback.None(),
   Malformed: () => Feedback.Error({ message: "Use letters, numbers, - and _, starting with a letter or number." }),
   Checking: () => Feedback.None(),
-  Free: () => Feedback.None(),
+  Free: ({ name }) => Feedback.Success({ message: `${name} is available.` }),
   Taken: ({ name }) => Feedback.Error({ message: `${name} is taken. Try another one.` }),
 });
 
 export const code_feedback = EmailCode.$match({
   Typing: () => Feedback.None(),
   Checking: () => Feedback.None(),
-  Confirmed: () => Feedback.None(),
+  Confirmed: () => Feedback.Success({ message: "Email confirmed." }),
   Rejected: () => Feedback.Error({ message: "That code didn't match. Check the latest email from us." }),
 });
 

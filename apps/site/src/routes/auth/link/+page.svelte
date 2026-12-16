@@ -6,7 +6,7 @@
   import { friendly_error } from "../../../lib/auth/sign-in/messages.ts";
   import { account_of, link_provider, LinkView, provider_names, provider_of } from "../../../lib/auth/sign-in/oauth.ts";
   import { Feedback } from "../../../lib/auth/sign-in/view.ts";
-  import Notice from "../../../lib/auth/feedback/notice.svelte";
+  import FeedbackLabel from "../../../lib/auth/feedback/feedback.svelte";
   import AuthCard from "../../../lib/auth/shell/auth-card.svelte";
   import Heading from "../../../lib/auth/shell/heading.svelte";
   import Well from "../../../lib/auth/shell/well.svelte";
@@ -50,7 +50,7 @@
     />
   {:else}
     <Heading title="Couldn't connect that account" />
-    <Notice attached={false} feedback={Feedback.Error({ message: view.message })} id="link-feedback" />
+    <FeedbackLabel feedback={Feedback.Error({ message: view.message })} id="link-feedback" />
     <Well><a href={destination}>Back to settings</a></Well>
   {/if}
 </AuthCard>
