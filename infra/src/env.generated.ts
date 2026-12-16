@@ -16,6 +16,7 @@ export const config = Config.all({
   MAIL_FROM_NAME: Config.option(Config.String("MAIL_FROM_NAME")),
   CORE_PASSKEY_RP_ID: Config.option(Config.String("CORE_PASSKEY_RP_ID")),
   CORE_PASSKEY_ORIGINS: Config.option(Config.String("CORE_PASSKEY_ORIGINS")),
+  APPLE_TEAM_ID: Config.option(Config.String("APPLE_TEAM_ID")),
   GOOGLE_CLIENT_ID: Config.option(Config.String("GOOGLE_CLIENT_ID")),
   GOOGLE_CLIENT_SECRET: Config.option(redacted("GOOGLE_CLIENT_SECRET")),
   GITHUB_CLIENT_ID: Config.option(Config.String("GITHUB_CLIENT_ID")),

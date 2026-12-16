@@ -88,6 +88,7 @@ const stack_program = Effect.gen(function* () {
   const mail_from_name = (Option.getOrUndefined(deploy_env.MAIL_FROM_NAME) ?? "").trim() || MAIL_SENDER_NAME;
   const passkey_rp_id = Option.getOrUndefined(deploy_env.CORE_PASSKEY_RP_ID);
   const passkey_origins = Option.getOrUndefined(deploy_env.CORE_PASSKEY_ORIGINS);
+  const apple_team_id = Option.getOrUndefined(deploy_env.APPLE_TEAM_ID);
   const google_client_id = Option.getOrUndefined(deploy_env.GOOGLE_CLIENT_ID);
   const google_client_secret = Option.getOrUndefined(deploy_env.GOOGLE_CLIENT_SECRET);
   const github_client_id = Option.getOrUndefined(deploy_env.GITHUB_CLIENT_ID);
@@ -155,6 +156,7 @@ const stack_program = Effect.gen(function* () {
       VITE_CORE_API_URL: core_origin,
       SITE_PUBLIC_ORIGIN: site_origin,
       VITE_EDITOR_ORIGIN: editor_origin,
+      ...(apple_team_id ? { APPLE_TEAM_ID: apple_team_id } : {}),
     },
     memo: {
       include: [

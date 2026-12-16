@@ -107,6 +107,7 @@ jobs:
           MAIL_FROM_NAME: ${{ vars.MAIL_FROM_NAME }}
           CORE_PASSKEY_RP_ID: ${{ vars.CORE_PASSKEY_RP_ID }}
           CORE_PASSKEY_ORIGINS: ${{ vars.CORE_PASSKEY_ORIGINS }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
           GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           GITHUB_CLIENT_ID: ${{ vars.AST_GITHUB_CLIENT_ID }}
