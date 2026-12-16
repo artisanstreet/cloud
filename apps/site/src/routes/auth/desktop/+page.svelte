@@ -10,7 +10,7 @@
   } from "../../../lib/auth/desktop/handoff.ts";
   import { provider_names } from "../../../lib/auth/sign-in/oauth.ts";
   import { Feedback } from "../../../lib/auth/sign-in/view.ts";
-  import FeedbackLabel from "../../../lib/auth/feedback/feedback.svelte";
+  import Notice from "../../../lib/auth/feedback/notice.svelte";
   import AuthCard from "../../../lib/auth/shell/auth-card.svelte";
   import Heading from "../../../lib/auth/shell/heading.svelte";
   import Well from "../../../lib/auth/shell/well.svelte";
@@ -45,6 +45,6 @@
     />
   {:else}
     <Heading title="Couldn't sign in to Artisan Editor" />
-    <FeedbackLabel feedback={Feedback.Error({ message: incomplete_message })} id="desktop-feedback" />
+    <Notice attached={false} feedback={Feedback.Error({ message: incomplete_message })} id="desktop-feedback" />
   {/if}
 </AuthCard>

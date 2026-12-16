@@ -23,7 +23,7 @@
     type Profile,
   } from "../../../../lib/auth/sign-in/oauth.ts";
   import { Back, back_of, leave_for_editor, recall_handoff, Setback } from "../../../../lib/auth/desktop/handoff.ts";
-  import FeedbackLabel from "../../../../lib/auth/feedback/feedback.svelte";
+  import Notice from "../../../../lib/auth/feedback/notice.svelte";
   import AuthCard from "../../../../lib/auth/shell/auth-card.svelte";
   import Field from "../../../../lib/auth/shell/field.svelte";
   import Heading from "../../../../lib/auth/shell/heading.svelte";
@@ -157,7 +157,7 @@
         busy={view.verifying}
         bind:value={code}
       />
-      <FeedbackLabel feedback={feedback_of(view.error)} id="callback-feedback" />
+      <Notice feedback={feedback_of(view.error)} id="callback-feedback" />
     </form>
     <Well>
       {use_recovery ? "Have your authenticator?" : "Lost your authenticator?"}
@@ -190,7 +190,7 @@
         busy={view.creating}
         bind:value={name}
       />
-      <FeedbackLabel feedback={feedback_of(view.error)} id="callback-feedback" />
+      <Notice feedback={feedback_of(view.error)} id="callback-feedback" />
     </form>
   {:else if Callback.$is("Lost")(view)}
     <Heading
@@ -200,7 +200,7 @@
     <Well><a href="/auth">Start again</a> from the sign-in page.</Well>
   {:else if Callback.$is("Failed")(view)}
     <Heading title="Sign-in didn't finish" />
-    <FeedbackLabel feedback={Feedback.Error({ message: view.message })} id="callback-feedback" />
+    <Notice attached={false} feedback={Feedback.Error({ message: view.message })} id="callback-feedback" />
     <Well><a href="/auth">Back to sign-in</a></Well>
   {/if}
 </AuthCard>

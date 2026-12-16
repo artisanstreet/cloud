@@ -16,7 +16,7 @@
   import Heading from "../../../lib/auth/shell/heading.svelte";
   import Button from "../../../lib/auth/shell/button.svelte";
   import Well from "../../../lib/auth/shell/well.svelte";
-  import FeedbackLabel from "../../../lib/auth/feedback/feedback.svelte";
+  import Notice from "../../../lib/auth/feedback/notice.svelte";
   import { Feedback } from "../../../lib/auth/sign-in/view.ts";
   import { Scene } from "../../../lib/auth/sign-in/scenarios.ts";
 
@@ -141,7 +141,7 @@
           bind:value={code}
           placeholder={use_recovery ? "xxxx-xxxx-xxxx" : "123456"}
         />
-        <FeedbackLabel feedback={finish_feedback} id="approve-feedback" />
+        <Notice feedback={finish_feedback} id="approve-feedback" />
       </form>
       <Well>
         {use_recovery ? "Have your authenticator?" : "Lost your authenticator?"}
@@ -154,7 +154,7 @@
       <Button type="button" disabled={finishing} onclick={yield* Finish}>
         {finishing ? "Finishing…" : "Continue here"}
       </Button>
-      <FeedbackLabel feedback={finish_feedback} id="approve-feedback" />
+      <Notice feedback={finish_feedback} id="approve-feedback" />
     {/if}
   {:else if Approval.$is("OtherDevice")(approval)}
     <Heading title="Approved" text="Go back to the device you started on. It finishes signing in on its own." />
@@ -163,7 +163,7 @@
     <Well><a href="/auth">Request a new link</a> and open it straight away.</Well>
   {:else if Approval.$is("Failed")(approval)}
     <Heading title="Couldn't approve this sign-in" />
-    <FeedbackLabel feedback={Feedback.Error({ message: approval.message })} id="approve-feedback" />
+    <Notice attached={false} feedback={Feedback.Error({ message: approval.message })} id="approve-feedback" />
     <Well><a href="/auth">Back to sign-in</a></Well>
   {/if}
 </AuthCard>

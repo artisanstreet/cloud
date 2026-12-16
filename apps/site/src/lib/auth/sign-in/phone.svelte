@@ -6,7 +6,7 @@
   import Heading from "../shell/heading.svelte"
   import Field from "../shell/field.svelte"
   import Well from "../shell/well.svelte"
-  import FeedbackLabel from "../feedback/feedback.svelte"
+  import Notice from "../feedback/notice.svelte"
 
   let { id, secret, submit, busy, problem }: {
     id:string
@@ -79,7 +79,7 @@
       autocomplete={recovery ? "off" : "one-time-code"} {busy}
       placeholder={recovery ? "AST-PHONE-…" : "123456"} bind:value={code} oninput={()=>edited=true}
       aria-describedby="phone-feedback" />
-    <FeedbackLabel id="phone-feedback" feedback={problem && !edited ? Feedback.Error({message:"Check the code and try again."}) : Feedback.None()} />
+    <Notice id="phone-feedback" feedback={problem && !edited ? Feedback.Error({message:"Check the code and try again."}) : Feedback.None()} />
   </form>
 {/if}
 <Well>

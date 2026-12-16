@@ -2,7 +2,7 @@
   import { Effect, Option } from "effect";
   import { DesktopView, grant_desktop, incomplete_message, recall_handoff } from "../../../../lib/auth/desktop/handoff.ts";
   import { Feedback } from "../../../../lib/auth/sign-in/view.ts";
-  import FeedbackLabel from "../../../../lib/auth/feedback/feedback.svelte";
+  import Notice from "../../../../lib/auth/feedback/notice.svelte";
   import AuthCard from "../../../../lib/auth/shell/auth-card.svelte";
   import Heading from "../../../../lib/auth/shell/heading.svelte";
 
@@ -25,7 +25,7 @@
 <AuthCard>
   {#if DesktopView.$is("Incomplete")(view)}
     <Heading title="Couldn't sign in to Artisan Editor" />
-    <FeedbackLabel feedback={Feedback.Error({ message: incomplete_message })} id="desktop-feedback" />
+    <Notice attached={false} feedback={Feedback.Error({ message: incomplete_message })} id="desktop-feedback" />
   {:else}
     <Heading title="Signing you in" text="Handing your sign-in to Artisan Editor." working />
   {/if}

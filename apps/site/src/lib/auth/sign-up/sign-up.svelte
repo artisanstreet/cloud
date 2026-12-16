@@ -1,6 +1,6 @@
 <script lang="ts" effect>
   import { Effect } from "effect";
-  import FeedbackLabel from "../feedback/feedback.svelte";
+  import Notice from "../feedback/notice.svelte";
   import Button from "../shell/button.svelte";
   import Field from "../shell/field.svelte";
   import Heading from "../shell/heading.svelte";
@@ -124,7 +124,7 @@
         />
       </div>
     </div>
-    <FeedbackLabel feedback={username_problem} id="signup-username-feedback" />
+    <Notice feedback={username_problem} id="signup-username-feedback" />
   </div>
   <div>
     <Otp
@@ -137,7 +137,7 @@
       bind:value={code_input}
       oninput={yield* check_code}
     />
-    <FeedbackLabel feedback={code_problem} id="signup-code-feedback" />
+    <Notice feedback={code_problem} id="signup-code-feedback" />
   </div>
   <div class="actions">
     <Button type="button" tone="secondary" disabled={!details || asking || passkey_ready || busy} onclick={yield* make_passkey}>
