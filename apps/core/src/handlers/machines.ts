@@ -60,6 +60,11 @@ const machine_endpoints_handler = Effect.gen(function* () {
   const data = yield* Machines.publish_endpoints(principal.machine_id, input.endpoints);
   return encode_ok(C.MachineEndpointsResp, data);
 });
+const machine_leave_handler = Effect.gen(function* () {
+  const { principal } = yield* proof_for_machine;
+  const data = yield* Machines.revoke_machine_by_id(principal.account_id, principal.machine_id);
+  return encode_ok(R.machine_leave.response_schema, data);
+});
 const machine_revoke_handler = Effect.gen(function* () {
   const s = yield* session_for_mutation;
   const params = yield* HttpRouter.RouteContext.pipe(Effect.map((ctx) => ctx.params));
@@ -97,6 +102,10 @@ export const router = HttpRouter.empty.pipe(
   register_route(
     R.machine_endpoints,
       machine_endpoints_handler,
+  ),
+  register_route(
+    R.machine_leave,
+      machine_leave_handler,
   ),
   register_route(
     R.machine_revoke,
