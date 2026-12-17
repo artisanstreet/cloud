@@ -9,9 +9,10 @@
     --outline-radius: var(--kit-radius-panel);
     position: absolute;
     bottom: calc(100% + 8px);
-    left: 0;
+    right: 0;
     z-index: 3;
-    width: 100%;
+    min-width: 100%;
+    width: max-content;
     padding: 8px;
     color: var(--kit-ink);
     font: var(--kit-caption);
