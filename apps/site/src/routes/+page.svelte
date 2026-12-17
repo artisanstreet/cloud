@@ -31,7 +31,7 @@
   <main>
     <div class="intro">
       <h1>Introducing<br />Artisan Editor</h1>
-      <p>Our first flagship release makes it fast and easy to build with coding agents. Now generally available.</p>
+      <p>Our first flagship release makes it fast and easy to build with coding agents. Now available for beta testing.</p>
       <a class="download" href={data.download.href} title={data.download.title}>
         {#if data.download.icon === "windows"}
           <svg width="14" height="14" viewBox="0 0 21 21" fill="currentColor" aria-hidden="true">
