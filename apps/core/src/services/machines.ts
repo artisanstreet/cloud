@@ -2,7 +2,7 @@ import { Effect, Schema } from "effect";
 import { MachineEndpoint } from "../contracts/v1.ts";
 import { base64url_decode, base64url_encode, random_bytes, sha256_bytes, sha256_hex } from "../crypto.ts";
 import { ENROLLMENT_TTL_SECONDS, LOGIN_CODE_ALPHABET, RATE_WINDOW_SECONDS } from "../constants.ts";
-import { bad_request, forbidden, unauthorized } from "../errors.ts";
+import { forbidden, unauthorized } from "../errors.ts";
 import { new_id } from "../ids.ts";
 import { AppConfigTag, DbTag, db_run } from "./deps.ts";
 import { check_budget } from "./ratelimit.ts";
