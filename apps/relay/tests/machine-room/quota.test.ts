@@ -70,6 +70,8 @@ class FakeDurableObjectState {
   readonly sockets: FakeWebSocket[] = [];
   readonly waitUntilPromises: Promise<unknown>[] = [];
 
+  readonly storage = { getAlarm: async () => null, setAlarm: async () => {} };
+
   setWebSocketAutoResponse(_pair?: unknown): void {}
 
   acceptWebSocket(ws: WebSocket): void {
