@@ -1,3 +1,11 @@
+@font-face {
+  font-family: "Artisan Neo";
+  src: url("../assets/fonts/artisan-neo-variable.woff2") format("woff2");
+  font-weight: 250 800;
+  font-style: normal;
+  font-display: swap;
+}
+
 body:has(.landing) {
   --white: oklch(1 0 0);
   --black: oklch(0 0 0);
@@ -9,10 +17,7 @@ body:has(.landing) {
   --secondary: oklch(0.47 0.03 260);
   --focus: oklch(0.623 0.214 259.815);
   --link: oklch(0.497 0.106 256.73);
-  --sky-accent: var(--link);
   --sky-link-gradient: linear-gradient(in srgb, oklch(0.37 0.16 262) 25%, oklch(0.55 0.145 250) 79%);
-  --rule-shade: oklch(from var(--gray-900) l c h / 0.08);
-  --rule-light: oklch(1 0 0 / 0.9);
   --rim: var(--gray-900);
   --rim-top: 0.1;
   --rim-bottom: 0.16;
@@ -30,8 +35,6 @@ body:has(.landing.dark) {
   --focus: oklch(0.707 0.165 254.624);
   --link: oklch(0.676 0.075 250.22);
   --sky-link-gradient: linear-gradient(in srgb, oklch(0.68 0.155 262) 25%, oklch(0.91 0.065 244) 79%);
-  --rule-shade: oklch(0 0 0 / 0.22);
-  --rule-light: oklch(1 0 0 / 0.08);
   --rim: var(--black);
   --rim-top: 0.4;
   --rim-bottom: 0.64;
@@ -41,6 +44,7 @@ body:has(.landing.dark) {
 }
 
 .landing {
+  font-family: "Artisan Neo", var(--font-sans);
   --cast-float: 0 2px 5px -1px oklch(0 0 0 / calc(0.05 * var(--cast-weight))),
     0 8px 20px -4px oklch(0 0 0 / calc(0.07 * var(--cast-weight)));
   --cast-press: 0 1px 2.5px -0.5px oklch(0 0 0 / calc(0.1 * var(--cast-weight))),
