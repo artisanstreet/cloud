@@ -29,6 +29,7 @@ import mark_email_approved from "../db/queries/login/mark-email-approved.sql"
 import mark_login_completed from "../db/queries/login/mark-login-completed.sql"
 import insert_session from "../db/queries/sessions/insert-session.sql"
 import get_session_with_account_by_token_hash from "../db/queries/sessions/get-session-with-account-by-token-hash.sql"
+import get_sessions_with_accounts_by_token_hashes from "../db/queries/sessions/get-sessions-with-accounts-by-token-hashes.sql"
 import revoke_session from "../db/queries/sessions/revoke-session.sql"
 import revoke_sessions_by_account from "../db/queries/sessions/revoke-sessions-by-account.sql"
 import list_sessions_by_account from "../db/queries/sessions/list-sessions-by-account.sql"
@@ -54,6 +55,12 @@ export interface SessionPrincipal {
   readonly phone_enrolled: boolean;
   readonly totp_verified_at: string | null;
   readonly token_hash: string;
+}
+
+export interface ResolvedSession {
+  readonly token: string;
+  readonly account_id: string;
+  readonly principal: SessionPrincipal;
 }
 
 const SESSION_TOKEN_PREFIX = "ast_sess_";
@@ -456,6 +463,43 @@ export const require_session = (raw_token: string) =>
       totp_verified_at: row.totp_verified_at,
       token_hash };
     return principal;
+  });
+
+export const resolve_sessions = (raw_tokens: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    if (raw_tokens.length === 0) return [] as ReadonlyArray<ResolvedSession>;
+    const { db } = yield* DbTag;
+    const cfg = yield* AppConfigTag;
+    const hashed = yield* Effect.forEach(raw_tokens, (token) =>
+      Effect.map(hash_secret(token), (token_hash) => ({ token, token_hash })),
+    );
+    const token_hashes = hashed.map((entry) => entry.token_hash);
+    const rows = yield* db_run(() =>
+      get_sessions_with_accounts_by_token_hashes.run(db, { token_hashes }),
+    );
+    const now_ms = cfg.now();
+    const by_hash = new Map(rows.map((row) => [row.token_hash, row]));
+    const resolved: Array<ResolvedSession> = [];
+    for (const { token, token_hash } of hashed) {
+      const row = by_hash.get(token_hash);
+      if (!row || row.revoked_at || Date.parse(row.expires_at) <= now_ms || row.deleted_at || row.disabled_at) {
+        continue;
+      }
+      const principal: SessionPrincipal = {
+        session_id: row.id,
+        account_id: row.account_id,
+        email: row.email,
+        display_name: row.display_name,
+        avatar_url: row.avatar_url,
+        plan: parse_plan(row.plan),
+        totp_enrolled: row.totp_enrolled_at != null,
+        phone_enrolled: row.phone_enrolled,
+        totp_verified_at: row.totp_verified_at,
+        token_hash,
+      };
+      resolved.push({ token, account_id: principal.account_id, principal });
+    }
+    return resolved as ReadonlyArray<ResolvedSession>;
   });
 
 export const revoke_current_session = (raw_token: string) =>
