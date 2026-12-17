@@ -36,6 +36,21 @@ const bundle_latest_handler = Effect.gen(function* () {
   } else {
     account_id = (yield* session_of).principal.account_id;
   }
+  const meta = yield* ConfigSvc.latest_bundle_meta(account_id);
+  if (!meta) {
+    const ok = encode_ok(C.BundleLatestResp, { bundle: null, manifest: null });
+    return ok.pipe(HttpServerResponse.setHeader("Cache-Control", "private, max-age=0, must-revalidate"));
+  }
+  if (meta.canonical) {
+    const etag = `"${meta.content_hash}"`;
+    const not_modified = yield* if_none_match(meta.content_hash);
+    if (not_modified) {
+      return HttpServerResponse.empty({ status: 304 }).pipe(
+        HttpServerResponse.setHeader("ETag", etag),
+        HttpServerResponse.setHeader("Cache-Control", "private, max-age=0, must-revalidate"),
+      );
+    }
+  }
   const latest = yield* ConfigSvc.latest_bundle(account_id);
   const manifest = latest.manifest == null
     ? null
@@ -68,7 +83,18 @@ const bundle_manifest_handler = Effect.gen(function* () {
   if (!Number.isInteger(version) || version <= 0) {
     return yield* Effect.fail(new CoreError("bad_request", "bad version"));
   }
-  const { bytes, content_hash } = yield* ConfigSvc.bundle_manifest_bytes(principal.account_id, version);
+  const meta = yield* ConfigSvc.bundle_meta_by_version(principal.account_id, version);
+  if (meta.canonical) {
+    const etag = `"${meta.content_hash}"`;
+    const not_modified = yield* if_none_match(meta.content_hash);
+    if (not_modified) {
+      return HttpServerResponse.empty({ status: 304 }).pipe(
+        HttpServerResponse.setHeader("ETag", etag),
+        HttpServerResponse.setHeader("Cache-Control", "private, max-age=31536000, immutable"),
+      );
+    }
+  }
+  const { bytes, content_hash } = yield* ConfigSvc.bundle_manifest_bytes(principal.account_id, version, meta);
   const etag = `"${content_hash}"`;
   const not_modified = yield* if_none_match(content_hash);
   if (not_modified) {

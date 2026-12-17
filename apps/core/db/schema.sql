@@ -190,6 +190,7 @@ create table if not exists config_bundles (
   content_hash text not null,
   r2_key text not null,
   manifest jsonb not null,
+  canonical boolean not null default false,
   created_at timestamptz not null default now(),
   unique (account_id, version),
   unique (account_id, content_hash)

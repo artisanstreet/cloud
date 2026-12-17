@@ -9,7 +9,7 @@ import { sha256 as noble_sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex as bytes_to_hex, randomBytes as noble_random_bytes, utf8ToBytes as utf8_to_bytes } from "@noble/hashes/utils.js";
 import { create_app, type RequestContext } from "../../src/http.ts";
 import { make_service_layers } from "../../src/http/context.ts";
-import type { Db } from "../../src/db.ts";
+import type { Db, R2Like } from "../../src/db.ts";
 import { DbTag } from "../../src/services/deps.ts";
 import { CoreError, internal } from "../../src/errors.ts";
 import type { OauthClient } from "../../src/services/oauth.ts";
@@ -38,6 +38,7 @@ export interface TestRig {
 export async function setup_rig(opts: {
   vars?: Record<string, string | undefined>;
   oauth?: OauthClient;
+  r2?: R2Like;
 } = {}): Promise<TestRig> {
   const db = new PGlite();
   await db.exec(await read_file(file_url_to_path(new URL("../../db/schema.sql", import.meta.url).href), "utf8"));
@@ -55,7 +56,7 @@ export async function setup_rig(opts: {
     db: db as unknown as Db,
     env: { vars, admin_token: "test-admin-token" },
     mailer: "log",
-    r2: {
+    r2: opts.r2 ?? {
       put: (key: string, body: Uint8Array | string) =>
         Promise.resolve(
           void store.set(key, typeof body === "string" ? utf8_to_bytes(body) : body),
