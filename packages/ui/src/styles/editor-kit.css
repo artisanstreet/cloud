@@ -95,13 +95,23 @@
   mask-composite: exclude;
 }
 
-[data-kit] .kit-outline[data-invalid="true"]::before {
-  border-color: var(--kit-danger);
+[data-kit] .kit-outline[data-invalid] {
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+  transition: outline-color 250ms ease-in-out;
+}
+
+[data-kit] .kit-outline[data-invalid="true"] {
+  outline-color: var(--kit-danger);
 }
 
 [data-kit] .kit-outline::before {
-  transition: border-color 250ms ease-in-out;
   background: linear-gradient(var(--kit-rim-top), var(--kit-rim-bottom)) border-box;
+  transition: opacity 250ms ease-in-out;
+}
+
+[data-kit] .kit-outline[data-invalid="true"]::before {
+  opacity: 0;
 }
 
 [data-kit] .kit-outline::after {
