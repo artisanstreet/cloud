@@ -15,6 +15,7 @@
     "./default-button.css": "./src/styles/default-button.css",
     "./secondary-button.css": "./src/styles/secondary-button.css",
     "./special-button.css": "./src/styles/special-button.css",
+    "./fonts/*": "./src/fonts/*",
     "./stylex-dev": "./src/stylex-dev.tsx"
   },
   "main": "./src/index.ts",

@@ -50,18 +50,23 @@
   --kit-radius-field: 6.4px;
   --kit-radius-well: 9px;
   --kit-radius-button: 6px;
-  --kit-caption: 400 12px/16px var(--font-sans);
-  --kit-label: 400 14px/20px var(--font-sans);
-  --kit-title: 600 14px/20px var(--font-sans);
-  --kit-field-name: 500 13.12px/20px var(--font-sans);
-  --kit-button-label: 500 14px/14px var(--font-sans);
-  --kit-digit: 500 20px/24px "Spline Sans Mono", ui-monospace, monospace;
+  --kit-sans: "Artisan Neo", var(--font-sans);
+  --kit-caption: 400 12px/16px var(--kit-sans);
+  --kit-label: 400 14px/20px var(--kit-sans);
+  --kit-title: 600 14px/20px var(--kit-sans);
+  --kit-field-name: 500 13.12px/20px var(--kit-sans);
+  --kit-button-label: 500 14px/14px var(--kit-sans);
+  --kit-digit: 500 20px/24px "Artisan Neo Mono", var(--font-mono);
   --kit-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
   color-scheme: light dark;
   color: var(--kit-ink);
   font: var(--kit-label);
-  letter-spacing: -0.04em;
+  letter-spacing: normal;
   text-rendering: geometricPrecision;
+}
+
+[data-kit] :where(input, button) {
+  text-rendering: inherit;
 }
 
 [data-kit="light"] {

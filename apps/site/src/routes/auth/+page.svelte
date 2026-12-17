@@ -1,4 +1,5 @@
 <script lang="ts" effect>
+  import artisan_neo_mono from "@artisanstreet/ui/fonts/artisan-neo-mono/variable.woff2";
   import { Effect, Option } from "effect";
   import { tick } from "svelte";
   import { page } from "$app/state";
@@ -157,6 +158,12 @@
     };
   });
 </script>
+
+<svelte:head>
+  {#if !on_login}
+    <link rel="preload" href={artisan_neo_mono} as="font" type="font/woff2" crossorigin="anonymous" />
+  {/if}
+</svelte:head>
 
 {#snippet change()}
   <Key label="Change email" onclick={yield* ask_email} />
