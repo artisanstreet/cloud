@@ -5,9 +5,9 @@
 
 import { Effect, Either, Schema } from "effect";
 import { base64url_decode, sha256_hex } from "../../crypto.ts";
-import { bad_request, conflict, forbidden, internal, CoreError } from "../../errors.ts";
+import { bad_request, conflict, forbidden, internal } from "../../errors.ts";
 import { new_id } from "../../ids.ts";
-import { AppConfigTag, DbTag, db_run } from "../../services/deps.ts";
+import { DbTag, db_run } from "../../services/deps.ts";
 import { record } from "../../services/activity.ts";
 import { get_blob, put_blob } from "../../services/storage.ts";
 import read_fleet_query from "../../db/queries/config/read-fleet.sql"
