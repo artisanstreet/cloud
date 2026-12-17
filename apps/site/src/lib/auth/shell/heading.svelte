@@ -4,17 +4,17 @@
   let {
     title,
     text,
-    working = false,
+    alert = false,
     leading,
-  }: { title: string; text?: string | Snippet; working?: boolean; leading?: Snippet } = $props();
+  }: { title: string; text?: string | Snippet; alert?: boolean; leading?: Snippet } = $props();
 </script>
 
 <div class="heading">
   {@render leading?.()}
   <div class="words">
-    <h1 data-working={working}>{title}</h1>
+    <h1>{title}</h1>
     {#if text}
-      <p>
+      <p role={alert ? "alert" : undefined}>
         {#if typeof text === "string"}
           {text}
         {:else}
@@ -44,40 +44,9 @@
     font: var(--kit-title);
   }
 
-  h1[data-working="true"] {
-    color: transparent;
-    background: linear-gradient(
-        100deg,
-        var(--kit-ink) 35%,
-        color-mix(in oklch, var(--kit-ink), var(--kit-muted) 70%) 50%,
-        var(--kit-ink) 65%
-      )
-      0 0 / 250% 100%;
-    background-clip: text;
-    animation: shimmer 1.6s linear infinite;
-  }
-
-  @keyframes shimmer {
-    from {
-      background-position: 100% 0;
-    }
-
-    to {
-      background-position: -150% 0;
-    }
-  }
-
   p {
     margin: 0;
     font: var(--kit-caption);
     color: var(--kit-muted);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    h1[data-working="true"] {
-      animation: none;
-      color: var(--kit-ink);
-      background: none;
-    }
   }
 </style>

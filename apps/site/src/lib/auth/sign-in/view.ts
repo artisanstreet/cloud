@@ -1,6 +1,5 @@
-import { Data, Match, Option, Schema } from "effect";
+import { Data, Match, Schema } from "effect";
 import { Email, InvalidEmail } from "@artisanstreet/core-client";
-import { failure_message, FinishProblem, Flow } from "./flow.ts";
 import { friendly_error } from "./messages.ts";
 import { OauthProblem, type Provider } from "./oauth.ts";
 
@@ -36,22 +35,6 @@ export const checked_email = (value: string): EmailField => {
   );
 };
 
-export type FactorKind = Data.TaggedEnum<{
-  Authenticator: {};
-  Recovery: {};
-}>;
-
-export const FactorKind = Data.taggedEnum<FactorKind>();
-
-export const problem_message = (kind: FactorKind) =>
-  FinishProblem.$match({
-    CodeRejected: () => rejected_message(kind),
-    Failed: ({ message }) => message,
-  });
-
-export const finish_error_of = (flow: Flow, kind: FactorKind): Option.Option<string> =>
-  Flow.$is("Approved")(flow) ? Option.map(flow.error, problem_message(kind)) : failure_message(flow);
-
 export type Feedback = Data.TaggedEnum<{
   None: {};
   Error: { readonly message: string };
@@ -81,9 +64,4 @@ export const tone_of = Feedback.$match({
   None: () => "none",
   Error: () => "error",
   Success: () => "success",
-});
-
-export const rejected_message = FactorKind.$match({
-  Authenticator: () => "That code didn't match. Codes refresh every 30 seconds, so try the latest one.",
-  Recovery: () => "That recovery code didn't work. Each one only works once, so try another.",
 });

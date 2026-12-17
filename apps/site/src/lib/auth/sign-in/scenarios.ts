@@ -6,6 +6,7 @@ import { friendly_error } from "./messages.ts";
 import { FinalizeTotpRequired, type LoginState } from "./state.ts";
 import { Door } from "./door.ts";
 import { OauthProblem, type Provider } from "./oauth.ts";
+import { Way } from "./two-step.ts";
 import { checked_email, EmailField, EmailProblem } from "./view.ts";
 
 export type Scene = Data.TaggedEnum<{
@@ -13,7 +14,7 @@ export type Scene = Data.TaggedEnum<{
   Approve: {
     readonly approval: Approval;
     readonly finish: Flow;
-    readonly use_recovery: boolean;
+    readonly way: Way;
     readonly token: boolean;
   };
 }>;
@@ -52,7 +53,7 @@ const approve = (
   id: string,
   label: string,
   approval: Approval,
-  options: { finish?: Flow; use_recovery?: boolean; token?: boolean } = {},
+  options: { finish?: Flow; way?: Way; token?: boolean } = {},
 ): Scenario => ({
   id: `approve/${id}`,
   group,
@@ -60,7 +61,7 @@ const approve = (
   scene: Scene.Approve({
     approval,
     finish: options.finish ?? Flow.Idle(),
-    use_recovery: options.use_recovery ?? false,
+    way: options.way ?? Way.Authenticator(),
     token: options.token ?? true,
   }),
 });
@@ -132,7 +133,7 @@ export const scenarios: ReadonlyArray<Scenario> = [
   approve(approve_group, "failed-unreachable", "Approval, service unreachable", Approval.Failed({ message: friendly_error(new TransportFailure()) })),
   approve(factor_group, "same-browser", "Continue here, no second factor", Approval.SameBrowser({ login: login(false) })),
   approve(factor_group, "totp", "Authenticator code", Approval.SameBrowser({ login: login(true) })),
-  approve(factor_group, "recovery", "Recovery code", Approval.SameBrowser({ login: login(true) }), { use_recovery: true }),
+  approve(factor_group, "recovery", "Recovery code", Approval.SameBrowser({ login: login(true) }), { way: Way.Recovery() }),
   approve(
     factor_group,
     "totp-error",
@@ -145,7 +146,7 @@ export const scenarios: ReadonlyArray<Scenario> = [
     "recovery-error",
     "Recovery code rejected",
     Approval.SameBrowser({ login: login(true) }),
-    { use_recovery: true, finish: Flow.Approved({ login: login(true), error: Option.some(FinishProblem.CodeRejected()) }) },
+    { way: Way.Recovery(), finish: Flow.Approved({ login: login(true), error: Option.some(FinishProblem.CodeRejected()) }) },
   ),
   approve(
     finish_group,

@@ -68,9 +68,4 @@ export const email_feedback = (door: Door): Feedback =>
     ? Feedback.Error({ message: email_problem_message(door.field.problem) })
     : Feedback.None();
 
-export const passkey_text = (door: Door): string =>
-  Door.$is("AskingPasskey")(door)
-    ? "Waiting for your device…"
-    : Door.$is("SignedIn")(door)
-      ? "Signed in"
-      : "Sign in with a passkey";
+export const asking_passkey = (door: Door): boolean => Door.$is("AskingPasskey")(door) || Door.$is("SignedIn")(door);

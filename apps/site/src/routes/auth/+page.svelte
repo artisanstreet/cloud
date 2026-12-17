@@ -17,11 +17,11 @@
   import { debug_scenes } from "../../lib/auth/debug/scenes.svelte.ts";
   import { dashboard_url } from "../../lib/auth/return-to.ts";
   import {
+    asking_passkey,
     busy_of,
     Door,
     email_feedback,
     passkey_feedback,
-    passkey_text,
     provider_feedback,
     side_of,
   } from "../../lib/auth/sign-in/door.ts";
@@ -185,8 +185,15 @@
     style:height={height === undefined ? undefined : `${height}px`}
   >
     <section class="page" data-side="left" data-shown={on_login} inert={!on_login} bind:this={login_page}>
-      <Button type="button" aria-describedby="passkey-feedback" disabled={busy} onclick={yield* sign_in}>
-        {passkey_text(door)}
+      <Button
+        type="button"
+        aria-describedby="passkey-feedback"
+        disabled={busy}
+        working={asking_passkey(door)}
+        working_text="Signing you in"
+        onclick={yield* sign_in}
+      >
+        Sign in with a passkey
       </Button>
       <FeedbackLabel feedback={passkey_feedback(door)} id="passkey-feedback" />
       <div class="choices actions">

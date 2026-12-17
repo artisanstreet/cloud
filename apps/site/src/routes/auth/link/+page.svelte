@@ -5,11 +5,9 @@
   import { dashboard_url } from "../../../lib/auth/return-to.ts";
   import { friendly_error } from "../../../lib/auth/sign-in/messages.ts";
   import { account_of, link_provider, LinkView, provider_names, provider_of } from "../../../lib/auth/sign-in/oauth.ts";
-  import { Feedback } from "../../../lib/auth/sign-in/view.ts";
-  import FeedbackLabel from "../../../lib/auth/feedback/feedback.svelte";
   import AuthCard from "../../../lib/auth/shell/auth-card.svelte";
+  import Button from "../../../lib/auth/shell/button.svelte";
   import Heading from "../../../lib/auth/shell/heading.svelte";
-  import Well from "../../../lib/auth/shell/well.svelte";
 
   const destination = dashboard_url(
     { site: page.url.origin, editor: VITE_EDITOR_ORIGIN },
@@ -44,13 +42,12 @@
 <AuthCard>
   {#if LinkView.$is("Working")(view)}
     <Heading
-      title="Connecting to {provider_names[view.provider]}"
+      title="Connect your {provider_names[view.provider]} account"
       text="You'll approve it on {provider_names[view.provider]}, then land back in your settings."
-      working
     />
+    <Button type="button" working working_text="Connecting to {provider_names[view.provider]}">Connect</Button>
   {:else}
-    <Heading title="Couldn't connect that account" />
-    <FeedbackLabel feedback={Feedback.Error({ message: view.message })} id="link-feedback" />
-    <Well><a href={destination}>Back to settings</a></Well>
+    <Heading title="Couldn't connect that account" text={view.message} alert />
+    <Button href={destination} tone="secondary">Back to settings</Button>
   {/if}
 </AuthCard>

@@ -54,16 +54,12 @@ export const complete = (login: LoginState, factor: SecondFactor, destination: s
     ),
   );
 
-const none = () => Option.none<string>();
+const none = () => Option.none<FinishProblem>();
 
-export const failure_message = Flow.$match({
+export const finish_problem_of = Flow.$match({
   Idle: none,
-  Approved: ({ error }) =>
-    Option.flatMap(
-      error,
-      FinishProblem.$match({ CodeRejected: () => Option.none<string>(), Failed: ({ message }) => Option.some(message) }),
-    ),
+  Approved: ({ error }) => error,
   Finishing: none,
-  Failed: ({ message }) => Option.some(message),
+  Failed: ({ message }) => Option.some(FinishProblem.Failed({ message })),
   SignedIn: none,
 });

@@ -9,16 +9,27 @@
     working = false,
     working_text = "",
     disabled = false,
+    href,
     ...rest
   }: {
     children: Snippet;
     tone?: "horizon" | "secondary";
     working?: boolean;
     working_text?: string;
+    href?: string;
   } & HTMLButtonAttributes = $props();
 </script>
 
-<button class="kit-outline" data-tone={tone} data-working={working} aria-busy={working} disabled={disabled || working} {...rest}>
+<svelte:element
+  this={href === undefined ? "button" : "a"}
+  class="button kit-outline"
+  data-tone={tone}
+  data-working={working}
+  aria-busy={working}
+  disabled={href === undefined ? disabled || working : undefined}
+  {href}
+  {...rest}
+>
   <span class="face" aria-hidden="true"></span>
   <span class="swap" data-shown={!working} aria-hidden={working}>{@render children()}</span>
   {#if working_text}
@@ -27,11 +38,12 @@
       {working_text}
     </span>
   {/if}
-</button>
+</svelte:element>
 
 <style>
-  button {
+  .button {
     --outline-radius: var(--kit-radius-button);
+    box-sizing: border-box;
     display: grid;
     place-items: center;
     width: 100%;
@@ -40,6 +52,7 @@
     color: var(--kit-ink);
     font: var(--kit-button-label);
     letter-spacing: inherit;
+    text-decoration: none;
     white-space: nowrap;
     background: radial-gradient(
       70% 110% at 50% 115% in srgb,
@@ -109,16 +122,16 @@
     opacity: 1;
   }
 
-  [data-tone="horizon"]:hover:enabled {
+  [data-tone="horizon"]:hover:not(:disabled) {
     opacity: 0.96;
   }
 
-  button:disabled {
+  .button:disabled {
     opacity: 0.5;
     cursor: default;
   }
 
-  button[data-working="true"]:disabled {
+  .button[data-working="true"]:disabled {
     opacity: 1;
     cursor: progress;
   }
@@ -127,19 +140,19 @@
     color: var(--kit-ink-dim);
   }
 
-  button:focus-visible {
+  .button:focus-visible {
     outline: none;
     box-shadow: var(--kit-focus);
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    button:active:enabled {
+    .button:active:not(:disabled) {
       transform: translateY(1.5px);
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    button,
+    .button,
     .face,
     .swap {
       transition: none;
