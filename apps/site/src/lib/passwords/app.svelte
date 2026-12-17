@@ -24,6 +24,10 @@
   })
 </script>
 
+<svelte:head>
+  <meta name="color-scheme" content={desk.dark ? "dark" : "only light"} />
+</svelte:head>
+
 <svelte:window onpointerdown={desk.touch} onkeydown={desk.touch} onfocus={desk.tick} onhashchange={desk.open_request} onpagehide={desk.close} />
 <svelte:document onvisibilitychange={desk.tick} />
 

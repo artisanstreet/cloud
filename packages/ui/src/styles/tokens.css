@@ -18,7 +18,7 @@
 
   --ink: var(--white);
   --ink-dim: var(--polar-300);
-  --ink-faint: var(--polar-500);
+  --ink-faint: var(--polar-300);
   --text: var(--ink);
   --muted: var(--ink-dim);
 
@@ -36,7 +36,7 @@
 
   --ok: var(--emerald-500);
   --warn: var(--amber-500);
-  --err: var(--red-500);
+  --err: var(--red-400);
   --err-surface: var(--red-950);
   --danger: var(--red-600);
   --danger-hover: var(--red-700);
@@ -112,13 +112,13 @@
   --surface-2: var(--gray-100);
   --line: var(--gray-200);
   --line-soft: var(--gray-300);
-  --control-edge: var(--gray-400);
+  --control-edge: var(--gray-500);
   --hover: var(--gray-200);
   --pressed: var(--gray-200);
 
   --ink: var(--black);
-  --ink-dim: var(--gray-500);
-  --ink-faint: var(--gray-400);
+  --ink-dim: var(--gray-600);
+  --ink-faint: var(--gray-600);
 
   --primary: var(--black);
   --primary-hover: var(--polar-600);
@@ -126,8 +126,11 @@
   --primary-ink: var(--white);
   --link: var(--blue-600);
   --selection: var(--blue-100);
-  --focus: var(--blue-300);
+  --focus: var(--blue-600);
 
+  --ok: var(--emerald-700);
+  --warn: var(--amber-800);
+  --err: var(--red-700);
   --err-surface: var(--red-50);
   --danger-active: var(--red-700);
   --danger-edge: var(--red-600);
