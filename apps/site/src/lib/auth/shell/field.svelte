@@ -4,6 +4,7 @@
   import { cubicOut } from "svelte/easing";
   import Card from "../card/card.svelte";
   import Continue from "../action/continue.svelte";
+  import Hint from "./hint.svelte";
 
   let {
     id,
@@ -15,6 +16,9 @@
     cancel,
     onstop,
     back_label,
+    lead = "",
+    hint = "",
+    invalid = false,
     ...input
   }: {
     id: string;
@@ -26,7 +30,13 @@
     cancel?: Snippet | undefined;
     onstop?: MouseEventHandler<HTMLButtonElement> | undefined;
     back_label?: string;
+    lead?: string;
+    hint?: string;
+    invalid?: boolean;
   } & Omit<HTMLInputAttributes, "value" | "id"> = $props();
+
+  let focused = $state(false);
+  const hinting = $derived(focused && hint !== "");
 
   const swap = (node: HTMLElement) => {
     const width = node.offsetWidth;
@@ -38,12 +48,26 @@
   };
 </script>
 
-<label for={id} data-named={named}>{label}</label>
+<label for={id} data-named={named} data-covered={hinting}>{label}</label>
 <div class="control">
-  <div class="entry">
-    <Card kind="field">
-      <input {id} {...input} readonly={busy || input.readonly} bind:value />
+  <div class="entry" onfocusin={() => (focused = true)} onfocusout={() => (focused = false)}>
+    <Card kind="field" {invalid}>
+      {#if lead}
+        <span class="lead" aria-hidden="true">{lead}</span>
+      {/if}
+      <input
+        {id}
+        aria-invalid={invalid}
+        aria-describedby={hint ? `${id}-hint` : undefined}
+        {...input}
+        data-led={lead !== ""}
+        readonly={busy || input.readonly}
+        bind:value
+      />
     </Card>
+    {#if hint}
+      <Hint id={`${id}-hint`} text={hint} open={hinting} />
+    {/if}
   </div>
   {#if action}
     <div class="action" transition:swap>
@@ -63,6 +87,11 @@
     margin-bottom: 6px;
     color: var(--kit-ink-dim);
     font: var(--kit-field-name);
+    transition: opacity 150ms ease-out;
+  }
+
+  label[data-covered="true"] {
+    opacity: 0;
   }
 
   label[data-named="false"] {
@@ -108,6 +137,20 @@
     border: 0;
     border-radius: inherit;
     outline: none;
+  }
+
+  input[data-led="true"] {
+    padding-left: 26px;
+  }
+
+  .lead {
+    position: absolute;
+    top: 0;
+    left: 13px;
+    line-height: 36px;
+    color: var(--kit-muted);
+    pointer-events: none;
+    user-select: none;
   }
 
   input::placeholder {

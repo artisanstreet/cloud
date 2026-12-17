@@ -23,6 +23,11 @@
   --kit-sunken: inset 0 1px 1px -0.5px light-dark(oklch(from var(--kit-tint) l c h / 0.08), oklch(from var(--kit-tint) l c h / 0.18)),
     inset 0 3px 3px -1.5px light-dark(oklch(from var(--kit-tint) l c h / 0.06), oklch(from var(--kit-tint) l c h / 0.12)),
     inset 0 6px 6px -3px light-dark(oklch(from var(--kit-tint) l c h / 0.04), oklch(from var(--kit-tint) l c h / 0.08));
+  --kit-overlay:
+    0 1px 2px light-dark(oklch(from var(--kit-tint) l c h / 0.04), oklch(from var(--kit-tint) l c h / 0.12)),
+    0 4px 8px light-dark(oklch(from var(--kit-tint) l c h / 0.04), oklch(from var(--kit-tint) l c h / 0.12)),
+    0 12px 24px light-dark(oklch(from var(--kit-tint) l c h / 0.05), oklch(from var(--kit-tint) l c h / 0.12)),
+    0 28px 56px light-dark(oklch(from var(--kit-tint) l c h / 0.04), oklch(from var(--kit-tint) l c h / 0.1));
   --kit-horizon: rgb(198 219 240) 0%, rgb(111 155 203) 25%, rgb(51 89 154) 58%, rgb(29 50 112) 92%;
   --kit-frame: light-dark(oklch(0.967 0.003 264.542), oklch(0.1394 0 0));
   --kit-inner: light-dark(oklch(0.955 0.003 264.542), color-mix(in oklch, oklch(0.21 0 0), white 6%));
@@ -90,7 +95,12 @@
   mask-composite: exclude;
 }
 
+[data-kit] .kit-outline[data-invalid="true"]::before {
+  border-color: var(--kit-danger);
+}
+
 [data-kit] .kit-outline::before {
+  transition: border-color 250ms ease-in-out;
   background: linear-gradient(var(--kit-rim-top), var(--kit-rim-bottom)) border-box;
 }
 

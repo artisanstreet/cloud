@@ -1,53 +1,60 @@
 <script lang="ts" effect>
   import { Effect } from "effect";
+  import { tick } from "svelte";
   import FeedbackLabel from "../feedback/feedback.svelte";
   import Button from "../shell/button.svelte";
   import Field from "../shell/field.svelte";
   import Otp from "../shell/otp.svelte";
   import Well from "../shell/well.svelte";
-  import { tone_of } from "../sign-in/view.ts";
+  import { Feedback } from "../sign-in/view.ts";
   import { Accounts } from "./accounts.ts";
   import {
     can_create,
-    code_feedback,
     Creation,
     details_done,
     EmailCode,
+    name_missing,
     Passkey,
     passkey_label,
-    typed_code,
     typed_username,
+    underway,
     Username,
-    username_feedback,
+    username_hint,
+    username_unusable,
     type Draft,
   } from "./draft.ts";
 
-  let { email, creation }: { email: string; creation: Creation } = $props();
+  let { email, creation = $bindable() }: { email: string; creation: Creation } = $props();
 
   let display_name = $state("");
   let username_input = $state("");
   let code_input = $state("");
+  let left_name = $state(false);
+  let left_username = $state(false);
   let username: Username = $state.raw(Username.Empty());
-  let code: EmailCode = $state.raw(EmailCode.Typing());
+  let code: EmailCode = $state.raw(EmailCode.Typed({ digits: "" }));
   let passkey: Passkey = $state.raw(Passkey.Missing());
   let passkey_text = $state("Create a passkey");
 
   const draft: Draft = $derived({ display_name, username, code, passkey });
-  const details = $derived(details_done(draft));
   const open = $derived(can_create(draft));
-  const busy = $derived(!Creation.$is("Waiting")(creation));
-  const asking = $derived(Passkey.$is("Asking")(passkey));
-  const passkey_ready = $derived(Passkey.$is("Ready")(passkey));
-
-  const username_problem = $derived(username_feedback(username));
-  const code_problem = $derived(code_feedback(code));
+  const busy = $derived(underway(creation));
+  const code_rejected = $derived(EmailCode.$is("Rejected")(code));
+  const passkey_open = $derived(details_done(draft) && Passkey.$is("Missing")(passkey) && !busy);
 
   const create_text = $derived(
     Creation.$match(creation, {
       Waiting: () => "Create account",
       Creating: () => "Creating your account…",
       Created: () => "Account created",
+      Failed: () => "Create account",
     }),
+  );
+
+  const create_feedback = $derived(
+    Creation.$is("Failed")(creation)
+      ? Feedback.Error({ message: "We couldn't create your account. Try again in a moment." })
+      : Feedback.None(),
   );
 
   $effect(() => {
@@ -55,6 +62,7 @@
   });
 
   const check_username = Effect.gen(function* () {
+    left_username = false;
     const typed = typed_username(username_input);
     username = typed;
     if (!Username.$is("Checking")(typed)) return;
@@ -66,91 +74,115 @@
     username = free ? Username.Free({ name: typed.name }) : Username.Taken({ name: typed.name });
   });
 
-  const check_code = Effect.gen(function* () {
-    const typed = typed_code(code_input);
-    code = typed;
-    if (!EmailCode.$is("Checking")(typed)) return;
-    const accounts = yield* Accounts;
-    const confirmed = yield* accounts.confirm_code(email, typed.code);
-    if (code !== typed) return;
-    code = confirmed ? EmailCode.Confirmed({ code: typed.code }) : EmailCode.Rejected();
-  });
-
   const make_passkey = Effect.gen(function* () {
-    if (!details || !Passkey.$is("Missing")(passkey)) return;
+    if (!passkey_open) return;
     passkey = Passkey.Asking();
     const accounts = yield* Accounts;
     yield* accounts.create_passkey;
     passkey = Passkey.Ready();
   });
+
+  const reselect_code = Effect.promise(() => tick()).pipe(
+    Effect.andThen(
+      Effect.sync(() => {
+        const input = document.getElementById("signup-code");
+        if (input instanceof HTMLInputElement) input.select();
+      }),
+    ),
+  );
+
+  const create_account = Effect.gen(function* () {
+    if (!open || busy || !Username.$is("Free")(username) || !EmailCode.$is("Typed")(code)) return;
+    const account = { email, code: code.digits, display_name: display_name.trim(), username: username.name };
+    creation = Creation.Creating();
+    const accounts = yield* Accounts;
+    yield* accounts.create(account).pipe(
+      Effect.andThen(
+        Effect.sync(() => {
+          creation = Creation.Created();
+        }),
+      ),
+      Effect.catchTags({
+        AccountsUnavailable: () =>
+          Effect.sync(() => {
+            creation = Creation.Failed();
+          }),
+        CodeRejected: () =>
+          Effect.sync(() => {
+            creation = Creation.Waiting();
+            code = EmailCode.Rejected();
+          }).pipe(Effect.andThen(reselect_code)),
+      }),
+    );
+  });
 </script>
 
-<div class="sign-up">
+<form class="sign-up" method="dialog" novalidate onsubmit={yield* create_account}>
   <div>
     <Otp
       id="signup-code"
       label="Confirm your email"
       name="code"
-      aria-invalid={tone_of(code_problem) === "error"}
-      aria-describedby="signup-code-feedback"
-      readonly={busy || EmailCode.$is("Confirmed")(code)}
+      invalid={code_rejected}
+      hint={code_rejected ? "That code didn't match. Check our latest email." : ""}
+      readonly={busy}
       bind:value={code_input}
-      oninput={yield* check_code}
+      oninput={() => (code = EmailCode.Typed({ digits: code_input }))}
     />
-    <FeedbackLabel feedback={code_problem} id="signup-code-feedback" />
   </div>
-  <div>
-    <div class="names">
-      <div>
-        <Field
-          id="signup-name"
-          label="Display name"
-          named
-          action={false}
-          name="name"
-          autocomplete="name"
-          maxlength={80}
-          {busy}
-          bind:value={display_name}
-          placeholder="Ada Lovelace"
-        />
-      </div>
-      <div>
-        <Field
-          id="signup-username"
-          label="Username"
-          named
-          action={false}
-          name="username"
-          autocomplete="off"
-          autocapitalize="none"
-          spellcheck={false}
-          maxlength={32}
-          aria-invalid={tone_of(username_problem) === "error"}
-          aria-describedby="signup-username-feedback"
-          {busy}
-          bind:value={username_input}
-          oninput={yield* check_username}
-          placeholder="ada"
-        />
-      </div>
+  <div class="names">
+    <div>
+      <Field
+        id="signup-name"
+        label="Display name"
+        named
+        action={false}
+        name="name"
+        autocomplete="name"
+        maxlength={80}
+        hint="Up to 80 characters"
+        invalid={left_name && name_missing(display_name)}
+        {busy}
+        bind:value={display_name}
+        oninput={() => (left_name = false)}
+        onblur={() => (left_name = true)}
+        placeholder="Ada Lovelace"
+      />
     </div>
-    <FeedbackLabel feedback={username_problem} id="signup-username-feedback" />
+    <div>
+      <Field
+        id="signup-username"
+        label="Username"
+        named
+        lead="@"
+        action={false}
+        name="username"
+        autocomplete="off"
+        autocapitalize="none"
+        spellcheck={false}
+        maxlength={32}
+        hint={username_hint(username_input, username)}
+        invalid={left_username && username_unusable(username)}
+        {busy}
+        bind:value={username_input}
+        oninput={yield* check_username}
+        onblur={() => (left_username = true)}
+        placeholder="ada"
+      />
+    </div>
   </div>
   <div class="actions">
-    <Button type="button" tone="secondary" disabled={!details || asking || passkey_ready || busy} onclick={yield* make_passkey}>
-      {#if passkey_ready}
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5l10 -10" /></svg>
-      {/if}
-      {passkey_ready ? "Passkey ready" : asking ? "Waiting for your device…" : passkey_text}
-    </Button>
-    <Button type="submit" tone={open ? "horizon" : "secondary"} disabled={!open || busy} aria-busy={busy}>{create_text}</Button>
+    <Button type="button" tone="secondary" disabled={!passkey_open} onclick={yield* make_passkey}>{passkey_text}</Button>
+    <div>
+      <Button type="submit" tone={open ? "horizon" : "secondary"} disabled={!open || busy} aria-busy={busy}>{create_text}</Button>
+      <FeedbackLabel feedback={create_feedback} id="signup-feedback" />
+    </div>
   </div>
   <Well>
     By creating an account, you agree to our <a href="/terms">Terms of Service</a> and confirm you have read our
     <a href="/privacy">Privacy Policy</a>.
   </Well>
-</div>
+</form>
 
 <style>
   .sign-up,
@@ -168,15 +200,5 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
-  }
-
-  svg {
-    width: 15px;
-    height: 15px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2.2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
   }
 </style>

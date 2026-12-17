@@ -1,5 +1,4 @@
 import { Data, Match, Schema } from "effect";
-import { Feedback } from "../sign-in/view.ts";
 
 export type Username = Data.TaggedEnum<{
   Empty: {};
@@ -12,9 +11,7 @@ export type Username = Data.TaggedEnum<{
 export const Username = Data.taggedEnum<Username>();
 
 export type EmailCode = Data.TaggedEnum<{
-  Typing: {};
-  Checking: { readonly code: string };
-  Confirmed: { readonly code: string };
+  Typed: { readonly digits: string };
   Rejected: {};
 }>;
 
@@ -32,6 +29,7 @@ export type Creation = Data.TaggedEnum<{
   Waiting: {};
   Creating: {};
   Created: {};
+  Failed: {};
 }>;
 
 export const Creation = Data.taggedEnum<Creation>();
@@ -48,7 +46,7 @@ const is_username = Schema.is(Schema.String.check(Schema.isPattern(/^[a-z0-9][a-
 const is_code = Schema.is(Schema.String.check(Schema.isPattern(/^[0-9]{6}$/)));
 
 export const typed_username = (input: string): Username => {
-  const name = input.trim().toLowerCase();
+  const name = input.trim().replace(/^@/, "").toLowerCase();
   return Match.value(name).pipe(
     Match.when("", () => Username.Empty()),
     Match.when(is_username, () => Username.Checking({ name })),
@@ -56,30 +54,32 @@ export const typed_username = (input: string): Username => {
   );
 };
 
-export const typed_code = (input: string): EmailCode => {
-  const code = input.replace(/\s/g, "");
-  return is_code(code) ? EmailCode.Checking({ code }) : EmailCode.Typing();
-};
+export const name_missing = (display_name: string): boolean => display_name.trim() === "";
+
+export const username_unusable = (username: Username): boolean =>
+  Username.$is("Empty")(username) || Username.$is("Malformed")(username) || Username.$is("Taken")(username);
+
+const username_rule = () => "Letters, numbers, - and _";
+
+export const username_hint = (input: string, username: Username): string =>
+  Username.$match(username, {
+    Empty: username_rule,
+    Malformed: () => (/^\s*@?[_-]/.test(input) ? "Start with a letter or number" : username_rule()),
+    Checking: username_rule,
+    Free: username_rule,
+    Taken: () => "That username is taken",
+  });
 
 export const details_done = (draft: Draft): boolean =>
-  draft.display_name.trim() !== "" && Username.$is("Free")(draft.username) && EmailCode.$is("Confirmed")(draft.code);
+  !name_missing(draft.display_name) &&
+  Username.$is("Free")(draft.username) &&
+  EmailCode.$is("Typed")(draft.code) &&
+  is_code(draft.code.digits);
 
 export const can_create = (draft: Draft): boolean => details_done(draft) && Passkey.$is("Ready")(draft.passkey);
 
-export const username_feedback = Username.$match({
-  Empty: () => Feedback.None(),
-  Malformed: () => Feedback.Error({ message: "Use letters, numbers, - and _, starting with a letter or number." }),
-  Checking: () => Feedback.None(),
-  Free: ({ name }) => Feedback.Success({ message: `${name} is available.` }),
-  Taken: ({ name }) => Feedback.Error({ message: `${name} is taken. Try another one.` }),
-});
-
-export const code_feedback = EmailCode.$match({
-  Typing: () => Feedback.None(),
-  Checking: () => Feedback.None(),
-  Confirmed: () => Feedback.Success({ message: "Email confirmed." }),
-  Rejected: () => Feedback.Error({ message: "That code didn't match. Check the latest email from us." }),
-});
+export const underway = (creation: Creation): boolean =>
+  Creation.$is("Creating")(creation) || Creation.$is("Created")(creation);
 
 export const passkey_label = (user_agent: string): string =>
   Match.value(user_agent).pipe(

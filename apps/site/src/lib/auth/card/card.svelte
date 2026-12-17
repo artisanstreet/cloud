@@ -1,10 +1,11 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
 
-  let { children, kind }: { children?: Snippet; kind: "card" | "inset" | "field" } = $props();
+  let { children, kind, invalid = false }: { children?: Snippet; kind: "card" | "inset" | "field"; invalid?: boolean } =
+    $props();
 </script>
 
-<div class="surface kit-outline" data-kind={kind}>
+<div class="surface kit-outline" data-kind={kind} data-invalid={invalid}>
   {@render children?.()}
 </div>
 

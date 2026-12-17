@@ -28,7 +28,7 @@
   import { Scene } from "../../lib/auth/sign-in/scenarios.ts";
   import { checked_email, EmailField, EmailProblem, tone_of, typed_email } from "../../lib/auth/sign-in/view.ts";
   import { Accounts } from "../../lib/auth/sign-up/accounts.ts";
-  import { Creation } from "../../lib/auth/sign-up/draft.ts";
+  import { Creation, underway } from "../../lib/auth/sign-up/draft.ts";
   import SignUp from "../../lib/auth/sign-up/sign-up.svelte";
 
   const destination = dashboard_url(
@@ -100,7 +100,7 @@
   const stop = Effect.suspend(() => (busy ? ask_email : back_to_login));
 
   const submit_email = Effect.gen(function* () {
-    if (busy) return;
+    if (busy || joining) return;
     const field = checked_email(value);
     live = Door.Email({ field });
     if (!EmailField.$is("Filled")(field)) return;
@@ -117,16 +117,6 @@
     );
     if (run === generation) live = next;
   });
-
-  const create_account = Effect.gen(function* () {
-    if (!Creation.$is("Waiting")(creation)) return;
-    creation = Creation.Creating();
-    const accounts = yield* Accounts;
-    yield* accounts.create;
-    creation = Creation.Created();
-  });
-
-  const submit = Effect.suspend(() => (joining ? create_account : submit_email));
 
   const choose = (provider: Provider) =>
     Effect.gen(function* () {
@@ -209,7 +199,7 @@
       <div class="legal">{@render legal()}</div>
     </section>
     <section class="page" data-side="right" data-shown={!on_login} inert={on_login} bind:this={sign_up_page}>
-      <form method="dialog" novalidate onsubmit={yield* submit}>
+      <form method="dialog" novalidate onsubmit={yield* submit_email}>
         <Heading
           title="Create your account"
           text={joining ? "We sent a 6-digit code to your email." : "Enter your email and we'll send you a 6-digit code."}
@@ -229,29 +219,29 @@
             action={!joining}
             onstop={yield* stop}
             back_label="Back to sign-in"
-            cancel={joining && Creation.$is("Waiting")(creation) ? change : undefined}
+            cancel={joining && !underway(creation) ? change : undefined}
             bind:value
             oninput={on_edit}
             placeholder="you@artisan.email"
           />
           <FeedbackLabel feedback={email_problem} id="signup-email-feedback" />
         </div>
-        <div class="under">
-          <div class="page" data-side="left" data-shown={!joining} inert={joining}>
-            <Well>
-              By continuing, you agree to our
-              <a href="/terms">Terms of Service</a> and confirm you have read our
-              <a href="/privacy">Privacy Policy</a>. Already have an account?
-              <button type="button" onclick={yield* back_to_login}>Sign in</button>
-            </Well>
-          </div>
-          <div class="page" data-side="right" data-shown={joining} inert={!joining}>
-            {#key attempt}
-              <SignUp email={value} {creation} />
-            {/key}
-          </div>
-        </div>
       </form>
+      <div class="under">
+        <div class="page" data-side="left" data-shown={!joining} inert={joining}>
+          <Well>
+            By continuing, you agree to our
+            <a href="/terms">Terms of Service</a> and confirm you have read our
+            <a href="/privacy">Privacy Policy</a>. Already have an account?
+            <button type="button" onclick={yield* back_to_login}>Sign in</button>.
+          </Well>
+        </div>
+        <div class="page" data-side="right" data-shown={joining} inert={!joining}>
+          {#key attempt}
+            <SignUp email={value} bind:creation />
+          {/key}
+        </div>
+      </div>
     </section>
   </div>
 </AuthCard>
