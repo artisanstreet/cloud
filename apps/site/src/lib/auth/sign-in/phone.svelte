@@ -58,21 +58,21 @@
 
 {#if mode==="phone"}
   {#if request?.state==="declined"}
-    <Heading title="Sign-in declined" text="Request a new sign-in to try again." />
+    <Heading title="Sign-in declined" text="Request a new sign-in to try again." focusable />
   {:else if request?.state==="expired" || request?.state==="consumed"}
-    <Heading title="Request expired" text="Start a new sign-in to try again." />
+    <Heading title="Request expired" text="Start a new sign-in to try again." focusable />
   {:else if failed}
-    <Heading title="Check your connection" text="Waiting to reach your approval phone." />
+    <Heading title="Check your connection" text="Waiting to reach your approval phone." focusable />
   {:else if sent}
-    <Heading title={problem ? "Start a new sign-in" : "Finishing sign-in"} text={problem ? "This approval is no longer available." : "Your phone approved the request."} />
+    <Heading title={problem ? "Start a new sign-in" : "Finishing sign-in"} text={problem ? "This approval is no longer available." : "Your phone approved the request."} focusable />
   {:else if request}
-    <Heading title="Approve on your phone" text={"Open Artisan Passwords on " + request.label + ". Approve the sign-in if this code matches."} />
+    <Heading title="Approve on your phone" text={"Open Artisan Passwords on " + request.label + ". Approve the sign-in if this code matches."} focusable />
     <Well><code>{request.id.slice(0,12)}</code></Well>
   {:else}
-    <Heading title="Two-step verification" text="Requesting approval from your phone…" />
+    <Heading title="Two-step verification" text="Requesting approval from your phone…" focusable />
   {/if}
 {:else}
-  <Heading title="Two-step verification" text={recovery ? "Your sign-in recovery code turns off approval and disconnects the phone from sync. Link it again in Passwords." : "Enter the 6-digit code from your authenticator app."} />
+  <Heading title="Two-step verification" text={recovery ? "Your sign-in recovery code turns off approval and disconnects the phone from sync. Link it again in Passwords." : "Enter the 6-digit code from your authenticator app."} focusable />
   <form method="dialog" novalidate onsubmit={yield* send}>
     <Field id="phone-code" label={recovery ? "Sign-in recovery code" : "Authenticator code"}
       type={recovery ? "password" : "text"} inputmode={recovery ? "text" : "numeric"}

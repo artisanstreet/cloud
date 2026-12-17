@@ -16,8 +16,10 @@ import { EditorManifest, FleetPreferences, FleetUpdate } from "../../contracts/v
 import { StoredManifest, is_manifest_resp, to_editor_manifest_resp } from "../../contracts/response.ts";
 import insert_bundle from "../../db/queries/config/insert-bundle.sql"
 import get_latest_bundle_by_account from "../../db/queries/config/get-latest-bundle-by-account.sql"
+import get_latest_bundle_meta_by_account from "../../db/queries/config/get-latest-bundle-meta-by-account.sql"
 import get_bundle_by_id from "../../db/queries/config/get-bundle-by-id.sql"
 import get_bundle_by_version from "../../db/queries/config/get-bundle-by-version.sql"
+import get_bundle_meta_by_version from "../../db/queries/config/get-bundle-meta-by-version.sql"
 import upsert_machine_config_state from "../../db/queries/config/upsert-machine-config-state.sql"
 import get_machine_config_state from "../../db/queries/config/get-machine-config-state.sql"
 
@@ -72,7 +74,7 @@ export const publish_bundle = (account_id: string, manifest_input: unknown) =>
     // latest and either returns the identical-content revision (dedup) or
     // retries with a fresh id (bounded). No driver error-shape inspection.
     for (let attempt = 0; attempt < 4; attempt++) {
-      const latest = yield* db_run(() => get_latest_bundle_by_account.run(db, { account_id: account_id }));
+      const latest = yield* db_run(() => get_latest_bundle_meta_by_account.run(db, { account_id: account_id }));
       if (latest && latest.content_hash === content_hash) {
         return { id: latest.id, version: latest.version, content_hash: content_hash, r2_key: latest.r2_key, created_at: latest.created_at, deduplicated: true as const };
       }
@@ -101,6 +103,38 @@ function sort_keys(v: unknown): unknown {
   return v;
 }
 
+export const latest_bundle_meta = (account_id: string) =>
+  Effect.gen(function* () {
+    const { db } = yield* DbTag;
+    const row = yield* db_run(() => get_latest_bundle_meta_by_account.run(db, { account_id: account_id }));
+    if (!row) return null;
+    return {
+      id: row.id,
+      version: row.version,
+      content_hash: row.content_hash,
+      r2_key: row.r2_key,
+      created_at: row.created_at,
+      canonical: row.canonical,
+    };
+  });
+
+export type BundleMeta = NonNullable<Effect.Effect.Success<ReturnType<typeof latest_bundle_meta>>>;
+
+export const bundle_meta_by_version = (account_id: string, version: number) =>
+  Effect.gen(function* () {
+    const { db } = yield* DbTag;
+    const row = yield* db_run(() => get_bundle_meta_by_version.run(db, { account_id: account_id, version }));
+    if (!row) return yield* Effect.fail(forbidden("no such bundle in this account"));
+    return {
+      id: row.id,
+      version: row.version,
+      content_hash: row.content_hash,
+      r2_key: row.r2_key,
+      created_at: row.created_at,
+      canonical: row.canonical,
+    };
+  });
+
 export const latest_bundle = (account_id: string) =>
   Effect.gen(function* () {
     const { db } = yield* DbTag;
@@ -114,6 +148,12 @@ export const latest_bundle = (account_id: string) =>
     const stored = yield* Schema.decodeUnknown(StoredManifest)(parsed).pipe(
       Effect.mapError(() => internal("bundle manifest corrupt")),
     );
+    if (row.canonical && is_manifest_resp(stored)) {
+      return {
+        bundle: { id: row.id, version: row.version, content_hash: row.content_hash, r2_key: row.r2_key, created_at: row.created_at },
+        manifest: stored,
+      };
+    }
     const snake_manifest = is_manifest_resp(stored) ? stored : to_editor_manifest_resp(stored);
     // content_hash always names the exact snake bytes served.
     const canonical = JSON.stringify(sort_keys(snake_manifest));
@@ -123,26 +163,54 @@ export const latest_bundle = (account_id: string) =>
       manifest: snake_manifest };
   });
 
-export const bundle_manifest_bytes = (account_id: string, version: number) =>
+export const bundle_manifest_bytes = (account_id: string, version: number, prefetched?: BundleMeta) =>
   Effect.gen(function* () {
     const { db } = yield* DbTag;
-    const row = yield* db_run(() => get_bundle_by_version.run(db, { account_id: account_id, version }));
-    if (!row) return yield* Effect.fail(forbidden("no such bundle in this account"));
+    const meta = prefetched ?? (yield* bundle_meta_by_version(account_id, version));
     // R2 holds the durable manifest object; the DB row carries the same
     // canonical bytes as fallback, so a missing object degrades instead of
     // breaking verification (the hash check still applies either way).
-    const from_r2 = yield* get_blob(row.r2_key);
-    const raw = from_r2 ?? new TextEncoder().encode(typeof row.manifest === "string" ? row.manifest : JSON.stringify(row.manifest));
-    const raw_hash = yield* Effect.sync(() => sha256_hex(raw));
-    if (raw_hash !== row.content_hash) return yield* Effect.fail(forbidden("manifest object mismatch"));
-    // Legacy rows stored camel bytes: normalize to snake, re-encode
-    // canonical snake bytes and recompute so the hash names bytes served.
-    const parsed = yield* Schema.decodeUnknown(Schema.parseJson(Schema.Unknown))(new TextDecoder().decode(raw)).pipe(
-      Effect.mapError(() => forbidden("manifest object mismatch")),
-    );
+    const from_r2 = yield* get_blob(meta.r2_key);
+    if (from_r2 !== null) {
+      const raw_hash = yield* Effect.sync(() => sha256_hex(from_r2));
+      if (raw_hash !== meta.content_hash) return yield* Effect.fail(forbidden("manifest object mismatch"));
+      if (meta.canonical) {
+        return { bytes: from_r2, content_hash: meta.content_hash };
+      }
+      // Legacy rows stored camel bytes: normalize to snake, re-encode
+      // canonical snake bytes and recompute so the hash names bytes served.
+      const parsed = yield* Schema.decodeUnknown(Schema.parseJson(Schema.Unknown))(new TextDecoder().decode(from_r2)).pipe(
+        Effect.mapError(() => forbidden("manifest object mismatch")),
+      );
+      const stored = yield* Schema.decodeUnknown(StoredManifest)(parsed).pipe(
+        Effect.mapError(() => forbidden("manifest object mismatch")),
+      );
+      const snake_manifest = is_manifest_resp(stored) ? stored : to_editor_manifest_resp(stored);
+      const canonical = JSON.stringify(sort_keys(snake_manifest));
+      const snake_bytes = new TextEncoder().encode(canonical);
+      const content_hash = yield* Effect.sync(() => sha256_hex(canonical));
+      return { bytes: snake_bytes, content_hash: content_hash };
+    }
+    const row = yield* db_run(() => get_bundle_by_version.run(db, { account_id: account_id, version }));
+    if (!row) return yield* Effect.fail(forbidden("no such bundle in this account"));
+    const parsed = typeof row.manifest === "string"
+      ? yield* Schema.decodeUnknown(Schema.parseJson(Schema.Unknown))(row.manifest).pipe(
+        Effect.mapError(() => forbidden("manifest object mismatch")),
+      )
+      : row.manifest as unknown;
     const stored = yield* Schema.decodeUnknown(StoredManifest)(parsed).pipe(
       Effect.mapError(() => forbidden("manifest object mismatch")),
     );
+    if (row.canonical && is_manifest_resp(stored)) {
+      const canonical = JSON.stringify(sort_keys(stored));
+      const snake_bytes = new TextEncoder().encode(canonical);
+      const canonical_hash = yield* Effect.sync(() => sha256_hex(snake_bytes));
+      if (canonical_hash !== row.content_hash) return yield* Effect.fail(forbidden("manifest object mismatch"));
+      return { bytes: snake_bytes, content_hash: row.content_hash };
+    }
+    const raw = new TextEncoder().encode(typeof row.manifest === "string" ? row.manifest : JSON.stringify(row.manifest));
+    const raw_hash = yield* Effect.sync(() => sha256_hex(raw));
+    if (raw_hash !== row.content_hash) return yield* Effect.fail(forbidden("manifest object mismatch"));
     const snake_manifest = is_manifest_resp(stored) ? stored : to_editor_manifest_resp(stored);
     const canonical = JSON.stringify(sort_keys(snake_manifest));
     const snake_bytes = new TextEncoder().encode(canonical);

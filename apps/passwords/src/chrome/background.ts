@@ -2,11 +2,13 @@ import { observe_inbox } from "./inbox.ts";
 import { Effect } from "effect";
 import { slot, expire } from "./session.ts";
 import { slot as ceremony, receive, cancel_if } from "./passkey.ts";
+import { listen } from "./suggestions/events.ts";
 
 observe_inbox();
 const run = (action: Effect.Effect<unknown, unknown>) => {
   void Effect.runPromise(action.pipe(Effect.ignore));
 };
+listen(run);
 chrome.runtime.onInstalled.addListener(({ reason }) => {
   if (reason === chrome.runtime.OnInstalledReason.INSTALL) void chrome.runtime.openOptionsPage();
 });

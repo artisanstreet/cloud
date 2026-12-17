@@ -8,12 +8,14 @@ import {
   CLOSE_QUOTA,
   CLOSE_REPLACED,
   CLOSE_REVOKED,
-  decode_binary_frame,
   decode_control_message,
   encode_binary_frame,
   FrameKind,
+  HANDSHAKE_TIMEOUT_MS,
   MAX_CLIENTS,
+  MAX_PENDING_HANDSHAKES,
   USAGE_FLUSH_BYTES,
+  validate_binary_header,
 } from "./protocol.ts";
 
 export interface RelayWorkerEnv {
@@ -33,7 +35,10 @@ interface SocketAttachment {
   readonly cnf_pub_x?: string;
   readonly nonce?: string;
   readonly quota_remaining_bytes?: number;
+  readonly handshake_deadline_ms?: number;
 }
+
+const is_socket_open = (ws: WebSocket): boolean => ws.readyState !== 2 && ws.readyState !== 3;
 
 const send_json = (ws: WebSocket, payload: unknown): void => {
   try {
@@ -54,8 +59,16 @@ export class MachineRoom implements DurableObject {
   private readonly core_cfg: CoreClientConfig;
   private pending_bytes = 0;
   private pending_account_id: string | null = null;
+  private quota_remaining_bytes: number | null = null;
+  private in_flight_bytes = 0;
+  private flush_seq = 0;
+  private applied_flush_seq = 0;
   private readonly channel_owners = new Map<number, string>();
   private next_forge_channel = 1;
+  private readonly sockets_by_id = new Map<string, WebSocket>();
+  private readonly attachments = new WeakMap<WebSocket, SocketAttachment>();
+  private forge_socket: WebSocket | null = null;
+  private index_hydrated = false;
 
   constructor(state: DurableObjectState, env: RelayWorkerEnv) {
     this.state = state;
@@ -72,7 +85,7 @@ export class MachineRoom implements DurableObject {
     if (request.method === "DELETE" && url.pathname === "/internal/kick") {
       this.flush_usage_background();
       for (const ws of this.state.getWebSockets()) {
-        close_quietly(ws, CLOSE_REVOKED, "machine-revoked");
+        this.drop_socket(ws, CLOSE_REVOKED, "machine-revoked");
       }
       this.channel_owners.clear();
       return Response.json({ kicked: true });
@@ -88,27 +101,83 @@ export class MachineRoom implements DurableObject {
     if (!account_id || !machine_id) {
       return Response.json({ error: "missing route params" }, { status: 400 });
     }
-    if (this.state.getWebSockets().length >= MAX_CLIENTS + 1) {
+    const now = Date.now();
+    let authenticated_count = 0;
+    const active_pending: Array<{ readonly ws: WebSocket; readonly deadline_ms: number }> = [];
+    for (const ws of this.state.getWebSockets()) {
+      if (!is_socket_open(ws)) continue;
+      const att = this.get_attachment(ws);
+      if (att?.phase === "ready") {
+        authenticated_count += 1;
+        continue;
+      }
+      const deadline_ms = att?.handshake_deadline_ms ?? 0;
+      if (deadline_ms <= now) {
+        this.drop_socket(ws, CLOSE_AUTH, "handshake-timeout");
+        continue;
+      }
+      active_pending.push({ ws, deadline_ms });
+    }
+    if (authenticated_count >= MAX_CLIENTS + 1) {
       return Response.json({ error: "room full" }, { status: 503 });
+    }
+    if (active_pending.length >= MAX_PENDING_HANDSHAKES) {
+      active_pending.sort((a, b) => a.deadline_ms - b.deadline_ms);
+      const evict_count = active_pending.length - MAX_PENDING_HANDSHAKES + 1;
+      for (let i = 0; i < evict_count; i++) {
+        const entry = active_pending[i];
+        if (entry) {
+          this.drop_socket(entry.ws, CLOSE_AUTH, "handshake-evicted");
+        }
+      }
     }
     const pair = new WebSocketPair();
     const client = pair[0];
     const server = pair[1];
+    const deadline_ms = now + HANDSHAKE_TIMEOUT_MS;
+    this.ensure_index_hydrated();
     this.state.acceptWebSocket(server);
     const attachment: SocketAttachment = {
       conn_id: crypto.randomUUID(),
       account_id,
       machine_id,
       phase: "hello",
+      handshake_deadline_ms: deadline_ms,
     };
-    server.serializeAttachment(attachment);
+    this.save_attachment(server, attachment);
+    await this.schedule_handshake_alarm(deadline_ms);
     return new Response(null, { status: 101, webSocket: client });
   }
 
+  async alarm(): Promise<void> {
+    const now = Date.now();
+    let next_deadline: number | null = null;
+    for (const ws of this.state.getWebSockets()) {
+      if (!is_socket_open(ws)) continue;
+      const att = this.get_attachment(ws);
+      if (!att) {
+        this.drop_socket(ws, CLOSE_AUTH, "missing-attachment");
+        continue;
+      }
+      if (att.phase === "ready") continue;
+      const deadline_ms = att.handshake_deadline_ms ?? 0;
+      if (deadline_ms <= now) {
+        this.drop_socket(ws, CLOSE_AUTH, "handshake-timeout");
+      } else if (next_deadline === null || deadline_ms < next_deadline) {
+        next_deadline = deadline_ms;
+      }
+    }
+    if (next_deadline !== null) {
+      await this.state.storage.setAlarm(next_deadline);
+    }
+  }
+
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
-    const att = ws.deserializeAttachment() as SocketAttachment | null;
+    if (!is_socket_open(ws)) return;
+    this.ensure_index_hydrated();
+    const att = this.get_attachment(ws);
     if (!att) {
-      close_quietly(ws, CLOSE_AUTH, "missing-attachment");
+      this.drop_socket(ws, CLOSE_AUTH, "missing-attachment");
       return;
     }
     if (typeof message === "string") {
@@ -116,10 +185,10 @@ export class MachineRoom implements DurableObject {
       return;
     }
     if (att.phase !== "ready" || !att.role) {
-      close_quietly(ws, CLOSE_AUTH, "unauthenticated-binary");
+      this.drop_socket(ws, CLOSE_AUTH, "unauthenticated-binary");
       return;
     }
-    this.handle_binary(ws, att, new Uint8Array(message));
+    this.handle_binary(ws, att, message);
   }
 
   async webSocketClose(ws: WebSocket): Promise<void> {
@@ -133,13 +202,17 @@ export class MachineRoom implements DurableObject {
   private async handle_control(ws: WebSocket, att: SocketAttachment, text: string): Promise<void> {
     const parsed = await Effect.runPromise(Effect.either(decode_control_message(text)));
     if (parsed._tag === "Left") {
-      close_quietly(ws, CLOSE_POLICY, "bad-control");
+      this.drop_socket(ws, CLOSE_POLICY, "bad-control");
       return;
     }
     const msg = parsed.right;
     if ("ticket" in msg) {
       if (att.phase !== "hello") {
-        close_quietly(ws, CLOSE_POLICY, "unexpected-hello");
+        this.drop_socket(ws, CLOSE_POLICY, "unexpected-hello");
+        return;
+      }
+      if (att.handshake_deadline_ms !== undefined && Date.now() >= att.handshake_deadline_ms) {
+        this.drop_socket(ws, CLOSE_AUTH, "handshake-timeout");
         return;
       }
       const admitted = await Effect.runPromise(
@@ -151,49 +224,68 @@ export class MachineRoom implements DurableObject {
           }),
         ),
       );
+      if (!is_socket_open(ws)) return;
       if (admitted._tag === "Left") {
         const code = Match.value(admitted.left.status).pipe(
           Match.when(429, () => CLOSE_QUOTA),
           Match.when(403, () => CLOSE_FORBIDDEN),
           Match.orElse(() => CLOSE_AUTH),
         );
-        close_quietly(ws, code, admitted.left.reason);
+        this.drop_socket(ws, code, admitted.left.reason);
         return;
       }
+      const admitted_quota = Math.max(0, admitted.right.quota_remaining_bytes);
+      const adjusted_admitted = Math.max(0, admitted_quota - this.in_flight_bytes);
+      if (this.quota_remaining_bytes === null || (this.pending_bytes === 0 && this.in_flight_bytes === 0)) {
+        this.set_quota_remaining(adjusted_admitted);
+      } else {
+        this.set_quota_remaining(Math.min(this.quota_remaining_bytes, adjusted_admitted));
+      }
+      const effective_quota = this.quota_remaining_bytes ?? adjusted_admitted;
       const nonce = random_nonce();
+      const deadline_ms = Date.now() + HANDSHAKE_TIMEOUT_MS;
       const next: SocketAttachment = {
         ...att,
         phase: "challenge",
         role: admitted.right.role,
         cnf_pub_x: admitted.right.cnf_pub_x,
-        quota_remaining_bytes: admitted.right.quota_remaining_bytes,
+        quota_remaining_bytes: effective_quota,
         nonce,
+        handshake_deadline_ms: deadline_ms,
       };
-      ws.serializeAttachment(next);
-      send_json(ws, { v: 1, t: "challenge", nonce, timeout_ms: 15_000 });
+      this.save_attachment(ws, next);
+      await this.schedule_handshake_alarm(deadline_ms);
+      send_json(ws, { v: 1, t: "challenge", nonce, timeout_ms: HANDSHAKE_TIMEOUT_MS });
       return;
     }
 
     if (att.phase !== "challenge" || !att.cnf_pub_x || !att.nonce || !att.role) {
-      close_quietly(ws, CLOSE_POLICY, "unexpected-authenticate");
+      this.drop_socket(ws, CLOSE_POLICY, "unexpected-authenticate");
+      return;
+    }
+    if (att.handshake_deadline_ms !== undefined && Date.now() >= att.handshake_deadline_ms) {
+      this.drop_socket(ws, CLOSE_AUTH, "handshake-timeout");
       return;
     }
     const verified = await Effect.runPromise(
       Effect.either(verify_ed25519(att.cnf_pub_x, msg.sig, pop_message(att.account_id, att.machine_id, att.nonce))),
     );
+    if (!is_socket_open(ws)) return;
     if (verified._tag === "Left" || !verified.right) {
-      close_quietly(ws, CLOSE_AUTH, "bad-signature");
+      this.drop_socket(ws, CLOSE_AUTH, "bad-signature");
       return;
     }
     if (att.role === "forge") {
-      for (const other of this.state.getWebSockets()) {
-        if (other === ws) continue;
-        const other_att = other.deserializeAttachment() as SocketAttachment | null;
-        if (other_att?.phase === "ready" && other_att.role === "forge") {
-          close_quietly(other, CLOSE_REPLACED, "forge-replaced");
-        }
+      const replaced = this.find_forge();
+      if (replaced && replaced !== ws) {
+        this.drop_socket(replaced, CLOSE_REPLACED, "forge-replaced");
       }
     }
+    if (this.count_authenticated(ws) >= MAX_CLIENTS + 1) {
+      this.drop_socket(ws, 1013, "room-full");
+      return;
+    }
+    const effective_quota = this.quota_remaining_bytes ?? att.quota_remaining_bytes ?? 0;
     const ready: SocketAttachment = {
       conn_id: att.conn_id,
       account_id: att.account_id,
@@ -201,9 +293,9 @@ export class MachineRoom implements DurableObject {
       phase: "ready",
       role: att.role,
       cnf_pub_x: att.cnf_pub_x,
-      quota_remaining_bytes: att.quota_remaining_bytes,
+      quota_remaining_bytes: effective_quota,
     };
-    ws.serializeAttachment(ready);
+    this.save_attachment(ws, ready);
     this.pending_account_id = att.account_id;
     const forge_online = this.find_forge() !== null;
     send_json(ws, {
@@ -211,21 +303,23 @@ export class MachineRoom implements DurableObject {
       t: "ready",
       role: att.role,
       forge_online,
-      quota_remaining_bytes: att.quota_remaining_bytes ?? 0,
+      quota_remaining_bytes: effective_quota,
     });
     if (att.role === "forge") {
       this.broadcast_presence(true);
     }
   }
 
-  private handle_binary(ws: WebSocket, att: SocketAttachment, bytes: Uint8Array): void {
-    const decoded = Effect.runSync(Effect.either(decode_binary_frame(bytes)));
-    if (decoded._tag === "Left") {
-      close_quietly(ws, CLOSE_POLICY, decoded.left.reason);
+  private handle_binary(ws: WebSocket, att: SocketAttachment, raw: ArrayBuffer): void {
+    const validated = validate_binary_header(new Uint8Array(raw));
+    if (!validated.ok) {
+      this.drop_socket(ws, CLOSE_POLICY, validated.reason);
       return;
     }
-    const frame = decoded.right;
-    this.record_bytes(att.account_id, bytes.byteLength, att.quota_remaining_bytes ?? 0, ws);
+    const { kind, channel_id } = validated.header;
+    if (!this.record_bytes(att.account_id, raw.byteLength, att.quota_remaining_bytes)) {
+      return;
+    }
 
     if (att.role === "client") {
       const forge = this.find_forge();
@@ -233,50 +327,54 @@ export class MachineRoom implements DurableObject {
         send_json(ws, { v: 1, t: "error", code: "forge_offline", message: "forge is offline" });
         return;
       }
-      if (frame.kind === FrameKind.Open) {
-        this.channel_owners.set(frame.channel_id, att.conn_id);
-      } else if (this.channel_owners.get(frame.channel_id) !== att.conn_id) {
-        this.channel_owners.set(frame.channel_id, att.conn_id);
+      if (kind === FrameKind.Open) {
+        this.channel_owners.set(channel_id, att.conn_id);
+      } else if (this.channel_owners.get(channel_id) !== att.conn_id) {
+        this.channel_owners.set(channel_id, att.conn_id);
       }
-      if (frame.kind === FrameKind.Close) {
-        this.channel_owners.delete(frame.channel_id);
+      if (kind === FrameKind.Close) {
+        this.channel_owners.delete(channel_id);
       }
       try {
-        forge.send(encode_binary_frame(frame));
+        forge.send(raw);
       } catch {
-        close_quietly(forge, 1011, "send-failed");
+        this.drop_socket(forge, 1011, "send-failed");
       }
       return;
     }
 
-    const owner_id = this.channel_owners.get(frame.channel_id);
+    const owner_id = this.channel_owners.get(channel_id);
     if (!owner_id) return;
     const target = this.find_socket(owner_id);
     if (!target) {
-      this.channel_owners.delete(frame.channel_id);
+      this.channel_owners.delete(channel_id);
       return;
     }
-    if (frame.kind === FrameKind.Close) {
-      this.channel_owners.delete(frame.channel_id);
+    if (kind === FrameKind.Close) {
+      this.channel_owners.delete(channel_id);
     }
     try {
-      target.send(encode_binary_frame(frame));
+      target.send(raw);
     } catch {
-      close_quietly(target, 1011, "send-failed");
+      this.drop_socket(target, 1011, "send-failed");
     }
   }
 
-  private record_bytes(account_id: string, delta: number, quota_remaining: number, ws: WebSocket): void {
+  private record_bytes(account_id: string, delta: number, fallback_quota_remaining: number | undefined): boolean {
     this.pending_account_id = account_id;
-    this.pending_bytes += delta;
-    if (quota_remaining > 0 && this.pending_bytes > quota_remaining) {
-      this.flush_usage_background();
-      close_quietly(ws, CLOSE_QUOTA, "quota-exceeded");
-      return;
+    if (this.quota_remaining_bytes === null) {
+      this.quota_remaining_bytes = Math.max(0, fallback_quota_remaining ?? 0);
     }
+    if (this.pending_bytes + delta > this.quota_remaining_bytes) {
+      this.flush_usage_background();
+      this.close_all_quota_exceeded();
+      return false;
+    }
+    this.pending_bytes += delta;
     if (this.pending_bytes >= USAGE_FLUSH_BYTES) {
       this.flush_usage_background();
     }
+    return true;
   }
 
   private flush_usage_background(): void {
@@ -284,14 +382,52 @@ export class MachineRoom implements DurableObject {
     const account_id = this.pending_account_id;
     const delta_bytes = this.pending_bytes;
     this.pending_bytes = 0;
-    this.state.waitUntil(Effect.runPromise(report_usage(this.core_cfg, { account_id, delta_bytes })));
+    this.in_flight_bytes += delta_bytes;
+    const seq = ++this.flush_seq;
+    if (this.quota_remaining_bytes !== null) {
+      this.set_quota_remaining(this.quota_remaining_bytes - delta_bytes);
+    }
+    this.state.waitUntil(
+      (async () => {
+        const updated = await Effect.runPromise(report_usage(this.core_cfg, { account_id, delta_bytes }));
+        this.in_flight_bytes = Math.max(0, this.in_flight_bytes - delta_bytes);
+        if (updated !== null && seq > this.applied_flush_seq) {
+          this.applied_flush_seq = seq;
+          this.set_quota_remaining(updated.bytes_remaining - this.in_flight_bytes);
+        }
+        if (this.quota_remaining_bytes !== null && this.quota_remaining_bytes <= 0) {
+          this.close_all_quota_exceeded();
+        }
+      })(),
+    );
+  }
+
+  private set_quota_remaining(remaining: number): void {
+    const clamped = Math.max(0, remaining);
+    this.quota_remaining_bytes = clamped;
+    for (const ws of this.state.getWebSockets()) {
+      const att = this.get_attachment(ws);
+      if (!is_socket_open(ws) || att?.quota_remaining_bytes === undefined) continue;
+      if (att.quota_remaining_bytes === clamped) continue;
+      this.save_attachment(ws, { ...att, quota_remaining_bytes: clamped });
+    }
+  }
+
+  private close_all_quota_exceeded(): void {
+    for (const ws of this.state.getWebSockets()) {
+      this.drop_socket(ws, CLOSE_QUOTA, "quota-exceeded");
+    }
+    this.channel_owners.clear();
   }
 
   private cleanup_socket(ws: WebSocket): void {
-    const att = ws.deserializeAttachment() as SocketAttachment | null;
+    this.ensure_index_hydrated();
+    const att = this.get_attachment(ws);
+    this.unindex_socket(ws);
     this.flush_usage_background();
-    if (!att) return;
+    if (!att || att.phase !== "ready") return;
     if (att.role === "forge") {
+      if (this.forge_socket !== null) return;
       this.channel_owners.clear();
       this.broadcast_presence(false);
       return;
@@ -309,27 +445,80 @@ export class MachineRoom implements DurableObject {
     }
   }
 
-  private find_forge(): WebSocket | null {
-    for (const ws of this.state.getWebSockets()) {
-      const att = ws.deserializeAttachment() as SocketAttachment | null;
-      if (att?.phase === "ready" && att.role === "forge") return ws;
+  private async schedule_handshake_alarm(deadline_ms: number): Promise<void> {
+    const current_alarm = await this.state.storage.getAlarm();
+    if (current_alarm === null || deadline_ms < current_alarm) {
+      await this.state.storage.setAlarm(deadline_ms);
     }
-    return null;
+  }
+
+  private count_authenticated(exclude?: WebSocket): number {
+    let count = 0;
+    for (const ws of this.state.getWebSockets()) {
+      if (ws === exclude || !is_socket_open(ws)) continue;
+      const att = this.get_attachment(ws);
+      if (att?.phase === "ready") count += 1;
+    }
+    return count;
+  }
+
+  private ensure_index_hydrated(): void {
+    if (this.index_hydrated) return;
+    this.index_hydrated = true;
+    for (const ws of this.state.getWebSockets()) {
+      const att = this.get_attachment(ws);
+      if (att && is_socket_open(ws)) this.index_socket(ws, att);
+    }
+  }
+
+  private get_attachment(ws: WebSocket): SocketAttachment | null {
+    return this.attachments.get(ws) ?? (ws.deserializeAttachment() as SocketAttachment | null);
+  }
+
+  private save_attachment(ws: WebSocket, att: SocketAttachment): void {
+    ws.serializeAttachment(att);
+    this.index_socket(ws, att);
+  }
+
+  private index_socket(ws: WebSocket, att: SocketAttachment): void {
+    this.attachments.set(ws, att);
+    this.sockets_by_id.set(att.conn_id, ws);
+    if (att.phase === "ready" && att.role === "forge") {
+      this.forge_socket = ws;
+    }
+  }
+
+  private unindex_socket(ws: WebSocket): void {
+    const att = this.get_attachment(ws);
+    this.attachments.delete(ws);
+    if (att && this.sockets_by_id.get(att.conn_id) === ws) {
+      this.sockets_by_id.delete(att.conn_id);
+    }
+    if (this.forge_socket === ws) {
+      this.forge_socket = null;
+    }
+  }
+
+  private drop_socket(ws: WebSocket, code: number, reason: string): void {
+    this.unindex_socket(ws);
+    close_quietly(ws, code, reason);
+  }
+
+  private find_forge(): WebSocket | null {
+    this.ensure_index_hydrated();
+    return this.forge_socket;
   }
 
   private find_socket(conn_id: string): WebSocket | null {
-    for (const ws of this.state.getWebSockets()) {
-      const att = ws.deserializeAttachment() as SocketAttachment | null;
-      if (att?.conn_id === conn_id) return ws;
-    }
-    return null;
+    this.ensure_index_hydrated();
+    return this.sockets_by_id.get(conn_id) ?? null;
   }
 
   private presence_snapshot(): { readonly forge_online: boolean; readonly client_count: number } {
     let forge_online = false;
     let client_count = 0;
     for (const ws of this.state.getWebSockets()) {
-      const att = ws.deserializeAttachment() as SocketAttachment | null;
+      const att = this.get_attachment(ws);
       if (att?.phase !== "ready") continue;
       if (att.role === "forge") forge_online = true;
       else client_count += 1;
@@ -339,7 +528,7 @@ export class MachineRoom implements DurableObject {
 
   private broadcast_presence(forge_online: boolean): void {
     for (const ws of this.state.getWebSockets()) {
-      const att = ws.deserializeAttachment() as SocketAttachment | null;
+      const att = this.get_attachment(ws);
       if (att?.phase === "ready" && att.role === "client") {
         send_json(ws, { v: 1, t: "presence", forge_online });
       }

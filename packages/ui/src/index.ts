@@ -1,4 +1,5 @@
 import "./styles/tokens.css";
+import "./styles/focus.css";
 import "./styles/base.css";
 import "./styles/surfaces.css";
 import "./styles/components.css";

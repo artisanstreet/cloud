@@ -5,6 +5,7 @@
   import { detached, restore, Snapshot } from "@artisanstreet/passwords/session"
   import type { Desk } from "./desk.svelte.ts"
   import { read_file } from "./storage.ts"
+  import { focus_within } from "./focus.svelte.ts"
   import Outline from "../landing/outline.svelte"
   import Qr from "../settings/qr.svelte"
   import Install from "./install.svelte"
@@ -13,6 +14,9 @@
   import Button from "./ui/button.svelte"
   import Field from "./ui/field.svelte"
   import Row from "./ui/row.svelte"
+  import wordmark_raw from "../assets/wordmark.svg?raw"
+
+  const wordmark = wordmark_raw.replace('role="img" aria-label="Artisan"', 'aria-hidden="true" focusable="false"')
 
   let { desk }: { desk: Desk } = $props()
   type Step = "start" | "create" | "pair" | "recover" | "backup"
@@ -24,8 +28,28 @@
   let saved = $state(false)
   let file = $state<FileList>()
   let sync = $state(false)
+  let main = $state<HTMLElement | null>(null)
   const request = $derived(desk.pending ? desk.platform.site + "/passwords#request=" + desk.pending.exchange.id : "")
   const existing = $derived(desk.account?.profile_id)
+  const view = $derived(
+    !desk.ready
+      ? "loading"
+      : desk.pending?.intent._tag === "Unlock"
+        ? "unlock"
+        : request
+          ? "request"
+          : kit
+            ? "kit"
+            : step,
+  )
+  let previous_view: string | null = null
+  $effect(() => {
+    const current = view
+    if (previous_view !== null && previous_view !== "loading" && previous_view !== current) {
+      void focus_within(() => main?.querySelector("section"))
+    }
+    previous_view = current
+  })
   const check = (password: string, confirm: string) => Effect.gen(function* () {
     if (password !== confirm) return yield* invalid("The passphrases don’t match.")
     yield* Crypto.check_passphrase(password)
@@ -96,10 +120,10 @@
 </script>
 
 <svelte:window onkeydown={keydown} />
-<main class="gate" aria-busy={desk.busy}>
+<main id="main-content" class="gate" tabindex="-1" bind:this={main} aria-busy={desk.busy}>
   <Outline responsive radius={20} />
   <div class="brand">
-    <div class="controls"><span class="wordmark" aria-hidden="true"></span><h1>Artisan Passwords</h1></div>
+    <div class="controls"><span class="wordmark" aria-hidden="true">{@html wordmark}</span><h1>Artisan Passwords</h1></div>
     <Button icon={desk.dark ? "sun" : "moon"} tone="quiet" aria-label={desk.dark ? "Light mode" : "Dark mode"} onclick={yield* desk.theme} />
   </div>
   {#if !desk.ready}
@@ -219,14 +243,16 @@
       </Button>
     </div>
   {/if}
-  {#if desk.ready && desk.error}<p role="alert" class="error note">{desk.error}</p>{/if}
-  {#if desk.message}<p role="status" class="note">{desk.message}</p>{/if}
+  {#if desk.ready && desk.error}<p class="error note">{desk.error}</p>{/if}
+  {#if desk.message}<p class="note">{desk.message}</p>{/if}
 </main>
 
 <style>
   .gate { display: flex; flex-direction: column; gap: 16px; width: min(560px, 100% - 32px); padding: 20px; margin-block: 16px; border-radius: 20px; background: var(--bg); box-shadow: var(--overlay); position: relative; overflow-wrap: anywhere; }
   .brand { display: flex; align-items: center; justify-content: space-between; padding: 4px; }
   .brand .controls { gap: 12px; }
+  .wordmark { width: 22px; height: 36px; display: inline-flex; flex: none; }
+  .wordmark :global(svg) { width: 100%; height: 100%; display: block; }
   @media (max-width: 420px) {
     .gate { padding: 14px; width: calc(100% - 16px); }
     .brand h1 { font-size: 20px; }

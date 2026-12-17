@@ -15,7 +15,7 @@ const pending: PendingFlow = {
   flow_id: "oflow_01M67Q9PNT1KCTV4TNBK89H50P",
   flow_secret: "secret",
   provider: "github",
-  destination: "https://artisan.st/dashboard",
+  destination: "https://editor.artisan.st/",
 };
 
 const at = (path: string) => new URL(path, "https://artisan.st");
@@ -34,10 +34,10 @@ describe("landing_of", () => {
 
   it("returns a link attempt to where it started, saying how it went", () => {
     expect(landing_of(pending, { outcome: "linked", provider: "github" })).toEqual(
-      Landing.Enter({ destination: "https://artisan.st/dashboard?linked=github" }),
+      Landing.Enter({ destination: "https://editor.artisan.st/?linked=github" }),
     );
     expect(landing_of(pending, { outcome: "linked_elsewhere" })).toEqual(
-      Landing.Enter({ destination: "https://artisan.st/dashboard?link_problem=elsewhere&provider=github" }),
+      Landing.Enter({ destination: "https://editor.artisan.st/?link_problem=elsewhere&provider=github" }),
     );
   });
 

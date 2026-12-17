@@ -15,7 +15,6 @@ body:has(.landing) {
   --inner: oklch(0.955 0.003 264.542);
   --ink: var(--black);
   --secondary: oklch(0.47 0.03 260);
-  --focus: oklch(0.623 0.214 259.815);
   --link: oklch(0.497 0.106 256.73);
   --sky-link-gradient: linear-gradient(in srgb, oklch(0.37 0.16 262) 25%, oklch(0.55 0.145 250) 79%);
   --rim: var(--gray-900);
@@ -32,7 +31,6 @@ body:has(.landing.dark) {
   --inner: color-mix(in oklch, oklch(0.21 0 0), var(--white) 6%);
   --ink: var(--white);
   --secondary: oklch(0.709 0 0);
-  --focus: oklch(0.707 0.165 254.624);
   --link: oklch(0.676 0.075 250.22);
   --sky-link-gradient: linear-gradient(in srgb, oklch(0.68 0.155 262) 25%, oklch(0.91 0.065 244) 79%);
   --rim: var(--black);

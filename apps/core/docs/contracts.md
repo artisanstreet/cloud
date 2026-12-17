@@ -337,6 +337,44 @@ key material needed to decrypt both layers. It never signs in to the provider.
   `linked_elsewhere`, `email_taken`, `no_verified_email`. A provider
   without client credentials answers 503 `unavailable`.
 
+### Passkeys
+
+Requests and responses are snake_case JSON; binary values are unpadded
+base64url. `CORE_PASSKEY_RP_ID` names the relying party and
+`CORE_PASSKEY_ORIGINS` lists the accepted `clientDataJSON` origins. Native
+iOS reports `https://<rp id>`. ES256, EdDSA and RS256 keys are accepted.
+
+- Sign-in is usernameless. `POST /v1/auth/passkey/options {}` returns
+  `request_id`, `challenge`, `rp_id` and `expires_at`. The client asks for a
+  discoverable credential with user verification, then calls
+  `POST /v1/auth/passkey/finish { request_id, credential: { id,
+  client_data_json, authenticator_data, signature, user_handle } }`. It
+  answers `MagicFinalizeResp` and sets the `ast_session` cookie, like
+  `/v1/auth/magic/finalize`. A verified passkey counts as both factors, so
+  `totp_verified` is always true.
+- Requests last five minutes and work once. A failed attempt uses one up.
+- `finish` errors: 410 `gone` (request expired or used), 404 `not_found`
+  (unknown or revoked passkey), 401 `unauthorized` (verification failed,
+  including a sign count that did not advance), 403 `forbidden` (the account
+  is disabled). Unlike an email or provider sign-in, a passkey does not
+  restore a disabled account. It does cancel a pending deletion.
+- With a session, `POST /v1/account/passkeys/options` returns the creation
+  options. `user.id` is a random handle that stays the same for the account.
+  `exclude` lists its credential ids.
+  `POST /v1/account/passkeys { request_id, name, credential: { id,
+  client_data_json, attestation_object } }` stores the passkey and returns
+  `{ passkey }`. The attestation statement is ignored. Errors: 410 `gone`,
+  400 `bad_request` (verification failed), 409 `conflict` (already
+  registered).
+- `GET /v1/account/passkeys` lists passkeys.
+  `POST /v1/account/passkeys/:id/revoke` deletes one and returns
+  `{ revoked: true }`, or 404. Its sessions stay signed in.
+- Adding and revoking follow the rule for removing a sign-in method: when
+  TOTP is enrolled, `options` and `revoke` need a fresh `totp_code` in the
+  body (403 `forbidden` otherwise). Without TOTP the body is `{}`. An account
+  that only has phone approval needs a session that passed it.
+- Passkeys do not count as the sign-in method an account must keep.
+
 ### Desktop sign-in handoff
 
 - The Editor signs in through the browser with the RFC 8252 loopback

@@ -114,7 +114,11 @@ export const TextField: React.FC<TextFieldProps> = ({
           {description}
         </BaseField.Description>
       ) : null}
-      {error ? <p {...stylex.props(field_styles.error)}>{error}</p> : null}
+      {error ? (
+        <BaseField.Error match={true} {...stylex.props(field_styles.error)}>
+          {error}
+        </BaseField.Error>
+      ) : null}
     </BaseField.Root>
   );
 };

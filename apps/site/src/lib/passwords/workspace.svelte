@@ -3,6 +3,7 @@
   import type { Session } from "@artisanstreet/passwords/session"
   import { type Desk } from "./desk.svelte.ts"
   import { Page, title } from "./navigation.ts"
+  import { focus_after, focus_element, focus_within } from "./focus.svelte.ts"
   import Outline from "../landing/outline.svelte"
   import Frame from "./ui/frame.svelte"
   import Button from "./ui/button.svelte"
@@ -16,6 +17,8 @@
   import Vaults from "./vaults.svelte"
   import Access from "./access.svelte"
   import Settings from "./settings.svelte"
+  import Saving from "./saving.svelte"
+  import Suggestion from "./suggestion.svelte"
   import Transfer from "./transfer.svelte"
   import PhoneRequest from "./phone-request.svelte"
   import CodeRequest from "./code-request.svelte"
@@ -26,13 +29,30 @@
   const page = $derived(desk.page)
   const caption = $derived(title(page, desk.category))
   const popup = $derived(desk.platform.popup)
+  yield* desk.observe_suggestions
   const refresh = (now: number) => {
     if (!session.preferences.connection || desk.busy || desk.conflict || desk.error || page._tag !== "List" || document.hidden || now - desk.last_sync < 30000) return Effect.void
     return desk.handle(desk.refresh())
   }
+  const rail_id = $props.id()
+  const open_menu = () => {
+    desk.menu = true
+    void focus_within(
+      () => document.querySelector(".passwords .rail"),
+      ['button[aria-label="Close navigation"]', "input[type=search]"],
+    )
+  }
+  const close_menu = () => {
+    desk.menu = false
+    void focus_after(() => {
+      const trigger = document.querySelector<HTMLElement>(".passwords .mobile")
+      if (trigger && focus_element(trigger)) return null
+      return document.querySelector<HTMLElement>(".passwords .frame .content")
+    })
+  }
   const shortcuts = (event: KeyboardEvent) => {
     if (event.key === "Escape") {
-      if (desk.menu) desk.menu = false
+      if (desk.menu) close_menu()
       else if (page._tag === "Item" && page.via) desk.go(Page.Section({name:page.via}))
       else if (page._tag !== "List" && page._tag !== "Form" && page._tag !== "NewVault") desk.list()
     }
@@ -40,7 +60,11 @@
     if (event.key.toLowerCase() === "k") {
       event.preventDefault()
       if (matchMedia("(max-width: 720px)").matches) desk.menu = true
-      requestAnimationFrame(() => document.querySelector<HTMLInputElement>(".passwords .rail input[type=search]")?.select())
+      void focus_after(() => {
+        const input = document.querySelector<HTMLInputElement>(".passwords .rail input[type=search]")
+        input?.select()
+        return input
+      })
     }
     if (event.shiftKey && event.key.toLowerCase() === "l") {
       event.preventDefault()
@@ -58,10 +82,10 @@
 <svelte:window onkeydown={shortcuts} />
 <main class="shell" class:menu={desk.menu}>
   <Outline responsive radius={20} />
-  <Rail {desk} />
+  <Rail {desk} id={rail_id} onclose={close_menu} />
   <Frame {caption}>
     {#snippet heading()}
-      <button type="button" class="mobile" aria-label="Passwords navigation" onclick={() => desk.menu = true}>Passwords</button>
+      <button type="button" class="mobile" aria-label="Passwords navigation" aria-expanded={desk.menu} aria-controls={rail_id} onclick={open_menu}>Passwords</button>
       {#if vault}
         <button type="button" class="scope" onclick={() => desk.go(Page.SwitchVault())} aria-label={"Switch vault, " + vault.vault.name}>
           <span aria-hidden="true" class="letter" data-initial={Array.from(vault.vault.name)[0]?.toUpperCase()}></span>
@@ -105,7 +129,7 @@
     {/if}
     {#if desk.error || desk.conflict}
       <Section>
-        <div class="notice" role="alert">
+        <div class="notice">
           <p class="error note">{desk.error || "Review the edits from the other device."}</p>
           {#if desk.conflict}
             <Button disabled={desk.busy} onclick={yield* desk.handle(desk.refresh(true))}>Keep both</Button>
@@ -115,9 +139,19 @@
         </div>
       </Section>
     {/if}
-    {#if desk.message}<p class="note" role="status">{desk.message}</p>{/if}
+    {#if desk.message}<p class="note">{desk.message}</p>{/if}
     {#if page._tag === "List" && vault}
+      {#if popup && desk.platform.suggestions && desk.category === "This website"}
+        {#key desk.suggestions_changed}
+          <Suggestion {desk} {session} service={desk.platform.suggestions} />
+        {/key}
+      {/if}
       <Library {desk} local={vault} />
+      {#if !popup && desk.platform.suggestions && desk.category === "All items" && !desk.query}
+        {#key desk.suggestions_changed}
+          <Saving {desk} {session} service={desk.platform.suggestions} welcome />
+        {/key}
+      {/if}
     {:else if page._tag === "Form" && vault}
       <Form {desk} kind={page.kind} entry={vault.vault.entries.find(e => e.id === page.id)} />
     {:else if page._tag === "Item" && vault}

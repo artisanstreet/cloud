@@ -4,12 +4,14 @@
   import type { Session } from "@artisanstreet/passwords/session"
   import type { Desk } from "./desk.svelte.ts"
   import { Page } from "./navigation.ts"
+  import { focus_after, focus_handoff } from "./focus.svelte.ts"
   import { store } from "./storage.ts"
   import PhoneSetup from "./phone-setup.svelte"
   import Connect from "./connect.svelte"
   import Button from "./ui/button.svelte"
   import Field from "./ui/field.svelte"
   import Install from "./install.svelte"
+  import Saving from "./saving.svelte"
   import Passphrase from "./passphrase.svelte"
   import Section from "./ui/section.svelte"
   import Row from "./ui/row.svelte"
@@ -28,11 +30,19 @@
   let repeated = $state("")
   let show_key = $state(false)
   let revoking = $state("")
+  const handoff = focus_handoff()
+  const prompt_id = $props.id()
 
-  const reset = (next: Prompt = null) => {
+  const reset = (next: Prompt = null, restore = false) => {
+    const previous = prompt
     password = replacement = repeated = ""
     show_key = false
     prompt = next
+    if (restore && previous) {
+      void focus_after(() =>
+        document.querySelector<HTMLElement>(`[data-prompt-trigger="${prompt_id}:${previous}"] button.summary`),
+      )
+    }
   }
   const enroll = Effect.gen(function* () {
     yield* desk.attach(session,desk.connection(session.user))
@@ -76,6 +86,7 @@
       if (desk.platform.biometric && desk.enrolled) yield* desk.platform.biometric.remove
       if (desk.platform.device) yield* desk.platform.device.factor.remove
       if (desk.platform.device?.codes) yield* desk.platform.device.codes.clear
+      if (desk.platform.suggestions) yield* desk.platform.suggestions.clear_device
       yield* store(null,desk.saved?.version ?? null)
       yield* desk.clear_unlock
       desk.saved = null
@@ -121,10 +132,10 @@
           {#if device.id===desk.phone?.device}
             <span class="note">Approval phone</span>
           {:else if revoking === device.id}
-            <Button tone="quiet" onclick={() => revoking = ""}>Cancel</Button>
+            <Button tone="quiet" data-handoff-target={handoff.target(device.id)} onclick={() => { revoking = ""; void handoff.cancel(device.id) }}>Cancel</Button>
             <Button tone="danger" disabled={desk.busy} onclick={yield* detach(device.id)}>Stop sync</Button>
           {:else}
-            <Button onclick={() => revoking = device.id}>Disconnect</Button>
+            <Button data-handoff-trigger={handoff.trigger(device.id)} onclick={() => { revoking = device.id; void handoff.open(device.id) }}>Disconnect</Button>
           {/if}
         {/snippet}
       </Row>
@@ -134,6 +145,11 @@
 {/if}
 
 <Install {desk} />
+{#if desk.platform.suggestions && !desk.platform.popup}
+  {#key desk.suggestions_changed}
+    <Saving {desk} {session} service={desk.platform.suggestions} />
+  {/key}
+{/if}
 <Section title="This device">
   <Row title="Appearance" icon={desk.dark ? "moon" : "sun"}>
     {#snippet action()}<Button onclick={yield* desk.theme}>{desk.dark ? "Use light mode" : "Use dark mode"}</Button>{/snippet}
@@ -160,20 +176,28 @@
     {/each}
   {/if}
   {#if desk.biometrics}
-    <Row title="Biometric unlock" detail={desk.enrolled ? "On" : "Off"} icon="shield-lock" onclick={() => reset("biometric")} />
+    <div data-prompt-trigger="{prompt_id}:biometric">
+      <Row title="Biometric unlock" detail={desk.enrolled ? "On" : "Off"} icon="shield-lock" expanded={prompt === "biometric"} controls={prompt_id} onclick={() => reset(prompt === "biometric" ? null : "biometric")} />
+    </div>
   {/if}
-  <Row title="Change passphrase" icon="key" onclick={() => reset("password")} />
-  <Row title="View recovery key" icon="shield-lock" onclick={() => reset("key")} />
-  <Row title="Remove data from this device" icon="logout" onclick={() => reset("forget")} />
+  <div data-prompt-trigger="{prompt_id}:password">
+    <Row title="Change passphrase" icon="key" expanded={prompt === "password"} controls={prompt_id} onclick={() => reset(prompt === "password" ? null : "password")} />
+  </div>
+  <div data-prompt-trigger="{prompt_id}:key">
+    <Row title="View recovery key" icon="shield-lock" expanded={prompt === "key"} controls={prompt_id} onclick={() => reset(prompt === "key" ? null : "key")} />
+  </div>
+  <div data-prompt-trigger="{prompt_id}:forget">
+    <Row title="Remove data from this device" icon="logout" expanded={prompt === "forget"} controls={prompt_id} onclick={() => reset(prompt === "forget" ? null : "forget")} />
+  </div>
   {#if prompt}
-    <div class="form">
+    <div id={prompt_id} class="form">
       {#if prompt === "key" && show_key}
         {@const key = Crypto.recovery_code(session.user)}
         <p class="note">Anyone with this key can unlock a copy of your vaults. Keep it private.</p>
         <code>{key}</code>
         <div class="actions">
           <Button onclick={yield* desk.copy(key)}>Copy</Button>
-          <Button tone="horizon" onclick={() => reset()}>Done</Button>
+          <Button tone="horizon" onclick={() => reset(null, true)}>Done</Button>
         </div>
       {:else}
         {#if prompt === "forget"}
@@ -190,7 +214,7 @@
           <p class="note">This changes how you unlock this device. Existing backups still use the old passphrase.</p>
         {/if}
         <div class="actions">
-          <Button tone="quiet" onclick={() => reset()}>Cancel</Button>
+          <Button tone="quiet" onclick={() => reset(null, true)}>Cancel</Button>
           <Button tone={prompt === "forget" ? "danger" : "horizon"} disabled={desk.busy || !password} onclick={yield* desk.handle(verify)}>
             {prompt === "forget" ? "Remove local data" : prompt === "password" ? "Change passphrase" : prompt === "key" ? "Show key" : desk.enrolled ? "Turn off" : "Turn on"}
           </Button>

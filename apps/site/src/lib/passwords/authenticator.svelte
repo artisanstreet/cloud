@@ -4,6 +4,7 @@
   import { key_for, type CodeValue } from "@artisanstreet/passwords/codes"
   import type { Desk } from "./desk.svelte.ts"
   import { retrieve } from "./code.ts"
+  import { focus_handoff } from "./focus.svelte.ts"
   import Row from "./ui/row.svelte"
   import Field from "./ui/field.svelte"
   import Button from "./ui/button.svelte"
@@ -16,10 +17,12 @@
   let setup=$state("")
   let value=$state.raw<CodeValue|null>(null)
   const code=$derived(value && value.expires>desk.now ? value:null)
-  const cancel=()=>{
+  const handoff=focus_handoff()
+  const cancel=(restore?: "create" | "remove")=>{
     mode="idle"
     setup=""
     value=null
+    if(restore)void handoff.cancel(restore)
   }
   const update=(content:Login)=>desk.update(Change.Edit({id:entry.id,fields:{...entry.fields,content}}))
   const create=Effect.gen(function*(){
@@ -67,7 +70,7 @@
         <Button disabled={desk.busy} onclick={yield* desk.handle(show)}>{service?"Show code":"Ask phone"}</Button>
       {/if}
       {#if write && mode!=="remove"}
-        <Button disabled={desk.busy} onclick={()=>mode="remove"}>Remove</Button>
+        <Button disabled={desk.busy} data-handoff-trigger={handoff.trigger("remove")} onclick={()=>{mode="remove";void handoff.open("remove")}}>Remove</Button>
       {/if}
     {/snippet}
   </Row>
@@ -75,7 +78,7 @@
     <div class="form">
       <p class="note">Switch verification off at the website or save its recovery codes first. Removing the link won’t turn off verification there. A key on this phone will be deleted.</p>
       <div class="actions">
-        <Button onclick={cancel}>Cancel</Button>
+        <Button data-handoff-target={handoff.target("remove")} onclick={()=>cancel("remove")}>Cancel</Button>
         <Button tone="danger" disabled={desk.busy} onclick={yield* desk.handle(remove)}>Remove phone verification</Button>
       </div>
     </div>
@@ -83,14 +86,16 @@
 {:else if service && desk.biometrics && write}
   {#if mode==="create"}
     <div class="form">
-      <Field label="New verification setup key"><input type="password" bind:value={setup} autocomplete="off" spellcheck="false" placeholder="Base32 key or otpauth link" /></Field>
+      <Field label="New verification setup key"><input type="password" data-handoff-target={handoff.target("create")} bind:value={setup} autocomplete="off" spellcheck="false" placeholder="Base32 key or otpauth link" /></Field>
       <p class="note">Use a fresh key from the website. It stays on this phone and is excluded from backups. Save the site’s recovery codes in case you lose the phone or change your enrolled biometrics.</p>
       <div class="actions">
-        <Button disabled={desk.busy} onclick={cancel}>Cancel</Button>
+        <Button disabled={desk.busy} onclick={()=>cancel("create")}>Cancel</Button>
         <Button tone="horizon" disabled={desk.busy || !setup.trim()} onclick={yield* desk.handle(create)}>Save on this phone</Button>
       </div>
     </div>
   {:else}
-    <Row title="Phone verification" detail="Keep the setup key on this phone and approve each use with biometrics." onclick={()=>mode="create"} />
+    <div data-handoff-trigger={handoff.trigger("create")}>
+      <Row title="Phone verification" detail="Keep the setup key on this phone and approve each use with biometrics." onclick={()=>{mode="create";void handoff.open("create")}} />
+    </div>
   {/if}
 {/if}

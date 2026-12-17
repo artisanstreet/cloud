@@ -7,6 +7,7 @@
   import Autofill from "./autofill.svelte"
   import Passkey from "./passkey.svelte"
   import Workspace from "./workspace.svelte"
+  import Announcer from "./ui/announcer.svelte"
   import "../landing/editor.css"
   import "./editor.css"
 
@@ -24,10 +25,15 @@
   })
 </script>
 
+<svelte:head>
+  <meta name="color-scheme" content={desk.dark ? "dark" : "only light"} />
+</svelte:head>
+
 <svelte:window onpointerdown={desk.touch} onkeydown={desk.touch} onfocus={desk.tick} onhashchange={desk.open_request} onpagehide={desk.close} />
 <svelte:document onvisibilitychange={desk.tick} />
 
 <div class="landing passwords" class:dark={desk.dark}>
+  <Announcer {desk} />
   {#if desk.authorization}
     <Authorize {desk} request={desk.authorization} />
   {:else if desk.current && desk.application && platform.device}

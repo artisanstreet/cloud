@@ -16,6 +16,13 @@
   const associations = $derived(session.preferences.applications ?? [])
   const associated = $derived(associations.find(item=>item.package===application.package))
   const changed = $derived(associated && associated.certificate!==application.certificate)
+  const certificate_warning = "The app’s signing certificate changed. Review the app and remove its previous association in Passwords settings before continuing."
+  $effect(() => {
+    if (changed) {
+      void application.package
+      desk.announce(certificate_warning, "assertive")
+    }
+  })
   let selected = $derived(associated && !changed ? associated.vault + "/" + associated.entry : "")
   let remember = $state(false)
   const choices = $derived(desk.vaults.flatMap(vault=>vault.vault.entries.flatMap(entry=>{
@@ -43,7 +50,7 @@
     <Row title={application.name} detail={application.package} icon="device-laptop" />
     <div class="form">
       {#if changed}
-        <p class="error note">The app’s signing certificate changed. Review the app and remove its previous association in Passwords settings before continuing.</p>
+        <p class="error note">{certificate_warning}</p>
       {:else if choices.length}
         <Field label="Account">
           <select bind:value={selected}>
@@ -60,7 +67,7 @@
       {:else}
         <p class="note">Save a matching login in Passwords first.</p>
       {/if}
-      {#if desk.error}<p role="alert" class="error note">{desk.error}</p>{/if}
+      {#if desk.error}<p class="error note">{desk.error}</p>{/if}
       <div class="actions">
         <Button onclick={yield* desk.handle(device.cancel)}>Cancel</Button>
         <Button tone="horizon" disabled={!selected || changed || desk.busy} onclick={yield* desk.handle(fill)}>Fill</Button>

@@ -13,7 +13,6 @@ export default defineConfig({
     fs: { allow: ["../.."] },
     proxy: {
       "/v1": { target: core_dev_url, changeOrigin: false, proxyTimeout: 10000 },
-      "/.well-known": { target: core_dev_url, changeOrigin: false, proxyTimeout: 10000 },
     },
   },
   plugins: [
@@ -36,4 +35,5 @@ export default defineConfig({
     include: ["tests/**/*.test.ts"],
     passWithNoTests: true,
   },
+  ...(process.env.VITEST ? { resolve: { conditions: ["browser"] } } : {}),
 });

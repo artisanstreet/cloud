@@ -57,7 +57,11 @@ export default defineConfig(({ mode }) => {
       emptyOutDir: true,
       rolldownOptions: extension
         ? {
-            input: { index: "index.html", background: "src/chrome/background.ts" },
+            input: {
+              index: "index.html",
+              background: "src/chrome/background.ts",
+              suggestions: "src/chrome/suggestions/site.ts",
+            },
             output: { entryFileNames: "[name].js" },
           }
         : {},

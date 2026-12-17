@@ -1,6 +1,7 @@
 <script lang="ts" effect>
   import "@artisanstreet/ui/default-button.css";
-  import { DropdownMenu } from "bits-ui";
+  import { afterNavigate } from "$app/navigation";
+  import { Dialog, DropdownMenu } from "bits-ui";
   import { Option } from "effect";
   import Card from "../card/card.svelte";
   import Wordmark from "../wordmark/wordmark.svelte";
@@ -24,6 +25,23 @@
     { label: "Help & Feedback", icon: help_glyph, href: Option.none<string>() },
   ];
   const surface = "var(--card-inner)";
+
+  let narrow = $state(typeof window !== "undefined" && window.matchMedia("(max-width: 720px)").matches);
+
+  $effect(() => {
+    const query = window.matchMedia("(max-width: 720px)");
+    narrow = query.matches;
+    const on_change = (event: MediaQueryListEvent) => {
+      narrow = event.matches;
+      if (!event.matches) sidebar_state.close_mobile();
+    };
+    query.addEventListener("change", on_change);
+    return () => query.removeEventListener("change", on_change);
+  });
+
+  afterNavigate(() => {
+    sidebar_state.close_mobile();
+  });
 </script>
 
 {#snippet avatar(picture: Option.Option<string>)}
@@ -42,22 +60,31 @@
   </span>
 {/snippet}
 
-<aside id="sidebar" data-open={sidebar_state.open}>
+{#snippet sidebar_body(is_drawer: boolean)}
   <div class="sheet">
   <div class="frame">
     <Card radius="var(--outer-radius)">
       <div class="stack">
-        <header>
-          <Wordmark
-            label={sidebar_state.open ? "Hide sidebar" : "Show sidebar"}
-            expanded={sidebar_state.open}
-            onclick={sidebar_state.toggle}
-          />
+        <header class:drawer-header={is_drawer}>
+          {#if is_drawer}
+            <span class="drawer-brand">Artisan Street</span>
+            <Dialog.Close class="drawer-close" aria-label="Close navigation menu">
+              <svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+                <path d="M3 3l6 6M9 3 3 9" />
+              </svg>
+            </Dialog.Close>
+          {:else}
+            <Wordmark
+              label={sidebar_state.open ? "Hide sidebar" : "Show sidebar"}
+              expanded={sidebar_state.open}
+              onclick={sidebar_state.toggle}
+            />
+          {/if}
         </header>
         <div class="inner">
           <Card surface={surface} radius="var(--inner-radius)" />
           <div class="footer">
-            <Card surface={surface} radius="var(--inner-radius)">
+            <Card surface={surface} radius="var(--inner-radius)" focus_ring>
               {#if Session.$is("SignedIn")(session)}
               {@const account = session.account}
               {@const accounts = session.accounts}
@@ -75,9 +102,9 @@
                   {/snippet}
                 </DropdownMenu.Trigger>
                 <DropdownMenu.Portal>
-                  <DropdownMenu.Content side="top" align="start" sideOffset={8}>
+                  <DropdownMenu.Content side="top" align="start" sideOffset={8} collisionPadding={12}>
                     {#snippet child({ wrapperProps, props })}
-                      <div {...wrapperProps}>
+                      <div {...wrapperProps} class="menu-portal">
                         <div {...props} class="menu">
                           <DropdownMenu.Sub>
                             <DropdownMenu.SubTrigger>
@@ -91,9 +118,9 @@
                               {/snippet}
                             </DropdownMenu.SubTrigger>
                             <DropdownMenu.Portal>
-                              <DropdownMenu.SubContent sideOffset={14} align="start" alignOffset={-6}>
+                              <DropdownMenu.SubContent sideOffset={is_drawer ? 4 : 14} align="start" alignOffset={-6} collisionPadding={12}>
                                 {#snippet child({ wrapperProps, props: sub })}
-                                  <div {...wrapperProps}>
+                                  <div {...wrapperProps} class="menu-portal">
                                     <div {...sub} class="menu submenu">
                                       {#each accounts as other (other.id)}
                                         {#if other.id === account.id}
@@ -199,7 +226,25 @@
     </Card>
   </div>
   </div>
-</aside>
+{/snippet}
+
+{#if narrow}
+  <Dialog.Root open={sidebar_state.mobile_open} onOpenChange={sidebar_state.set_mobile_open}>
+    <Dialog.Portal>
+      <Dialog.Overlay class="sidebar-drawer-overlay" />
+      <Dialog.Content id="sidebar-drawer" class="sidebar-drawer">
+        <Dialog.Title class="sidebar-drawer-title">Navigation</Dialog.Title>
+        <nav class="drawer-nav" aria-label="Dashboard navigation">
+          {@render sidebar_body(true)}
+        </nav>
+      </Dialog.Content>
+    </Dialog.Portal>
+  </Dialog.Root>
+{:else}
+  <aside id="sidebar" data-open={sidebar_state.open}>
+    {@render sidebar_body(false)}
+  </aside>
+{/if}
 
 <style>
   aside {
@@ -216,6 +261,136 @@
 
   aside[data-open="false"] {
     width: 7.25rem;
+  }
+
+  @media (max-width: 720px) {
+    aside {
+      position: static;
+      width: auto;
+      height: auto;
+    }
+  }
+
+  :global(.sidebar-drawer-overlay) {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: oklch(0 0 0 / 0.55);
+    backdrop-filter: blur(6px);
+  }
+
+  :global(.sidebar-drawer-overlay[data-state="open"]) {
+    animation: drawer-overlay-in var(--dropdown-open-dur) var(--dropdown-ease);
+  }
+
+  :global(.sidebar-drawer-overlay[data-state="closed"]) {
+    animation: drawer-overlay-out var(--dropdown-close-dur) var(--dropdown-ease) forwards;
+  }
+
+  :global(.sidebar-drawer) {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 41;
+    display: flex;
+    width: min(var(--sidebar-width), 100vw);
+    max-width: 100vw;
+    height: 100dvh;
+    overflow: hidden;
+    outline: none;
+  }
+
+  :global(.sidebar-drawer[data-state="open"]) {
+    animation: drawer-in var(--dropdown-open-dur) var(--dropdown-ease);
+  }
+
+  :global(.sidebar-drawer[data-state="closed"]) {
+    animation: drawer-out var(--dropdown-close-dur) var(--dropdown-ease) forwards;
+  }
+
+  :global(.sidebar-drawer-title) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .drawer-nav {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  @keyframes drawer-overlay-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes drawer-overlay-out {
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes drawer-in {
+    from {
+      opacity: 0;
+      transform: translateX(-100%);
+    }
+  }
+
+  @keyframes drawer-out {
+    to {
+      opacity: 0;
+      transform: translateX(-100%);
+    }
+  }
+
+  .drawer-header {
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-3);
+    padding: var(--sp-4) var(--sp-4) var(--sp-3);
+  }
+
+  .drawer-brand {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--ink);
+    letter-spacing: -0.02em;
+  }
+
+  :global(.drawer-close) {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    color: var(--ink-dim);
+    background: none;
+    border: 0;
+    border-radius: calc(var(--radius-md) - 6px);
+    cursor: pointer;
+    transition: color var(--duration-quick) var(--ease-smooth-out);
+  }
+
+  :global(.drawer-close:hover) {
+    color: var(--ink);
+    background: var(--hover-fill);
+  }
+
+  :global(.drawer-close:focus-visible) {
+    outline: 2px solid var(--focus);
+    outline-offset: 1px;
+  }
+
+  .menu-portal {
+    z-index: 60 !important;
   }
 
   .sheet {
@@ -368,7 +543,8 @@
     position: relative;
     display: flex;
     flex-direction: column;
-    width: calc(var(--sidebar-width) - 2 * var(--sp-3) - 2 * var(--sp-2));
+    width: min(calc(var(--sidebar-width) - 2 * var(--sp-3) - 2 * var(--sp-2)), calc(100vw - 2 * var(--sp-3)));
+    max-width: calc(100vw - 2 * var(--sp-3));
     padding: 6px;
     overflow: hidden;
     color: var(--ink);
@@ -411,7 +587,8 @@
 
   .submenu {
     width: max-content;
-    min-width: 16rem;
+    min-width: min(16rem, calc(100vw - 2 * var(--sp-3)));
+    max-width: calc(100vw - 2 * var(--sp-3));
   }
 
   .header {
@@ -458,10 +635,16 @@
 
   .identity-name {
     color: var(--ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .identity-email {
     color: var(--ink-dim);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .item {
@@ -544,11 +727,14 @@
     aside,
     .footer,
     .name,
-    .trigger svg {
+    .trigger svg,
+    :global(.drawer-close) {
       transition: none;
     }
 
-    .menu[data-state] {
+    .menu[data-state],
+    :global(.sidebar-drawer-overlay[data-state]),
+    :global(.sidebar-drawer[data-state]) {
       animation: none;
     }
 

@@ -7,6 +7,7 @@ export const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
 export const ENROLLMENT_TTL_SECONDS = 10 * 60;
 export const OAUTH_FLOW_TTL_SECONDS = 10 * 60;
 export const DESKTOP_GRANT_TTL_SECONDS = 120;
+export const PASSKEY_REQUEST_TTL_SECONDS = 5 * 60;
 export const RATE_WINDOW_SECONDS = 60 * 60;
 
 export function is_production(env: Record<string, string | undefined>): boolean {

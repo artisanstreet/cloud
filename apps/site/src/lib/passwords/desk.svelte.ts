@@ -1,4 +1,4 @@
-import { Effect, Option } from "effect";
+import { Effect, Option, Queue } from "effect";
 import {
   Crypto,
   Invalid,
@@ -41,6 +41,7 @@ import { first_login, waiting_for_approval } from "@artisanstreet/passwords/agen
 import * as Phone from "@artisanstreet/passwords/unlock";
 import { copy, read, read_unlock, save_unlock, store, download } from "./storage.ts";
 import { Page, type Category } from "./navigation.ts";
+import { focus_after } from "./focus.svelte.ts";
 
 const resume_key = "artisan.passwords.approval";
 
@@ -59,6 +60,11 @@ const resume = Effect.try(() => {
     return null;
   return reference_from(reference);
 }).pipe(Effect.orElseSucceed(() => null));
+
+export interface Announcement {
+  readonly id: number;
+  readonly text: string;
+}
 
 export class Desk {
   readonly platform: Platform;
@@ -82,9 +88,12 @@ export class Desk {
   application = $state.raw<import("./platform.ts").Application | null>(null);
   ready = $state(false);
   busy = $state(false);
-  error = $state("");
+  #error = $state("");
   message = $state("");
-  conflict = $state(false);
+  #conflict = $state(false);
+  polite = $state.raw<Announcement>({ id: 0, text: "" });
+  assertive = $state.raw<Announcement>({ id: 0, text: "" });
+  #announcement_seq = 0;
   offline = $state(false);
   website = $state<string | null>(null);
   site_fields = $state.raw<SiteFields | null>(null);
@@ -99,6 +108,7 @@ export class Desk {
   last_input = Date.now();
   last_sync = 0;
   retained = 0;
+  suggestions_changed = $state(0);
   notice_until = 0;
   generation = 0;
   started = 0;
@@ -128,11 +138,23 @@ export class Desk {
     if (!this.offline) this.error = "";
     this.message = "";
     this.page = page;
-    const focus = document.activeElement?.matches(":focus-visible");
-    requestAnimationFrame(() => {
+    if (typeof document === "undefined") return;
+    const prior = document.activeElement;
+    void focus_after(() => {
       const content = document.querySelector<HTMLElement>(".passwords .frame .content");
       content?.scrollTo(0, 0);
-      if (focus) content?.focus({ preventScroll: true });
+      if (!content) return null;
+      const active = document.activeElement;
+      if (
+        active &&
+        active !== document.body &&
+        active !== document.documentElement &&
+        active !== prior &&
+        content.contains(active)
+      ) {
+        return null;
+      }
+      return content;
     });
   };
 
@@ -147,9 +169,43 @@ export class Desk {
     this.list(this.platform.popup ? "This website" : "All items");
   };
 
+  get error() {
+    return this.#error;
+  }
+
+  set error(value: string) {
+    this.#error = value;
+    if (value) this.announce(value, "assertive");
+  }
+
+  get conflict() {
+    return this.#conflict;
+  }
+
+  set conflict(value: boolean) {
+    const was = this.#conflict;
+    this.#conflict = value;
+    if (value && !was && !this.#error) {
+      queueMicrotask(() => {
+        if (this.#conflict && !this.#error) {
+          this.announce("Review the edits from the other device.", "assertive");
+        }
+      });
+    }
+  }
+
+  announce = (text: string, priority: "polite" | "assertive" = "polite") => {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    const next = { id: ++this.#announcement_seq, text: trimmed };
+    if (priority === "assertive") this.assertive = next;
+    else this.polite = next;
+  };
+
   notify = (message: string) => {
     this.message = message;
     this.notice_until = Date.now() + 3500;
+    this.announce(message, "polite");
   };
 
   handle = (task: Operation<unknown>) =>
@@ -290,6 +346,58 @@ export class Desk {
         this.last_input = Math.max(this.last_input, time);
       },
     );
+
+  observe_suggestions = Effect.gen({ self: this }, function* () {
+    const service = this.platform.suggestions;
+    if (!service) return;
+    const changes = yield* Queue.sliding<void>(1);
+    let dirty = false;
+    yield* Effect.acquireRelease(
+      Effect.sync(() =>
+        service.observe((changed) => {
+          dirty ||= changed;
+          Queue.offerUnsafe(changes, undefined);
+        }),
+      ),
+      (dispose) => Effect.sync(dispose),
+    );
+    while (true) {
+      yield* Queue.take(changes);
+      while (this.busy || this.page._tag === "Form") yield* Effect.sleep(50);
+      if (dirty) {
+        dirty = false;
+        yield* this.reload.pipe(
+          Effect.catch(() =>
+            Effect.sync(() => {
+              this.error = "Lock and unlock Passwords to load the latest changes.";
+            }),
+          ),
+        );
+      }
+      this.suggestions_changed++;
+    }
+  }).pipe(Effect.scoped);
+
+  reload = Effect.gen({ self: this }, function* () {
+    const session = this.current;
+    const before = this.saved;
+    if (!session || !before) return;
+    const latest = yield* read;
+    if (this.current !== session || before !== this.saved) return;
+    if (
+      !latest ||
+      latest.lock.owner !== before.lock.owner ||
+      latest.lock.salt !== before.lock.salt
+    ) {
+      this.lock();
+      return;
+    }
+    if (latest.version === before.version) return;
+    const next = yield* restore(session.user, latest);
+    if (this.current !== session || before !== this.saved) return;
+    this.saved = latest;
+    this.current = { ...next, status: session.status };
+  });
 
   retain = Effect.gen({ self: this }, function* () {
     const current = this.current;

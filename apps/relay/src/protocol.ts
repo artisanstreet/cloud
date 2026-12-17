@@ -5,6 +5,8 @@ export const HEADER_BYTES = 4;
 export const MAX_FRAME_BYTES = 262_144;
 export const USAGE_FLUSH_BYTES = 10 * 1024 * 1024;
 export const MAX_CLIENTS = 64;
+export const MAX_PENDING_HANDSHAKES = 16;
+export const HANDSHAKE_TIMEOUT_MS = 15_000;
 
 export const CLOSE_AUTH = 4401;
 export const CLOSE_FORBIDDEN = 4403;
@@ -20,6 +22,44 @@ export const FrameKind = {
 } as const;
 
 export type FrameKindValue = (typeof FrameKind)[keyof typeof FrameKind];
+
+export interface BinaryFrameHeader {
+  readonly kind: FrameKindValue;
+  readonly channel_id: number;
+}
+
+export type BinaryHeaderResult =
+  | { readonly ok: true; readonly header: BinaryFrameHeader }
+  | { readonly ok: false; readonly reason: string };
+
+export const validate_binary_header = (raw: Uint8Array): BinaryHeaderResult => {
+  const len = raw.byteLength;
+  if (len < HEADER_BYTES) {
+    return { ok: false, reason: "frame shorter than 4-byte header" };
+  }
+  if (len > MAX_FRAME_BYTES) {
+    return { ok: false, reason: "frame exceeds maximum size" };
+  }
+  if (raw[0] !== FRAME_VERSION) {
+    return { ok: false, reason: "unsupported frame version" };
+  }
+  const raw_kind = raw[1];
+  let kind: FrameKindValue;
+  if (raw_kind === FrameKind.Noise) {
+    kind = FrameKind.Noise;
+  } else if (raw_kind === FrameKind.Open) {
+    kind = FrameKind.Open;
+  } else if (raw_kind === FrameKind.Close) {
+    kind = FrameKind.Close;
+  } else {
+    return { ok: false, reason: "unknown frame kind" };
+  }
+  const channel_id = ((raw[2] ?? 0) << 8) | (raw[3] ?? 0);
+  if (channel_id === 0) {
+    return { ok: false, reason: "channel_id 0 is reserved" };
+  }
+  return { ok: true, header: { kind, channel_id } };
+};
 
 export interface BinaryFrame {
   readonly kind: FrameKindValue;

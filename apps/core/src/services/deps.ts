@@ -6,6 +6,11 @@ import { internal, type CoreError } from "../errors.ts";
 
 export type MailerKind = "log" | "resend" | "cloudflare";
 
+export interface RelyingParty {
+  readonly id: string;
+  readonly origins: ReadonlyArray<string>;
+}
+
 export interface AppConfig {
   readonly env: Record<string, string | undefined>;
   readonly core_env: string;
@@ -17,6 +22,7 @@ export interface AppConfig {
   readonly relay_internal_token?: string;
   readonly allowed_browser_origins: ReadonlyArray<string>;
   readonly session_cookie_domain: string | null;
+  readonly relying_party: RelyingParty;
   readonly master_key: MasterKey;
   readonly mailer: MailerKind;
   readonly resend_api_key?: string;
@@ -75,6 +81,28 @@ export const parse_cookie_domain = (raw: string | null, browser_origins: Readonl
   return domain;
 };
 
+const domain_name = /^([a-z0-9-]+\.)*[a-z][a-z0-9-]*$/;
+
+export const parse_relying_party = (opts: {
+  readonly id: string | null;
+  readonly origins: string | null;
+  readonly site_origin: string | null;
+  readonly core_env: string;
+}): RelyingParty => {
+  const site_host = opts.site_origin === null ? "localhost" : new URL(opts.site_origin).hostname;
+  const id = opts.id?.toLowerCase() ?? (domain_name.test(site_host) ? site_host : "localhost");
+  if (!domain_name.test(id)) throw new Error("CORE_PASSKEY_RP_ID must be a bare domain like artisan.st");
+  const origins = (opts.origins ?? `https://${id}`)
+    .split(",")
+    .map((origin) => normalize_browser_origin(origin, "CORE_PASSKEY_ORIGINS", opts.core_env));
+  const outside = origins.filter((origin) => {
+    const host = new URL(origin).hostname;
+    return host !== id && !host.endsWith(`.${id}`);
+  });
+  if (outside.length > 0) throw new Error(`CORE_PASSKEY_RP_ID ${id} does not cover ${outside.join(", ")}`);
+  return { id, origins };
+};
+
 const canonical_origin_of = (normalized_bare: string): string => new URL(normalized_bare).origin;
 
 export function config_from_env(
@@ -88,6 +116,10 @@ export function config_from_env(
   }
   if (core_env === "production" && mailer === "log") {
     throw new Error("MAIL_PROVIDER=log is refused in production");
+  }
+  const relay_internal_token = trim_or_null(env.RELAY_INTERNAL_TOKEN) ?? undefined;
+  if (core_env === "production" && !relay_internal_token) {
+    throw new Error("RELAY_INTERNAL_TOKEN is required in production");
   }
   const public_base_url = env.CORE_PUBLIC_BASE_URL ?? "http://127.0.0.1:8787";
   const raw_site = trim_or_null(env.SITE_PUBLIC_BASE_URL);
@@ -130,13 +162,19 @@ export function config_from_env(
     dashboard_public_base_url,
     editor_public_base_url: parsed_editor,
     relay_origin: parsed_relay,
-    relay_internal_token: trim_or_null(env.RELAY_INTERNAL_TOKEN) ?? undefined,
+    relay_internal_token,
     allowed_browser_origins,
     session_cookie_domain: parse_cookie_domain(trim_or_null(env.SESSION_COOKIE_DOMAIN), [
       auth_public_base_url,
       dashboard_public_base_url,
       parsed_editor,
     ]),
+    relying_party: parse_relying_party({
+      id: trim_or_null(env.CORE_PASSKEY_RP_ID),
+      origins: trim_or_null(env.CORE_PASSKEY_ORIGINS),
+      site_origin: raw_site ? normalize_browser_origin(raw_site, "SITE_PUBLIC_BASE_URL", core_env) : auth_public_base_url,
+      core_env,
+    }),
     master_key: load_master_key(env),
     mailer,
     resend_api_key: env.RESEND_API_KEY,

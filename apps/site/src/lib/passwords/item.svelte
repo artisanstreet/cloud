@@ -6,6 +6,7 @@
   import type { Desk } from "./desk.svelte.ts"
   import { contacts, contact_names } from "./draft.ts"
   import { Page } from "./navigation.ts"
+  import { focus_handoff } from "./focus.svelte.ts"
   import Section from "./ui/section.svelte"
   import Authenticator from "./authenticator.svelte"
   import Value from "./ui/value.svelte"
@@ -16,6 +17,7 @@
   const write = $derived(member_role(desk.vault!.packet.access, desk.current!.user.profile.id) !== "Viewer")
   let confirm = $state(false)
   let relocating = $state(false)
+  const handoff = focus_handoff()
   const targets = $derived(desk.current && desk.vault ? destinations(desk.current, desk.vault.packet.access.vault) : [])
   let previous = $state<number | null>(null)
   const selected = $derived(previous !== null ? entry.history[previous] : undefined)
@@ -123,10 +125,10 @@
       <Button icon="trash" disabled={desk.busy} onclick={yield* change(Change.Trash({id:entry.id}))}>Move to Trash</Button>
     {:else if confirm}
       <p class="note">This removes the item and all its previous versions.</p>
-      <Button onclick={() => confirm = false}>Cancel</Button>
+      <Button data-handoff-target={handoff.target()} onclick={() => { confirm = false; void handoff.cancel() }}>Cancel</Button>
       <Button tone="danger" disabled={desk.busy} onclick={yield* change(Change.Purge({id:entry.id}))}>Delete permanently</Button>
     {:else}
-      <Button icon="trash" onclick={() => confirm = true}>Delete permanently</Button>
+      <Button icon="trash" data-handoff-trigger={handoff.trigger()} onclick={() => { confirm = true; void handoff.open() }}>Delete permanently</Button>
       <Button tone="horizon" disabled={desk.busy} onclick={yield* change(Change.Restore({id:entry.id}))}>Restore</Button>
     {/if}
   </div>

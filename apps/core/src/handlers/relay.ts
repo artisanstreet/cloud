@@ -29,10 +29,9 @@ const get_header = (req: HttpServerRequest.HttpServerRequest, name: string): str
 const require_relay_internal = Effect.gen(function* () {
   const req = yield* HttpServerRequest.HttpServerRequest;
   const cfg = yield* AppConfigTag;
-  const expected = cfg.relay_internal_token;
-  if (!expected) return;
+  const expected = (cfg.relay_internal_token ?? "").trim();
   const actual = get_header(req, "x-relay-internal-token") ?? "";
-  if (!constant_time_equal(actual, expected)) {
+  if (!expected || !constant_time_equal(actual, expected)) {
     return yield* Effect.fail(not_found("not found"));
   }
 });

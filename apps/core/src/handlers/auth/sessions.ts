@@ -6,7 +6,13 @@ import { R } from "../../contracts/registry.ts";
 import * as Auth from "../../services/auth.ts";
 import * as Machines from "../../services/machines.ts";
 import { editor_config_version } from "../../products/editor/me.ts";
-import { cookie_without_account, held_sessions, session_for_mutation, session_of } from "../../http/request.ts";
+import {
+  cookie_without_account,
+  held_sessions,
+  session_for_mutation,
+  session_of,
+  session_via_for_mutation,
+} from "../../http/request.ts";
 import { encode_ok, with_session_cookie } from "../../http/response.ts";
 
 const session_cookie_max_age = 30 * 24 * 60 * 60;
@@ -42,10 +48,7 @@ const sessions_handler = Effect.gen(function* () {
 });
 
 const logout_handler = Effect.gen(function* () {
-  const sess = yield* session_of;
-  if (sess.via === "cookie") {
-    yield* session_for_mutation;
-  }
+  const sess = yield* session_via_for_mutation;
   yield* Auth.revoke_current_session(sess.token);
   const tokens = yield* cookie_without_account(sess.principal.account_id);
   return yield* with_session_cookie(encode_ok(R.logout.response_schema, { revoked: true }), tokens, session_cookie_max_age);
