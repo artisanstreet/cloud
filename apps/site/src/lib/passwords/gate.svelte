@@ -45,7 +45,7 @@
   let previous_view: string | null = null
   $effect(() => {
     const current = view
-    if (previous_view !== null && previous_view !== current) {
+    if (previous_view !== null && previous_view !== "loading" && previous_view !== current) {
       void focus_within(() => main?.querySelector("section"))
     }
     previous_view = current
