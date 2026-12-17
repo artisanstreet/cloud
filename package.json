@@ -9,7 +9,7 @@
   "scripts": {
     "db:setup": "pnpm --filter @artisanstreet/core run db:setup",
     "typecheck": "pnpm -r run typecheck",
-    "lint": "pnpm -r exec vp lint --quiet --ignore-pattern '**/*.svelte'",
+    "lint": "pnpm -r exec vp lint --deny-warnings -A no-control-regex -A require-yield --ignore-pattern '**/*.svelte'",
     "test": "pnpm -r --filter './apps/*' --filter './packages/core-client' --filter './packages/passwords' --filter './packages/env' --filter './infra' run test",
     "build": "pnpm -r run build",
     "infra:check": "pnpm --filter @artisanstreet/cloud-infra run check",
