@@ -13,7 +13,7 @@
   import google_url from "../../lib/auth/providers/google.svg?url";
   import github_url from "../../lib/auth/providers/github.svg?url";
   import { debug_scenes } from "../../lib/auth/debug/scenes.svelte.ts";
-  import { dashboard_url } from "../../lib/auth/return-to.ts";
+  import { return_url } from "../../lib/auth/return-to.ts";
   import { abandon, complete, edited, Flow, sign_in } from "../../lib/auth/sign-in/flow.ts";
   import { Scene } from "../../lib/auth/sign-in/scenarios.ts";
   import { second_factor } from "../../lib/auth/sign-in/state.ts";
@@ -37,7 +37,7 @@
     type Provider,
   } from "../../lib/auth/sign-in/view.ts";
 
-  const destination = dashboard_url(
+  const destination = return_url(
     { site: page.url.origin, editor: VITE_EDITOR_ORIGIN },
     page.url.searchParams.get("return_to"),
   );
