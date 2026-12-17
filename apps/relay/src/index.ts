@@ -62,17 +62,6 @@ export default {
       return stub.fetch(new Request(forward, request));
     }
 
-    if (request.method === "GET" && parts.length === 4 && parts[0] === "v1" && parts[1] === "presence") {
-      const account = parts[2] ?? "";
-      const machine = parts[3] ?? "";
-      if (!ID_RE.test(account) || !ID_RE.test(machine)) {
-        return Response.json({ error: "invalid route" }, { status: 400 });
-      }
-      const stub = room_stub(env, account, machine);
-      const res = await stub.fetch("https://room.internal/internal/presence");
-      return with_cors(request, res, browser_origins);
-    }
-
     if (request.method === "DELETE" && parts.length === 4 && parts[0] === "internal" && parts[1] === "kick") {
       const expected = (env.RELAY_INTERNAL_TOKEN ?? "").trim();
       const actual = request.headers.get("x-relay-internal-token") ?? "";
