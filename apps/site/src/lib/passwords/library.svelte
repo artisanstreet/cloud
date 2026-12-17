@@ -65,6 +65,18 @@
       default: return null
     }
   }
+  $effect(() => {
+    const query = desk.query.trim()
+    if (!query) return
+    const count = entries.length
+    const timer = setTimeout(() => {
+      desk.announce(
+        count === 0 ? "No matching items" : count === 1 ? "1 matching item" : `${count} matching items`,
+        "polite",
+      )
+    }, 350)
+    return () => clearTimeout(timer)
+  })
 </script>
 
 {#snippet result(entry: Entry,vault:Local)}

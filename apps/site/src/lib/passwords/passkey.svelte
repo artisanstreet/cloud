@@ -66,7 +66,7 @@
       {:else}
         <p>{request._tag === "Create" ? "You need a writable vault." : "There’s no matching passkey in your vaults."}</p>
       {/if}
-      {#if desk.error}<p role="alert" class="error note">{desk.error}</p>{/if}
+      {#if desk.error}<p class="error note">{desk.error}</p>{/if}
       <div class="actions">
         <Button disabled={desk.busy} onclick={yield* desk.handle(service.finish(transaction.id,null))}>Cancel</Button>
         <Button tone="horizon" disabled={desk.busy || !password || !selected} onclick={yield* desk.handle(approve)}>{request._tag === "Create" ? "Save passkey" : "Sign in"}</Button>

@@ -30,6 +30,7 @@ export default defineConfig({
       },
     }),
   ],
+  ...(process.env.VITEST ? { resolve: { conditions: ["browser"] } } : {}),
   test: {
     environment: "happy-dom",
     include: ["tests/**/*.test.ts"],

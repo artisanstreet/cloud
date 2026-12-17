@@ -105,7 +105,7 @@
     {/if}
     {#if desk.error || desk.conflict}
       <Section>
-        <div class="notice" role="alert">
+        <div class="notice">
           <p class="error note">{desk.error || "Review the edits from the other device."}</p>
           {#if desk.conflict}
             <Button disabled={desk.busy} onclick={yield* desk.handle(desk.refresh(true))}>Keep both</Button>
@@ -115,7 +115,7 @@
         </div>
       </Section>
     {/if}
-    {#if desk.message}<p class="note" role="status">{desk.message}</p>{/if}
+    {#if desk.message}<p class="note">{desk.message}</p>{/if}
     {#if page._tag === "List" && vault}
       <Library {desk} local={vault} />
     {:else if page._tag === "Form" && vault}

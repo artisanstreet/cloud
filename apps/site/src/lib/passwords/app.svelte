@@ -7,6 +7,7 @@
   import Autofill from "./autofill.svelte"
   import Passkey from "./passkey.svelte"
   import Workspace from "./workspace.svelte"
+  import Announcer from "./ui/announcer.svelte"
   import "../landing/editor.css"
   import "./editor.css"
 
@@ -32,6 +33,7 @@
 <svelte:document onvisibilitychange={desk.tick} />
 
 <div class="landing passwords" class:dark={desk.dark}>
+  <Announcer {desk} />
   {#if desk.authorization}
     <Authorize {desk} request={desk.authorization} />
   {:else if desk.current && desk.application && platform.device}

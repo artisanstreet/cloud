@@ -34,7 +34,7 @@
         {:else if !desk.busy}
           <a href={"/auth?return_to=" + encodeURIComponent(authorization_path(request))}>Sign in to Artisan Street</a>
         {/if}
-        {#if desk.error}<p role="alert" class="note error">{desk.error}</p>{/if}
+        {#if desk.error}<p class="note error">{desk.error}</p>{/if}
       </div>
     {/if}
   </Section>
