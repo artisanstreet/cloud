@@ -97,6 +97,8 @@
     live = Door.Ready();
   });
 
+  const stop = Effect.suspend(() => (busy ? ask_email : back_to_login));
+
   const submit_email = Effect.gen(function* () {
     if (busy) return;
     const field = checked_email(value);
@@ -162,10 +164,6 @@
   });
 </script>
 
-{#snippet back()}
-  <Key label="Back to sign-in" onclick={yield* back_to_login} />
-{/snippet}
-
 {#snippet change()}
   <Key label="Change email" onclick={yield* ask_email} />
 {/snippet}
@@ -229,8 +227,9 @@
             {busy}
             readonly={joining}
             action={!joining}
-            onstop={yield* ask_email}
-            cancel={joining ? (Creation.$is("Waiting")(creation) ? change : undefined) : busy ? undefined : back}
+            onstop={yield* stop}
+            back_label="Back to sign-in"
+            cancel={joining && Creation.$is("Waiting")(creation) ? change : undefined}
             bind:value
             oninput={on_edit}
             placeholder="you@artisan.email"
@@ -238,7 +237,14 @@
           <FeedbackLabel feedback={email_problem} id="signup-email-feedback" />
         </div>
         <div class="under">
-          <div class="page" data-side="left" data-shown={!joining} inert={joining}>{@render legal()}</div>
+          <div class="page" data-side="left" data-shown={!joining} inert={joining}>
+            <Well>
+              By continuing, you agree to our
+              <a href="/terms">Terms of Service</a> and confirm you have read our
+              <a href="/privacy">Privacy Policy</a>. Already have an account?
+              <button type="button" onclick={yield* back_to_login}>Sign in</button>
+            </Well>
+          </div>
           <div class="page" data-side="right" data-shown={joining} inert={!joining}>
             {#key attempt}
               <SignUp email={value} {creation} />

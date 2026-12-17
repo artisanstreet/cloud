@@ -14,6 +14,7 @@
     action = true,
     cancel,
     onstop,
+    back_label,
     ...input
   }: {
     id: string;
@@ -24,6 +25,7 @@
     action?: boolean;
     cancel?: Snippet | undefined;
     onstop?: MouseEventHandler<HTMLButtonElement> | undefined;
+    back_label?: string;
   } & Omit<HTMLInputAttributes, "value" | "id"> = $props();
 
   const swap = (node: HTMLElement) => {
@@ -45,7 +47,7 @@
   </div>
   {#if action}
     <div class="action" transition:swap>
-      <Continue {busy} {onstop} />
+      <Continue {busy} empty={value.trim() === ""} {back_label} {onstop} />
     </div>
   {/if}
   {#if cancel}

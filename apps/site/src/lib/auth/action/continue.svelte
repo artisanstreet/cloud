@@ -1,11 +1,34 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import type { MouseEventHandler } from "svelte/elements";
 
   const id = $props.id();
 
-  let { busy = false, onstop }: { busy?: boolean; onstop?: MouseEventHandler<HTMLButtonElement> | undefined } = $props();
+  let {
+    busy = false,
+    empty = false,
+    back_label = "Back",
+    onstop,
+  }: {
+    busy?: boolean;
+    empty?: boolean;
+    back_label?: string;
+    onstop?: MouseEventHandler<HTMLButtonElement> | undefined;
+  } = $props();
 
-  const stoppable = $derived(busy && onstop !== undefined);
+  type Pointer = "away" | "over" | "resting";
+
+  let pointer: Pointer = $state("away");
+  let focused = $state(false);
+
+  const stoppable = $derived(onstop !== undefined && (busy ? pointer !== "resting" : empty && pointer === "over"));
+  const glyph = $derived(
+    stoppable && (pointer === "over" || (busy && focused)) ? "stop" : busy ? "waiting" : "arrow",
+  );
+
+  $effect(() => {
+    if (busy && untrack(() => pointer) === "over") pointer = "resting";
+  });
 </script>
 
 <button
@@ -13,9 +36,14 @@
   type={stoppable ? "button" : "submit"}
   disabled={busy && !stoppable}
   data-stoppable={stoppable}
+  data-glyph={glyph}
   aria-busy={busy}
-  aria-label={stoppable ? "Cancel" : "Continue"}
+  aria-label={stoppable ? (busy ? "Cancel" : back_label) : "Continue"}
   onclick={stoppable ? onstop : undefined}
+  onpointerenter={(event) => (pointer = event.pointerType === "mouse" ? "over" : "away")}
+  onpointerleave={() => (pointer = "away")}
+  onfocus={(event) => (focused = event.currentTarget.matches(":focus-visible"))}
+  onblur={() => (focused = false)}
 >
   <svg class="face" viewBox="0 0 53 49" aria-hidden="true" focusable="false">
     <defs>
@@ -50,16 +78,16 @@
       <path d="M0 2H45A6 6 0 0 1 51 8V37A6 6 0 0 1 45 43H0Z" fill="url(#{id}-horizon)" />
     </g>
   </svg>
-  <svg class="glyph" data-shown={!busy} viewBox="0 0 30 30" aria-hidden="true" focusable="false">
+  <svg class="glyph" data-shown={glyph === "arrow"} viewBox="0 0 30 30" aria-hidden="true" focusable="false">
     <path d="M6.5 15.5H23.5M18.5 10.5l5 5-5 5" />
   </svg>
-  <svg class="glyph waiting" data-shown={busy} viewBox="0 0 30 30" aria-hidden="true" focusable="false">
+  <svg class="glyph" data-shown={glyph === "waiting"} viewBox="0 0 30 30" aria-hidden="true" focusable="false">
     <g class="spinner">
       <circle cx="15" cy="15" r="8.5" stroke-opacity="0.18" />
       <path d="M15 6.5a8.5 8.5 0 0 1 8.5 8.5" />
     </g>
   </svg>
-  <svg class="stop" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+  <svg class="glyph stop" data-shown={glyph === "stop"} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
     <path d="M18 6l-12 12M6 6l12 12" />
   </svg>
 </button>
@@ -124,24 +152,9 @@
   }
 
   .stop {
-    position: relative;
-    display: none;
-    grid-area: 1 / 1;
     width: 16px;
     height: 16px;
-    fill: none;
-    stroke: white;
     stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-
-  .continue[data-stoppable="true"]:is(:hover, :focus-visible) .stop {
-    display: block;
-  }
-
-  .continue[data-stoppable="true"]:is(:hover, :focus-visible) .waiting {
-    display: none;
   }
 
   .spinner {

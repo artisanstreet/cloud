@@ -2,7 +2,7 @@
   --kit-ink: light-dark(oklch(0 0 0 / 1), oklch(1 0 0 / 1));
   --kit-ink-dim: light-dark(oklch(0.446 0.03 256.802 / 1), oklch(0.709 0 0 / 1));
   --kit-bg: light-dark(oklch(1 0 0 / 1), oklch(0.1757 0 0 / 1));
-  --kit-well: light-dark(oklch(0.928 0.006 264.531 / 1), oklch(0.1757 0 0 / 1));
+  --kit-well: var(--kit-bg);
   --kit-ok: light-dark(oklch(0.45 0.13 163 / 1), oklch(0.696 0.17 162.48 / 1));
   --kit-err: light-dark(oklch(0.505 0.213 27.518 / 1), oklch(0.704 0.191 22.216 / 1));
   --kit-tint: light-dark(oklch(0.21 0.034 264.665 / 1), oklch(0.1 0.03 265 / 1));

@@ -87,6 +87,19 @@
 
 <div class="sign-up">
   <div>
+    <Otp
+      id="signup-code"
+      label="Confirm your email"
+      name="code"
+      aria-invalid={tone_of(code_problem) === "error"}
+      aria-describedby="signup-code-feedback"
+      readonly={busy || EmailCode.$is("Confirmed")(code)}
+      bind:value={code_input}
+      oninput={yield* check_code}
+    />
+    <FeedbackLabel feedback={code_problem} id="signup-code-feedback" />
+  </div>
+  <div>
     <div class="names">
       <div>
         <Field
@@ -123,19 +136,6 @@
       </div>
     </div>
     <FeedbackLabel feedback={username_problem} id="signup-username-feedback" />
-  </div>
-  <div>
-    <Otp
-      id="signup-code"
-      label="Code from your email"
-      name="code"
-      aria-invalid={tone_of(code_problem) === "error"}
-      aria-describedby="signup-code-feedback"
-      readonly={busy || EmailCode.$is("Confirmed")(code)}
-      bind:value={code_input}
-      oninput={yield* check_code}
-    />
-    <FeedbackLabel feedback={code_problem} id="signup-code-feedback" />
   </div>
   <div class="actions">
     <Button type="button" tone="secondary" disabled={!details || asking || passkey_ready || busy} onclick={yield* make_passkey}>
