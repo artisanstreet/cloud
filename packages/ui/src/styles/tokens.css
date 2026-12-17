@@ -33,6 +33,9 @@
   --accent-solid: var(--indigo-500);
   --selection: var(--blue-900);
   --focus: var(--link);
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+  --focus-ring-color: var(--focus);
 
   --ok: var(--emerald-500);
   --warn: var(--amber-500);

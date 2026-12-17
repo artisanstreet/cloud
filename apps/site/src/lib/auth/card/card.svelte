@@ -7,10 +7,11 @@
     surface = "var(--bg)",
     radius = "var(--radius-lg)",
     key = false,
-  }: { children?: Snippet; surface?: string; radius?: string; key?: boolean } = $props();
+    focus_ring = false,
+  }: { children?: Snippet; surface?: string; radius?: string; key?: boolean; focus_ring?: boolean } = $props();
 </script>
 
-<div class="card" data-key={key} style:--card-surface={surface} style:--card-radius={radius}>
+<div class="card" class:focus-ring-within={focus_ring} data-key={key} style:--card-surface={surface} style:--card-radius={radius}>
   <Outline />
   {@render children?.()}
 </div>

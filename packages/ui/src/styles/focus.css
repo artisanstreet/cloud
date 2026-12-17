@@ -1,0 +1,31 @@
+.focus-ring:focus-visible {
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--focus));
+  outline-offset: var(--focus-ring-offset, 2px);
+}
+
+.focus-ring-within:has(:focus-visible) {
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--focus));
+  outline-offset: var(--focus-ring-offset, 2px);
+  z-index: 2;
+}
+
+@supports not selector(:has(*)) {
+  .focus-ring-within:focus-within {
+    outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--focus));
+    outline-offset: var(--focus-ring-offset, 2px);
+    z-index: 2;
+  }
+}
+
+@media (forced-colors: active) {
+  .focus-ring:focus-visible,
+  .focus-ring-within:has(:focus-visible) {
+    outline-color: Highlight;
+  }
+
+  @supports not selector(:has(*)) {
+    .focus-ring-within:focus-within {
+      outline-color: Highlight;
+    }
+  }
+}

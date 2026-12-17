@@ -16,8 +16,8 @@ export const button_styles = stylex.create({
     gap: "var(--sp-2)",
     opacity: { ":disabled": 1 },
     boxShadow: { ":disabled": "none" },
-    outline: { ":focus-visible": "2px solid var(--focus)" },
-    outlineOffset: { ":focus-visible": 2 },
+    outline: { ":focus-visible": "var(--focus-ring-width) solid var(--focus-ring-color)" },
+    outlineOffset: { ":focus-visible": "var(--focus-ring-offset)" },
   },
   sm: {
     paddingBlock: "var(--sp-1)",
@@ -126,15 +126,14 @@ export const field_styles = stylex.create({
     paddingBlock: "var(--sp-2)",
     paddingInline: "var(--sp-3)",
     minHeight: "2.75rem",
-    outline: { ":focus-visible": "2px solid var(--focus)" },
-    outlineOffset: { ":focus-visible": 2 },
+    outline: { ":focus-visible": "var(--focus-ring-width) solid var(--focus-ring-color)" },
+    outlineOffset: { ":focus-visible": "var(--focus-ring-offset)" },
   },
   card: {
     borderWidth: 0,
     backgroundColor: "var(--bg)",
     caretColor: "var(--muted)",
     boxShadow: "var(--shadow-card)",
-    outline: { ":focus-visible": "none" },
   },
   input_lg: {
     fontSize: "1.25rem",

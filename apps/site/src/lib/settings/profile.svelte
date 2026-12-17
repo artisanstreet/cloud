@@ -228,7 +228,7 @@
             <p>The name shown across Artisan.</p>
           </div>
           <div class="editor" data-saving={saving === "name"} data-saved={saved === "name"}>
-            <div class="input-card"><Card surface="var(--bg)" radius="var(--radius-sm)">
+            <div class="input-card"><Card surface="var(--bg)" radius="var(--radius-sm)" focus_ring>
               <input id="profile-name" type="text" maxlength="120" autocomplete="name" bind:value={display_name} disabled={busy} />
             </Card></div>
             <Button disabled={busy || !display_name.trim() || display_name.trim() === profile.display_name} aria-label={saving === "name" ? "Saving display name" : saved === "name" ? "Display name saved" : "Save display name"} onclick={yield* save_name}>
@@ -241,7 +241,7 @@
             <p>Your unique name on Artisan.</p>
           </div>
           <div class="editor" data-saving={saving === "username"} data-saved={saved === "username"}>
-            <div class="input-card"><Card surface="var(--bg)" radius="var(--radius-sm)">
+            <div class="input-card"><Card surface="var(--bg)" radius="var(--radius-sm)" focus_ring>
               <div class="username-input"><span aria-hidden="true">@</span><input id="profile-username" type="text" maxlength="32" autocomplete="username" spellcheck="false" bind:value={username} disabled={busy} /></div>
             </Card></div>
             <Button disabled={busy || !/^[a-z0-9][a-z0-9_-]{0,31}$/.test(username.trim().toLowerCase()) || username.trim().toLowerCase() === profile.username} aria-label={saving === "username" ? "Saving username" : saved === "username" ? "Username saved" : "Save username"} onclick={yield* save_username}>
@@ -262,7 +262,7 @@
         <div class="field field-form">
           <div class="field-copy"><h3><label for="profile-phone">Phone number</label></h3><p>An optional contact number. This number is not verified.</p></div>
           <div class="editor" data-saving={saving === "phone"} data-saved={saved === "phone"}>
-            <div class="input-card"><Card surface="var(--bg)" radius="var(--radius-sm)">
+            <div class="input-card"><Card surface="var(--bg)" radius="var(--radius-sm)" focus_ring>
               <input id="profile-phone" type="tel" autocomplete="tel" placeholder="+1 555 123 4567" bind:value={phone} disabled={busy} />
             </Card></div>
             <Button disabled={busy || (phone.trim().replace(/[\s().-]/g, "") !== "" && !/^\+[1-9][0-9]{7,14}$/.test(phone.trim().replace(/[\s().-]/g, ""))) || (phone.trim().replace(/[\s().-]/g, "") || null) === profile.phone} aria-label={saving === "phone" ? "Saving phone number" : saved === "phone" ? "Phone number saved" : "Save phone number"} onclick={yield* save_phone}>

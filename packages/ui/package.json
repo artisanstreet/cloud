@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./tokens.css": "./src/styles/tokens.css",
+    "./focus.css": "./src/styles/focus.css",
     "./base.css": "./src/styles/base.css",
     "./surfaces.css": "./src/styles/surfaces.css",
     "./danger-button.css": "./src/styles/danger-button.css",

@@ -4,7 +4,7 @@
   let { disabled = false, busy = false }: { disabled?: boolean; busy?: boolean } = $props();
 </script>
 
-<button class="continue" type="submit" {disabled} data-busy={busy} aria-busy={busy} aria-label="Continue">
+<button class="continue focus-ring" type="submit" {disabled} data-busy={busy} aria-busy={busy} aria-label="Continue">
   <svg class="surface" viewBox="0 0 53 45" aria-hidden="true" focusable="false">
     <defs>
       <clipPath id="{id}-clip">
@@ -103,7 +103,7 @@
   }
 
   .continue:focus-visible {
-    outline: none;
+    z-index: 2;
   }
 
   .surface {

@@ -1,8 +1,8 @@
 .art-select-trigger:focus-visible,
 .art-check-box:focus-visible,
 .art-switch-track:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
 }
 
 .art-field { display: grid; gap: var(--sp-2); margin: 0 0 var(--sp-4); }
