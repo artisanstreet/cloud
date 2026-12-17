@@ -26,7 +26,7 @@
   } from "../../lib/auth/sign-in/door.ts";
   import { OauthProblem, provider_problem_of, start_provider, type Provider } from "../../lib/auth/sign-in/oauth.ts";
   import { Scene } from "../../lib/auth/sign-in/scenarios.ts";
-  import { checked_email, EmailField, EmailProblem, tone_of, typed_email } from "../../lib/auth/sign-in/view.ts";
+  import { checked_email, EmailField, EmailProblem, Feedback, typed_email } from "../../lib/auth/sign-in/view.ts";
   import { Accounts } from "../../lib/auth/sign-up/accounts.ts";
   import { Creation, underway } from "../../lib/auth/sign-up/draft.ts";
   import SignUp from "../../lib/auth/sign-up/sign-up.svelte";
@@ -216,7 +216,7 @@
             type="email"
             required
             autocomplete="email"
-            aria-invalid={tone_of(email_problem) === "error"}
+            invalid={Feedback.$is("Error")(email_problem)}
             aria-describedby="signup-email-feedback"
             {busy}
             readonly={joining}

@@ -137,6 +137,7 @@
           inputmode={use_recovery ? "text" : "numeric"}
           autocomplete={use_recovery ? "off" : "one-time-code"}
           aria-describedby="approve-feedback"
+          invalid={Feedback.$is("Error")(finish_feedback)}
           busy={finishing}
           bind:value={code}
           placeholder={use_recovery ? "xxxx-xxxx-xxxx" : "123456"}

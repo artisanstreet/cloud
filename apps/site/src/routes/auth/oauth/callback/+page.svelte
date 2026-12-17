@@ -154,6 +154,7 @@
         autocomplete={use_recovery ? "off" : "one-time-code"}
         placeholder={use_recovery ? "xxxx-xxxx-xxxx" : "123456"}
         aria-describedby="callback-feedback"
+        invalid={Option.isSome(view.error)}
         busy={view.verifying}
         bind:value={code}
       />
@@ -187,6 +188,7 @@
         maxlength={120}
         placeholder="Your name"
         aria-describedby="callback-feedback"
+        invalid={Option.isSome(view.error)}
         busy={view.creating}
         bind:value={name}
       />
