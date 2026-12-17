@@ -34,22 +34,24 @@
   </header>
 
   {#if OverviewState.$is("Loading")(state)}
-    <p class="muted">Loading account infrastructure…</p>
+    <p class="muted" role="status" aria-live="polite">Loading account infrastructure…</p>
   {:else if OverviewState.$is("Failed")(state)}
     <Card>
-      <div class="section">
+      <div class="section" role="alert">
         <p>{state.message}</p>
         <button class="default-button" onclick={yield* retry}>Try again</button>
       </div>
     </Card>
   {:else if OverviewState.$is("Ready")(state)}
     {@const pct = quota_percent(state.quota.bytes_used, state.quota.bytes_limit)}
+    {@const used_text = format_bytes(state.quota.bytes_used)}
+    {@const limit_text = format_bytes(state.quota.bytes_limit)}
     <section class="grid">
       <Card>
         <div class="section">
           <div class="row-head">
             <div>
-              <h2>Artisan Datagram Relay</h2>
+              <h2 id="relay-quota-heading">Artisan Datagram Relay</h2>
               <p class="muted">
                 Stateless end-to-end encrypted relay and pairing broker. Period {state.quota.period}, resets
                 {new Date(state.quota.resets_at).toLocaleDateString()}.
@@ -59,10 +61,18 @@
           </div>
 
           <div class="meter-row">
-            <span>{format_bytes(state.quota.bytes_used)} / {format_bytes(state.quota.bytes_limit)}</span>
+            <span>{used_text} / {limit_text}</span>
             <span class="muted">{pct}%</span>
           </div>
-          <div class="track" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+          <div
+            class="track"
+            role="progressbar"
+            aria-labelledby="relay-quota-heading"
+            aria-valuenow={pct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuetext={`${used_text} of ${limit_text} (${pct}%)`}
+          >
             <div class="fill" style:width={`${pct}%`}></div>
           </div>
         </div>
@@ -93,7 +103,13 @@
                       <span class="pill revoked">Revoked</span>
                     {:else}
                       <span class="pill active">Active</span>
-                      <button class="danger-button" onclick={yield* revoke(machine.id)}>Revoke</button>
+                      <button
+                        class="danger-button"
+                        aria-label={`Revoke ${machine.label?.trim() || machine.id}`}
+                        onclick={yield* revoke(machine.id)}
+                      >
+                        Revoke
+                      </button>
                     {/if}
                   </div>
                 </li>
@@ -125,7 +141,7 @@
   .head p,
   .muted {
     margin: 0;
-    color: var(--ink-muted, rgba(255, 255, 255, 0.62));
+    color: var(--ink-dim);
     font-size: 14px;
   }
 
@@ -178,14 +194,15 @@
   .track {
     height: 10px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--surface-2);
+    border: 1px solid var(--control-edge);
     overflow: hidden;
   }
 
   .fill {
     height: 100%;
     border-radius: 999px;
-    background: var(--accent, #5ea4ff);
+    background: var(--accent);
     transition: width 180ms ease;
   }
 
@@ -195,15 +212,17 @@
     letter-spacing: 0.06em;
     padding: 4px 10px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--surface);
+    border: 1px solid var(--panel-edge);
+    color: var(--ink);
   }
 
   .pill.active {
-    color: #7ee787;
+    color: var(--ok);
   }
 
   .pill.revoked {
-    color: rgba(255, 255, 255, 0.45);
+    color: var(--ink-dim);
   }
 
   .machine-list {
@@ -222,7 +241,7 @@
     align-items: center;
     gap: 12px 16px;
     padding-top: 10px;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    border-top: 1px solid var(--line);
   }
 
   .machine-meta {
