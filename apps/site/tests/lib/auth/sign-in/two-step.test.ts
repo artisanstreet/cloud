@@ -1,5 +1,6 @@
 import { Option } from "effect";
 import { SecondFactor } from "@artisanstreet/core-client";
+import { match_of } from "@artisanstreet/passwords/matching";
 import { describe, expect, it } from "vitest";
 import { factor_of, other_ways, phone_step_of, PhoneStep, Way } from "../../../../src/lib/auth/sign-in/two-step.ts";
 
@@ -46,9 +47,9 @@ describe("phone_step_of", () => {
     expires_at: "2027-01-01T00:00:00Z",
   };
 
-  it("shows the same 12 characters the phone does while it waits", () => {
+  it("shows the number the phone expects while it waits", () => {
     expect(phone_step_of({ ...request, state: "pending" })).toEqual(
-      PhoneStep.Waiting({ code: "k7f2QpXw_9-a", device: "Grace's iPhone" }),
+      PhoneStep.Waiting({ number: match_of(request.id).answer, device: "Grace's iPhone" }),
     );
   });
 

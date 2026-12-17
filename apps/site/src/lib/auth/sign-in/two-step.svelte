@@ -145,10 +145,10 @@
   {:else if PhoneStep.$is("Waiting")(step)}
     <Heading
       title="Approve on your phone"
-      text={`Open Artisan Passwords on ${step.device} and approve if it shows this code.`}
+      text={`Open Artisan Passwords on ${step.device} and tap this number.`}
     />
-    <div role="img" aria-label={`Code ${step.code}`}>
-      <Cells value={step.code} length={recovery_length} />
+    <div role="img" aria-label={`Number ${step.number}`}>
+      <Cells value={[String(step.number)]} length={1} />
     </div>
     {@render waiting("Waiting for your phone")}
   {:else if PhoneStep.$is("Unreachable")(step)}

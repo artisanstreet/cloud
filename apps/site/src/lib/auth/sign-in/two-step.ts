@@ -1,5 +1,6 @@
 import { Data, Match, Option, Schema } from "effect";
 import { SecondFactor, type PhoneLoginResult } from "@artisanstreet/core-client";
+import { match_of } from "@artisanstreet/passwords/matching";
 
 export type Way = Data.TaggedEnum<{
   Phone: {};
@@ -60,7 +61,7 @@ type Request = NonNullable<PhoneLoginResult["active"]>;
 export type PhoneStep = Data.TaggedEnum<{
   Requesting: {};
   Unreachable: {};
-  Waiting: { readonly code: string; readonly device: string };
+  Waiting: { readonly number: number; readonly device: string };
   Approved: { readonly id: string };
   Declined: {};
   Expired: {};
@@ -72,7 +73,7 @@ export const phone_step_of = (active: Request | null): PhoneStep =>
   active === null
     ? PhoneStep.Unreachable()
     : Match.value(active.state).pipe(
-        Match.when("pending", () => PhoneStep.Waiting({ code: active.id.slice(0, recovery_length), device: active.label })),
+        Match.when("pending", () => PhoneStep.Waiting({ number: match_of(active.id).answer, device: active.label })),
         Match.when("approved", () => PhoneStep.Approved({ id: active.id })),
         Match.when("declined", () => PhoneStep.Declined()),
         Match.whenOr("expired", "consumed", () => PhoneStep.Expired()),

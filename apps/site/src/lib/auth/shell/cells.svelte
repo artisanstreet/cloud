@@ -9,7 +9,7 @@
     end = -1,
     children,
   }: {
-    value: string;
+    value: ArrayLike<string>;
     length: number;
     invalid?: boolean;
     start?: number;
@@ -22,7 +22,7 @@
   const cells = $derived(Array.from({ length }, (_, index) => index));
 </script>
 
-<div class="cells">
+<div class="cells" data-single={length === 1}>
   {@render children?.()}
   {#each cells as index (index)}
     {#if index % row === half}
@@ -48,6 +48,11 @@
     text-align: center;
     font: var(--kit-digit);
     letter-spacing: normal;
+  }
+
+  .cells[data-single="true"] {
+    grid-template-columns: 104px;
+    justify-content: center;
   }
 
   .cell {
