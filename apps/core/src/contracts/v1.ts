@@ -9,6 +9,8 @@ export const MachineId = Schema.String.pipe(Schema.pattern(id_pattern("mch")));
 export const EnrollmentId = Schema.String.pipe(Schema.pattern(id_pattern("enr")));
 export const LoginRequestId = Schema.String.pipe(Schema.pattern(id_pattern("logreq")));
 export const OauthFlowId = Schema.String.pipe(Schema.pattern(id_pattern("oflow")));
+export const PasskeyId = Schema.String.pipe(Schema.pattern(id_pattern("pky")));
+export const PasskeyRequestId = Schema.String.pipe(Schema.pattern(id_pattern("pkreq")));
 export const BundleId = Schema.String.pipe(Schema.pattern(id_pattern("bundle")));
 export const EventId = Schema.String.pipe(Schema.pattern(id_pattern("evt")));
 
@@ -492,6 +494,62 @@ export const DesktopRedeemReq = Schema.Struct({
   code: Schema.String.pipe(Schema.maxLength(256)),
   verifier: Base64url32,
 });
+
+const bounded_base64url = (max: number) => Base64url.pipe(Schema.maxLength(max));
+const CredentialId = bounded_base64url(1364);
+const ClientDataJson = bounded_base64url(8192);
+
+export const PasskeyOptionsResp = Schema.Struct({
+  request_id: PasskeyRequestId,
+  challenge: Base64url32,
+  rp_id: Schema.String,
+  expires_at: Rfc3339,
+});
+export const PasskeyAssertion = Schema.Struct({
+  id: CredentialId,
+  client_data_json: ClientDataJson,
+  authenticator_data: bounded_base64url(8192),
+  signature: bounded_base64url(2048),
+  user_handle: bounded_base64url(86),
+});
+export type PasskeyAssertion = typeof PasskeyAssertion.Type;
+export const PasskeyFinishReq = Schema.Struct({
+  request_id: PasskeyRequestId,
+  credential: PasskeyAssertion,
+});
+
+export const PasskeyStepUpReq = Schema.Struct({ totp_code: Schema.optional(Schema.String) });
+export const PasskeyRegisterOptionsResp = Schema.Struct({
+  request_id: PasskeyRequestId,
+  challenge: Base64url32,
+  rp_id: Schema.String,
+  rp_name: Schema.String,
+  user: Schema.Struct({ id: Base64url32, name: Schema.String, display_name: Schema.String }),
+  exclude: Schema.Array(Base64url),
+  expires_at: Rfc3339,
+});
+export const PasskeyAttestation = Schema.Struct({
+  id: CredentialId,
+  client_data_json: ClientDataJson,
+  attestation_object: bounded_base64url(65536),
+});
+export type PasskeyAttestation = typeof PasskeyAttestation.Type;
+export const PasskeyRegisterReq = Schema.Struct({
+  request_id: PasskeyRequestId,
+  name: Schema.String.pipe(
+    Schema.maxLength(120),
+    Schema.filter((name) => name.trim() !== "", { message: () => "a name" }),
+  ),
+  credential: PasskeyAttestation,
+});
+export const Passkey = Schema.Struct({
+  id: PasskeyId,
+  name: Schema.String,
+  created_at: Rfc3339,
+  last_used_at: Schema.NullOr(Rfc3339),
+});
+export const PasskeyRegisterResp = Schema.Struct({ passkey: Passkey });
+export const PasskeyListResp = Schema.Struct({ passkeys: Schema.Array(Passkey) });
 
 export const SignInMethod = Schema.Struct({ kind: SignInKind, created_at: Rfc3339 });
 export const SignInMethodsResp = Schema.Struct({ email: Email, methods: Schema.Array(SignInMethod) });

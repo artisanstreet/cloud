@@ -2,7 +2,7 @@ import { ulid } from "ulid";
 
 export type IdPrefix =
   | "acct" | "sess" | "mch" | "enr" | "logreq"
-  | "conn" | "art" | "bundle" | "tkn" | "evt" | "rc" | "oflow";
+  | "conn" | "art" | "bundle" | "tkn" | "evt" | "rc" | "oflow" | "pky" | "pkreq";
 
 export function new_id(prefix: IdPrefix): string {
   return `${prefix}_${ulid()}`;

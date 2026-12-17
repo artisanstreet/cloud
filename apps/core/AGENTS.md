@@ -32,7 +32,7 @@ Do not edit `../editor` or `../relay`. Do not undo user changes elsewhere.
 - Crypto: Ed25519 everywhere (machine keys, request proof, grant JWT
   `alg=EdDSA`). Vetted libs only: `jose` (JWT/JWKS), `@noble/hashes`
   (SHA-256, random), `@noble/ciphers` (AES-GCM), `@scure/base` (base64url),
-  `@oslojs/otp` (TOTP). No homemade crypto, no fake
+  `@oslojs/otp` (TOTP), `@simplewebauthn/server` (passkeys). No homemade crypto, no fake
   OAuth, no invented provider APIs (API-key vault + opaque engine
   artifacts from the harness's own local login). The only OAuth Core runs
   is Google/GitHub account sign-in, linked to AST accounts as sign-in
