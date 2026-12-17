@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Desk } from "../../../src/lib/passwords/desk.svelte.ts";
 import {
   first_focusable,
@@ -138,16 +138,12 @@ describe("Desk.go() focus recovery", () => {
     desk.menu = true;
     rail_nav.focus();
     desk.go(Page.Section({ name: "Settings" }));
-    await Promise.resolve();
-    await Promise.resolve();
     expect(desk.menu).toBe(false);
-    expect(document.activeElement).toBe(content);
+    await vi.waitFor(() => expect(document.activeElement).toBe(content));
 
     // From document.body (focus dropped)
-    document.body.focus();
+    content.blur();
     desk.go(Page.List());
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(document.activeElement).toBe(content);
+    await vi.waitFor(() => expect(document.activeElement).toBe(content));
   });
 });
