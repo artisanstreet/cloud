@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ed25519 } from "@noble/curves/ed25519.js";
 import { base64urlnopad } from "@scure/base";
-import { MachineRoom, type RelayWorkerEnv } from "../src/machine-room.ts";
-import { pop_message } from "../src/crypto.ts";
+import { MachineRoom, type RelayWorkerEnv } from "../../src/machine-room.ts";
+import { pop_message } from "../../src/crypto.ts";
 import {
   CLOSE_AUTH,
   HANDSHAKE_TIMEOUT_MS,
   MAX_CLIENTS,
   MAX_PENDING_HANDSHAKES,
-} from "../src/protocol.ts";
+} from "../../src/protocol.ts";
 
 class FakeWebSocket {
   readyState = 1;

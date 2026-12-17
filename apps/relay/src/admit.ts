@@ -25,6 +25,12 @@ const AdmitRespSchema = Schema.Struct({
 
 export type AdmittedTicket = typeof AdmitRespSchema.Type;
 
+const UsageRespSchema = Schema.Struct({
+  bytes_remaining: Schema.Number,
+});
+
+export type UsageQuotaUpdate = typeof UsageRespSchema.Type;
+
 const post_core = (cfg: CoreClientConfig, path: string, body: unknown) =>
   Effect.tryPromise({
     try: async () => {
@@ -68,10 +74,22 @@ export const admit_ticket = (
 export const report_usage = (
   cfg: CoreClientConfig,
   input: { readonly account_id: string; readonly delta_bytes: number },
-): Effect.Effect<void> => {
-  if (input.delta_bytes <= 0) return Effect.void;
-  return post_core(cfg, "/internal/relay/usage", {
-    accountId: input.account_id,
-    deltaBytes: input.delta_bytes,
-  }).pipe(Effect.asVoid, Effect.ignore);
+): Effect.Effect<UsageQuotaUpdate | null> => {
+  if (input.delta_bytes <= 0) return Effect.succeed(null);
+  return Effect.gen(function* () {
+    const res = yield* post_core(cfg, "/internal/relay/usage", {
+      accountId: input.account_id,
+      deltaBytes: input.delta_bytes,
+    });
+    if (!res.ok) {
+      return yield* Effect.fail(new CoreCallError({ status: res.status, reason: "usage report rejected" }));
+    }
+    const json = yield* Effect.tryPromise({
+      try: () => res.json() as Promise<unknown>,
+      catch: () => new CoreCallError({ status: 502, reason: "invalid usage response" }),
+    });
+    return yield* Schema.decodeUnknown(UsageRespSchema)(json).pipe(
+      Effect.mapError(() => new CoreCallError({ status: 502, reason: "usage schema mismatch" })),
+    );
+  }).pipe(Effect.catchAll(() => Effect.succeed(null)));
 };
