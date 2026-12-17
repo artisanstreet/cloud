@@ -7,7 +7,7 @@
 
 <svelte:head>
   <title>Sign In | Artisan Street</title>
-  <meta name="description" content="Sign in to Artisan with an emailed link." />
+  <meta name="description" content="Sign in to Artisan Street or create an account." />
 </svelte:head>
 
 {#if import.meta.env.DEV}

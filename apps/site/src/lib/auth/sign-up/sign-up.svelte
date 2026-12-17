@@ -3,7 +3,6 @@
   import FeedbackLabel from "../feedback/feedback.svelte";
   import Button from "../shell/button.svelte";
   import Field from "../shell/field.svelte";
-  import Heading from "../shell/heading.svelte";
   import Otp from "../shell/otp.svelte";
   import Well from "../shell/well.svelte";
   import { tone_of } from "../sign-in/view.ts";
@@ -87,7 +86,6 @@
 </script>
 
 <div class="sign-up">
-  <Heading title="You’re new here. Let’s make your account" text="No account uses that email yet. We sent it a 6-digit code." />
   <div>
     <div class="names">
       <div>
@@ -160,10 +158,6 @@
     display: flex;
     flex-direction: column;
     gap: 16px;
-  }
-
-  .sign-up {
-    padding-top: 4px;
   }
 
   .actions {

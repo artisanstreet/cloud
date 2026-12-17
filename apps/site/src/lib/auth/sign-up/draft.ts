@@ -1,14 +1,6 @@
 import { Data, Match, Schema } from "effect";
 import { Feedback } from "../sign-in/view.ts";
 
-export type Entry = Data.TaggedEnum<{
-  SignIn: {};
-  Looking: { readonly email: string };
-  SignUp: { readonly email: string };
-}>;
-
-export const Entry = Data.taggedEnum<Entry>();
-
 export type Username = Data.TaggedEnum<{
   Empty: {};
   Malformed: {};

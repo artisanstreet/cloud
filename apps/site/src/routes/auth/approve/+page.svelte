@@ -121,7 +121,7 @@
       </Button>
     {:else}
       <Heading title="This link is incomplete" text="It's missing the part that approves the sign-in." />
-      <Well>Open the full link from your email, or <a href="/auth">request a new one</a>.</Well>
+      <Well>Open the full link from your email, or go <a href="/auth">back to sign-in</a>.</Well>
     {/if}
   {:else if Approval.$is("Handed")(approval)}
     <Heading title="Approved" text="The tab that asked for this link is signing you in. You can close this one." />
@@ -160,7 +160,7 @@
     <Heading title="Approved" text="Go back to the device you started on. It finishes signing in on its own." />
   {:else if Approval.$is("Expired")(approval)}
     <Heading title="This link has expired" text="Sign-in links only work for a few minutes." />
-    <Well><a href="/auth">Request a new link</a> and open it straight away.</Well>
+    <Well><a href="/auth">Back to sign-in</a></Well>
   {:else if Approval.$is("Failed")(approval)}
     <Heading title="Couldn't approve this sign-in" />
     <FeedbackLabel feedback={Feedback.Error({ message: approval.message })} id="approve-feedback" />

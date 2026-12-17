@@ -14,7 +14,7 @@
   disabled={busy && !stoppable}
   data-stoppable={stoppable}
   aria-busy={busy}
-  aria-label={stoppable ? "Cancel sign-in" : "Continue"}
+  aria-label={stoppable ? "Cancel" : "Continue"}
   onclick={stoppable ? onstop : undefined}
 >
   <svg class="face" viewBox="0 0 53 49" aria-hidden="true" focusable="false">

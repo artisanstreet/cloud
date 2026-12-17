@@ -23,7 +23,7 @@ export const init = () => {
         request_account,
       ),
       HandoffChannel.layer,
-      import.meta.env.DEV ? Accounts.simulated : Accounts.sign_in_only,
+      import.meta.env.DEV ? Accounts.simulated : Accounts.unavailable,
     ),
   );
 };
