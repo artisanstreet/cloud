@@ -1,23 +1,39 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import type { HTMLButtonAttributes } from "svelte/elements";
+  import Spinner from "../action/spinner.svelte";
 
-  let { children, tone = "horizon", ...rest }: { children: Snippet; tone?: "horizon" | "secondary" } & HTMLButtonAttributes =
-    $props();
+  let {
+    children,
+    tone = "horizon",
+    working = false,
+    working_text = "",
+    disabled = false,
+    ...rest
+  }: {
+    children: Snippet;
+    tone?: "horizon" | "secondary";
+    working?: boolean;
+    working_text?: string;
+  } & HTMLButtonAttributes = $props();
 </script>
 
-<button class="kit-outline" data-tone={tone} {...rest}>
+<button class="kit-outline" data-tone={tone} data-working={working} aria-busy={working} disabled={disabled || working} {...rest}>
   <span class="face" aria-hidden="true"></span>
-  {@render children()}
+  <span class="swap" data-shown={!working} aria-hidden={working}>{@render children()}</span>
+  {#if working_text}
+    <span class="swap" data-side="working" data-shown={working} aria-hidden={!working}>
+      <svg viewBox="5 5 20 20" aria-hidden="true" focusable="false"><Spinner /></svg>
+      {working_text}
+    </span>
+  {/if}
 </button>
 
 <style>
   button {
     --outline-radius: var(--kit-radius-button);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
+    display: grid;
+    place-items: center;
     width: 100%;
     height: 36px;
     padding: 0 14px 1px;
@@ -50,6 +66,40 @@
     transition: opacity 250ms ease-in-out;
   }
 
+  .swap {
+    display: flex;
+    grid-area: 1 / 1;
+    align-items: center;
+    gap: 8px;
+    opacity: 0;
+    filter: blur(2px);
+    transform: translateY(-4px);
+    transition:
+      transform 150ms ease-in-out,
+      filter 150ms ease-in-out,
+      opacity 150ms ease-in-out;
+  }
+
+  .swap[data-side="working"] {
+    transform: translateY(4px);
+  }
+
+  .swap[data-shown="true"] {
+    opacity: 1;
+    filter: blur(0);
+    transform: none;
+    transition-delay: 150ms;
+  }
+
+  svg {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 3;
+    stroke-linecap: round;
+  }
+
   [data-tone="horizon"] {
     color: white;
     box-shadow: var(--kit-rest), var(--kit-press);
@@ -66,6 +116,11 @@
   button:disabled {
     opacity: 0.5;
     cursor: default;
+  }
+
+  button[data-working="true"]:disabled {
+    opacity: 1;
+    cursor: progress;
   }
 
   [data-tone="secondary"]:disabled {
@@ -85,7 +140,8 @@
 
   @media (prefers-reduced-motion: reduce) {
     button,
-    .face {
+    .face,
+    .swap {
       transition: none;
     }
   }

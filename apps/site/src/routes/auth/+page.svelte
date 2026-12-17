@@ -74,6 +74,8 @@
     Effect.andThen(Effect.sync(() => document.getElementById("signup-email")?.focus({ preventScroll: true }))),
   );
 
+  const enter = () => window.location.assign(destination);
+
   const sign_in = Effect.gen(function* () {
     if (busy) return;
     const run = yield* next_run;
@@ -82,7 +84,9 @@
     const next = yield* accounts.sign_in.pipe(
       Effect.match({ onFailure: () => Door.PasskeyFailed(), onSuccess: () => Door.SignedIn() }),
     );
-    if (run === generation) live = next;
+    if (run !== generation) return;
+    live = next;
+    if (Door.$is("SignedIn")(next)) enter();
   });
 
   const ask_email = Effect.gen(function* () {
@@ -238,7 +242,7 @@
         </div>
         <div class="page" data-side="right" data-shown={joining} inert={!joining}>
           {#key attempt}
-            <SignUp email={value} bind:creation />
+            <SignUp email={value} bind:creation onsignedin={enter} />
           {/key}
         </div>
       </div>

@@ -1,8 +1,10 @@
-import { Context, Data, Effect, Layer } from "effect";
+import { Context, Data, Effect, Layer, Match } from "effect";
 
 export class AccountsUnavailable extends Data.TaggedError("AccountsUnavailable") {}
 
 export class CodeRejected extends Data.TaggedError("CodeRejected") {}
+
+export class UsernameTaken extends Data.TaggedError("UsernameTaken") {}
 
 export interface NewAccount {
   readonly email: string;
@@ -18,7 +20,7 @@ export class Accounts extends Context.Service<
     readonly exists: (email: string) => Effect.Effect<boolean, AccountsUnavailable>;
     readonly username_free: (name: string) => Effect.Effect<boolean>;
     readonly create_passkey: Effect.Effect<void>;
-    readonly create: (account: NewAccount) => Effect.Effect<void, AccountsUnavailable | CodeRejected>;
+    readonly create: (account: NewAccount) => Effect.Effect<void, AccountsUnavailable | CodeRejected | UsernameTaken>;
   }
 >()("auth/Accounts") {
   static readonly unavailable = Layer.succeed(Accounts, {
@@ -34,9 +36,15 @@ export class Accounts extends Context.Service<
     exists: (email) => Effect.succeed(email === "ada@artisan.email").pipe(Effect.delay("650 millis")),
     username_free: (name) => Effect.succeed(name !== "ada").pipe(Effect.delay("550 millis")),
     create_passkey: Effect.sleep("1100 millis"),
-    create: ({ code }) =>
+    create: ({ code, username }) =>
       Effect.sleep("1200 millis").pipe(
-        Effect.andThen(code === "000000" ? Effect.fail(new CodeRejected()) : Effect.void),
+        Effect.andThen(
+          Match.value({ code, username }).pipe(
+            Match.when({ code: "000000" }, () => Effect.fail(new CodeRejected())),
+            Match.when({ username: "raced" }, () => Effect.fail(new UsernameTaken())),
+            Match.orElse(() => Effect.void),
+          ),
+        ),
       ),
   });
 }

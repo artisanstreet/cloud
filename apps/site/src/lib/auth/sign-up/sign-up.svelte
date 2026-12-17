@@ -20,11 +20,13 @@
     underway,
     Username,
     username_hint,
+    username_refused,
     username_unusable,
     type Draft,
   } from "./draft.ts";
 
-  let { email, creation = $bindable() }: { email: string; creation: Creation } = $props();
+  let { email, creation = $bindable(), onsignedin }: { email: string; creation: Creation; onsignedin: () => void } =
+    $props();
 
   let display_name = $state("");
   let username_input = $state("");
@@ -42,15 +44,12 @@
   const code_rejected = $derived(EmailCode.$is("Rejected")(code));
   const passkey_open = $derived(details_done(draft) && Passkey.$is("Missing")(passkey) && !busy);
 
-  const create_text = $derived(
-    Creation.$match(creation, {
-      Waiting: () => "Create account",
-      Creating: () => "Creating your account…",
-      Created: () => "Account created",
-      Failed: () => "Create account",
-    }),
+  const code_feedback = $derived(
+    code_rejected ? Feedback.Error({ message: "That code didn't match. Check our latest email." }) : Feedback.None(),
   );
-
+  const username_feedback = $derived(
+    username_refused(username) ? Feedback.Error({ message: "That name was just taken." }) : Feedback.None(),
+  );
   const create_feedback = $derived(
     Creation.$is("Failed")(creation)
       ? Feedback.Error({ message: "We couldn't create your account. Try again in a moment." })
@@ -82,24 +81,27 @@
     passkey = Passkey.Ready();
   });
 
-  const reselect_code = Effect.promise(() => tick()).pipe(
-    Effect.andThen(
-      Effect.sync(() => {
-        const input = document.getElementById("signup-code");
-        if (input instanceof HTMLInputElement) input.select();
-      }),
-    ),
-  );
+  const select_field = (id: string) =>
+    Effect.promise(() => tick()).pipe(
+      Effect.andThen(
+        Effect.sync(() => {
+          const input = document.getElementById(id);
+          if (input instanceof HTMLInputElement) input.select();
+        }),
+      ),
+    );
 
   const create_account = Effect.gen(function* () {
     if (!open || busy || !Username.$is("Free")(username) || !EmailCode.$is("Typed")(code)) return;
-    const account = { email, code: code.digits, display_name: display_name.trim(), username: username.name };
+    const { name } = username;
+    const account = { email, code: code.digits, display_name: display_name.trim(), username: name };
     creation = Creation.Creating();
     const accounts = yield* Accounts;
     yield* accounts.create(account).pipe(
       Effect.andThen(
         Effect.sync(() => {
           creation = Creation.Created();
+          onsignedin();
         }),
       ),
       Effect.catchTags({
@@ -111,7 +113,12 @@
           Effect.sync(() => {
             creation = Creation.Waiting();
             code = EmailCode.Rejected();
-          }).pipe(Effect.andThen(reselect_code)),
+          }).pipe(Effect.andThen(select_field("signup-code"))),
+        UsernameTaken: () =>
+          Effect.sync(() => {
+            creation = Creation.Waiting();
+            username = Username.Refused({ name });
+          }).pipe(Effect.andThen(select_field("signup-username"))),
       }),
     );
   });
@@ -124,11 +131,12 @@
       label="Confirm your email"
       name="code"
       invalid={code_rejected}
-      hint={code_rejected ? "That code didn't match. Check our latest email." : ""}
+      aria-describedby="signup-code-feedback"
       readonly={busy}
       bind:value={code_input}
       oninput={() => (code = EmailCode.Typed({ digits: code_input }))}
     />
+    <FeedbackLabel feedback={code_feedback} id="signup-code-feedback" />
   </div>
   <div class="names">
     <div>
@@ -162,19 +170,20 @@
         spellcheck={false}
         maxlength={32}
         hint={username_hint(username_input, username)}
-        invalid={left_username && username_unusable(username)}
+        invalid={username_refused(username) || (left_username && username_unusable(username))}
         {busy}
         bind:value={username_input}
         oninput={yield* check_username}
         onblur={() => (left_username = true)}
         placeholder="ada"
       />
+      <FeedbackLabel feedback={username_feedback} id="signup-username-feedback" />
     </div>
   </div>
   <div class="actions">
     <Button type="button" tone="secondary" disabled={!passkey_open} onclick={yield* make_passkey}>{passkey_text}</Button>
     <div>
-      <Button type="submit" tone={open ? "horizon" : "secondary"} disabled={!open || busy} aria-busy={busy}>{create_text}</Button>
+      <Button type="submit" tone={open ? "horizon" : "secondary"} disabled={!open} working={busy} working_text="Creating your account">Create account</Button>
       <FeedbackLabel feedback={create_feedback} id="signup-feedback" />
     </div>
   </div>

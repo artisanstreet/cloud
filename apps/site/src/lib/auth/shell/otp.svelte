@@ -1,22 +1,18 @@
 <script lang="ts">
   import type { HTMLInputAttributes } from "svelte/elements";
-  import Hint from "./hint.svelte";
 
   let {
     id,
     label,
     value = $bindable(""),
-    hint = "",
     invalid = false,
     ...input
-  }: { id: string; label: string; value?: string; hint?: string; invalid?: boolean } & Omit<HTMLInputAttributes, "value" | "id"> = $props();
+  }: { id: string; label: string; value?: string; invalid?: boolean } & Omit<HTMLInputAttributes, "value" | "id"> = $props();
 
   const length = 6;
   const cells = Array.from({ length }, (_, index) => index);
 
   let field: HTMLInputElement | undefined = $state();
-  let focused = $state(false);
-  const hinting = $derived(focused && hint !== "");
   let start = $state(0);
   let end = $state(0);
 
@@ -28,12 +24,11 @@
 
 <svelte:document onselectionchange={select} />
 
-<label for={id} data-covered={hinting}>{label}</label>
-<div class="otp" onfocusin={() => (focused = true)} onfocusout={() => (focused = false)}>
+<label for={id}>{label}</label>
+<div class="otp">
   <input
     {id}
     aria-invalid={invalid}
-    aria-describedby={`${id}-hint`}
     {...input}
     inputmode="numeric"
     autocomplete="one-time-code"
@@ -55,7 +50,6 @@
       aria-hidden="true">{value[index] ?? ""}</span
     >
   {/each}
-  <div class="hint"><Hint id={`${id}-hint`} text={hint} open={hinting} /></div>
 </div>
 
 <style>
@@ -64,11 +58,6 @@
     margin-bottom: 6px;
     color: var(--kit-ink-dim);
     font: var(--kit-field-name);
-    transition: opacity 150ms ease-out;
-  }
-
-  label[data-covered="true"] {
-    opacity: 0;
   }
 
   .otp {
@@ -102,15 +91,6 @@
     height: 44px;
     background: var(--kit-well);
     box-shadow: var(--kit-sunken);
-  }
-
-  .hint {
-    position: absolute;
-    inset: 0;
-    font: var(--kit-caption);
-    letter-spacing: -0.04em;
-    text-align: left;
-    pointer-events: none;
   }
 
   .dash {

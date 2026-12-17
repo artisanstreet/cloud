@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import type { MouseEventHandler } from "svelte/elements";
+  import Spinner from "./spinner.svelte";
 
   const id = $props.id();
 
@@ -82,10 +83,7 @@
     <path d="M6.5 15.5H23.5M18.5 10.5l5 5-5 5" />
   </svg>
   <svg class="glyph" data-shown={glyph === "waiting"} viewBox="0 0 30 30" aria-hidden="true" focusable="false">
-    <g class="spinner">
-      <circle cx="15" cy="15" r="8.5" stroke-opacity="0.18" />
-      <path d="M15 6.5a8.5 8.5 0 0 1 8.5 8.5" />
-    </g>
+    <Spinner />
   </svg>
   <svg class="glyph stop" data-shown={glyph === "stop"} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
     <path d="M18 6l-12 12M6 6l12 12" />
@@ -157,24 +155,9 @@
     stroke-width: 2;
   }
 
-  .spinner {
-    transform-origin: 15px 15px;
-    animation: spin 1s linear infinite;
-  }
-
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-
   @media (prefers-reduced-motion: reduce) {
     .glyph {
       transition: none;
-    }
-
-    .spinner {
-      animation: none;
     }
   }
 </style>

@@ -6,6 +6,7 @@ export type Username = Data.TaggedEnum<{
   Checking: { readonly name: string };
   Free: { readonly name: string };
   Taken: { readonly name: string };
+  Refused: { readonly name: string };
 }>;
 
 export const Username = Data.taggedEnum<Username>();
@@ -56,8 +57,10 @@ export const typed_username = (input: string): Username => {
 
 export const name_missing = (display_name: string): boolean => display_name.trim() === "";
 
+export const username_refused = Username.$is("Refused");
+
 export const username_unusable = (username: Username): boolean =>
-  Username.$is("Empty")(username) || Username.$is("Malformed")(username) || Username.$is("Taken")(username);
+  Username.$is("Empty")(username) || Username.$is("Malformed")(username) || Username.$is("Taken")(username) || username_refused(username);
 
 const username_rule = () => "Letters, numbers, - and _";
 
@@ -68,6 +71,7 @@ export const username_hint = (input: string, username: Username): string =>
     Checking: username_rule,
     Free: username_rule,
     Taken: () => "That username is taken",
+    Refused: username_rule,
   });
 
 export const details_done = (draft: Draft): boolean =>
