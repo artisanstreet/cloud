@@ -5,6 +5,8 @@ export const HEADER_BYTES = 4;
 export const MAX_FRAME_BYTES = 262_144;
 export const USAGE_FLUSH_BYTES = 10 * 1024 * 1024;
 export const MAX_CLIENTS = 64;
+export const MAX_PENDING_HANDSHAKES = 16;
+export const HANDSHAKE_TIMEOUT_MS = 15_000;
 
 export const CLOSE_AUTH = 4401;
 export const CLOSE_FORBIDDEN = 4403;

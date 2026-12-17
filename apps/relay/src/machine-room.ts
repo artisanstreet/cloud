@@ -12,7 +12,9 @@ import {
   decode_control_message,
   encode_binary_frame,
   FrameKind,
+  HANDSHAKE_TIMEOUT_MS,
   MAX_CLIENTS,
+  MAX_PENDING_HANDSHAKES,
   USAGE_FLUSH_BYTES,
 } from "./protocol.ts";
 
@@ -33,7 +35,10 @@ interface SocketAttachment {
   readonly cnf_pub_x?: string;
   readonly nonce?: string;
   readonly quota_remaining_bytes?: number;
+  readonly handshake_deadline_ms?: number;
 }
+
+const is_socket_open = (ws: WebSocket): boolean => ws.readyState !== 2 && ws.readyState !== 3;
 
 const send_json = (ws: WebSocket, payload: unknown): void => {
   try {
@@ -88,21 +93,74 @@ export class MachineRoom implements DurableObject {
     if (!account_id || !machine_id) {
       return Response.json({ error: "missing route params" }, { status: 400 });
     }
-    if (this.state.getWebSockets().length >= MAX_CLIENTS + 1) {
+    const now = Date.now();
+    let authenticated_count = 0;
+    const active_pending: Array<{ readonly ws: WebSocket; readonly deadline_ms: number }> = [];
+    for (const ws of this.state.getWebSockets()) {
+      if (!is_socket_open(ws)) continue;
+      const att = ws.deserializeAttachment() as SocketAttachment | null;
+      if (att?.phase === "ready") {
+        authenticated_count += 1;
+        continue;
+      }
+      const deadline_ms = att?.handshake_deadline_ms ?? 0;
+      if (deadline_ms <= now) {
+        close_quietly(ws, CLOSE_AUTH, "handshake-timeout");
+        continue;
+      }
+      active_pending.push({ ws, deadline_ms });
+    }
+    if (authenticated_count >= MAX_CLIENTS + 1) {
       return Response.json({ error: "room full" }, { status: 503 });
+    }
+    if (active_pending.length >= MAX_PENDING_HANDSHAKES) {
+      active_pending.sort((a, b) => a.deadline_ms - b.deadline_ms);
+      const evict_count = active_pending.length - MAX_PENDING_HANDSHAKES + 1;
+      for (let i = 0; i < evict_count; i++) {
+        const entry = active_pending[i];
+        if (entry) {
+          close_quietly(entry.ws, CLOSE_AUTH, "handshake-evicted");
+        }
+      }
     }
     const pair = new WebSocketPair();
     const client = pair[0];
     const server = pair[1];
+    const deadline_ms = now + HANDSHAKE_TIMEOUT_MS;
     this.state.acceptWebSocket(server);
     const attachment: SocketAttachment = {
       conn_id: crypto.randomUUID(),
       account_id,
       machine_id,
       phase: "hello",
+      handshake_deadline_ms: deadline_ms,
     };
     server.serializeAttachment(attachment);
+    await this.schedule_handshake_alarm(deadline_ms);
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async alarm(): Promise<void> {
+    const now = Date.now();
+    let next_deadline: number | null = null;
+    for (const ws of this.state.getWebSockets()) {
+      if (!is_socket_open(ws)) continue;
+      const att = ws.deserializeAttachment() as SocketAttachment | null;
+      if (!att) {
+        close_quietly(ws, CLOSE_AUTH, "missing-attachment");
+        continue;
+      }
+      if (att.phase === "ready") continue;
+      const deadline_ms = att.handshake_deadline_ms ?? 0;
+      if (deadline_ms <= now) {
+        close_quietly(ws, CLOSE_AUTH, "handshake-timeout");
+      } else if (next_deadline === null || deadline_ms < next_deadline) {
+        next_deadline = deadline_ms;
+      }
+    }
+    if (next_deadline !== null) {
+      await this.state.storage.setAlarm(next_deadline);
+    }
   }
 
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
@@ -142,6 +200,10 @@ export class MachineRoom implements DurableObject {
         close_quietly(ws, CLOSE_POLICY, "unexpected-hello");
         return;
       }
+      if (att.handshake_deadline_ms !== undefined && Date.now() >= att.handshake_deadline_ms) {
+        close_quietly(ws, CLOSE_AUTH, "handshake-timeout");
+        return;
+      }
       const admitted = await Effect.runPromise(
         Effect.either(
           admit_ticket(this.core_cfg, {
@@ -151,6 +213,7 @@ export class MachineRoom implements DurableObject {
           }),
         ),
       );
+      if (!is_socket_open(ws)) return;
       if (admitted._tag === "Left") {
         const code = Match.value(admitted.left.status).pipe(
           Match.when(429, () => CLOSE_QUOTA),
@@ -161,6 +224,7 @@ export class MachineRoom implements DurableObject {
         return;
       }
       const nonce = random_nonce();
+      const deadline_ms = Date.now() + HANDSHAKE_TIMEOUT_MS;
       const next: SocketAttachment = {
         ...att,
         phase: "challenge",
@@ -168,9 +232,11 @@ export class MachineRoom implements DurableObject {
         cnf_pub_x: admitted.right.cnf_pub_x,
         quota_remaining_bytes: admitted.right.quota_remaining_bytes,
         nonce,
+        handshake_deadline_ms: deadline_ms,
       };
       ws.serializeAttachment(next);
-      send_json(ws, { v: 1, t: "challenge", nonce, timeout_ms: 15_000 });
+      await this.schedule_handshake_alarm(deadline_ms);
+      send_json(ws, { v: 1, t: "challenge", nonce, timeout_ms: HANDSHAKE_TIMEOUT_MS });
       return;
     }
 
@@ -178,9 +244,14 @@ export class MachineRoom implements DurableObject {
       close_quietly(ws, CLOSE_POLICY, "unexpected-authenticate");
       return;
     }
+    if (att.handshake_deadline_ms !== undefined && Date.now() >= att.handshake_deadline_ms) {
+      close_quietly(ws, CLOSE_AUTH, "handshake-timeout");
+      return;
+    }
     const verified = await Effect.runPromise(
       Effect.either(verify_ed25519(att.cnf_pub_x, msg.sig, pop_message(att.account_id, att.machine_id, att.nonce))),
     );
+    if (!is_socket_open(ws)) return;
     if (verified._tag === "Left" || !verified.right) {
       close_quietly(ws, CLOSE_AUTH, "bad-signature");
       return;
@@ -193,6 +264,10 @@ export class MachineRoom implements DurableObject {
           close_quietly(other, CLOSE_REPLACED, "forge-replaced");
         }
       }
+    }
+    if (this.count_authenticated(ws) >= MAX_CLIENTS + 1) {
+      close_quietly(ws, 1013, "room-full");
+      return;
     }
     const ready: SocketAttachment = {
       conn_id: att.conn_id,
@@ -290,7 +365,7 @@ export class MachineRoom implements DurableObject {
   private cleanup_socket(ws: WebSocket): void {
     const att = ws.deserializeAttachment() as SocketAttachment | null;
     this.flush_usage_background();
-    if (!att) return;
+    if (!att || att.phase !== "ready") return;
     if (att.role === "forge") {
       this.channel_owners.clear();
       this.broadcast_presence(false);
@@ -307,6 +382,23 @@ export class MachineRoom implements DurableObject {
         }
       }
     }
+  }
+
+  private async schedule_handshake_alarm(deadline_ms: number): Promise<void> {
+    const current_alarm = await this.state.storage.getAlarm();
+    if (current_alarm === null || deadline_ms < current_alarm) {
+      await this.state.storage.setAlarm(deadline_ms);
+    }
+  }
+
+  private count_authenticated(exclude?: WebSocket): number {
+    let count = 0;
+    for (const ws of this.state.getWebSockets()) {
+      if (ws === exclude || !is_socket_open(ws)) continue;
+      const att = ws.deserializeAttachment() as SocketAttachment | null;
+      if (att?.phase === "ready") count += 1;
+    }
+    return count;
   }
 
   private find_forge(): WebSocket | null {
