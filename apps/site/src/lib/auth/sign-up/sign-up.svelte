@@ -113,6 +113,7 @@
           Effect.sync(() => {
             creation = Creation.Waiting();
             code = EmailCode.Rejected();
+            code_input = "";
           }).pipe(Effect.andThen(select_field("signup-code"))),
         UsernameTaken: () =>
           Effect.sync(() => {
