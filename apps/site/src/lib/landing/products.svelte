@@ -31,7 +31,7 @@
     display: block;
     padding-block: 0.5625rem;
     text-box: trim-both cap alphabetic;
-    color: var(--ink);
+    color: var(--secondary);
     font-size: 1.5rem;
     font-weight: 500;
     line-height: 1.4;
@@ -39,6 +39,17 @@
   }
 
   .product:hover {color: var(--link);}
+
+  @supports (background-clip: text) {
+    @media (forced-colors: none) {
+      .product:hover {
+        background: var(--sky-link-gradient);
+        background-clip: text;
+        color: transparent;
+      }
+    }
+  }
+
   .product:focus-visible {outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px;}
 
   @media (max-width: 850px) and (min-height: 501px), (max-width: 600px) {
