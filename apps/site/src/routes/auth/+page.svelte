@@ -181,6 +181,36 @@
       observer.disconnect();
     };
   });
+  let previous_on_email: boolean | undefined;
+
+  $effect(() => {
+    const current = on_email;
+    if (previous_on_email === undefined) {
+      previous_on_email = current;
+      return;
+    }
+    if (previous_on_email === current) return;
+    previous_on_email = current;
+
+    const target_page = current ? email_page : code_page;
+    if (target_page === undefined) return;
+
+    let cancelled = false;
+    const frame = requestAnimationFrame(() => {
+      if (cancelled) return;
+      const target = current
+        ? target_page.querySelector<HTMLElement>("#signin-email")
+        : (target_page.querySelector<HTMLElement>("h1[tabindex='-1']") ??
+          target_page.querySelector<HTMLElement>("#signin-code") ??
+          target_page.querySelector<HTMLElement>("button, input"));
+      target?.focus();
+    });
+
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+    };
+  });
 </script>
 
 <AuthCard padded={false}>
@@ -192,6 +222,7 @@
             >
             <section class="page" data-page-id="1" inert={!on_email} bind:this={email_page}>
             <form class="fields" method="dialog" novalidate onsubmit={yield* submit_email}>
+              <Heading title="Sign in to Artisan" visually_hidden />
               <Field
                 id="signin-email"
                 label="Email"
@@ -200,7 +231,7 @@
                 required
                 autocomplete="email"
                 aria-invalid={tone === "error"}
-                aria-describedby="signin-feedback"
+                aria-describedby={tone === "none" ? undefined : "signin-feedback"}
                 {busy}
                 bind:value
                 oninput={on_edit}
@@ -211,12 +242,13 @@
               <div class="providers">
                 {#each providers as provider (provider.id)}
                   {@const provider_feedback = provider_feedback_of(view, provider.id)}
+                  {@const provider_tone = tone_of(provider_feedback)}
                   <div class="slot">
                     <button
                       type="button"
                       class="provider secondary-button"
                       aria-label={`Continue with ${provider.name}`}
-                      aria-describedby={`${provider.id}-feedback`}
+                      aria-describedby={provider_tone === "none" ? undefined : `${provider.id}-feedback`}
                       disabled={busy}
                       onclick={yield* choose(provider.id)}
                     >
@@ -255,6 +287,7 @@
                   text={recovery
                     ? "Enter one of your saved recovery codes."
                     : "Enter the 6-digit code from your authenticator app."}
+                  focusable
                 />
               </div>
               <Field
@@ -265,7 +298,7 @@
                 inputmode={recovery ? "text" : "numeric"}
                 autocomplete={recovery ? "off" : "one-time-code"}
                 aria-invalid={code_tone === "error"}
-                aria-describedby="signin-code-feedback"
+                aria-describedby={code_tone === "none" ? undefined : "signin-code-feedback"}
                 {busy}
                 bind:value={code}
                 oninput={on_edit}

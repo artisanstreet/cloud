@@ -5,14 +5,27 @@
     title,
     text,
     working = false,
+    visually_hidden = false,
+    focusable = false,
     leading,
-  }: { title: string; text?: string | Snippet; working?: boolean; leading?: Snippet } = $props();
+  }: {
+    title: string;
+    text?: string | Snippet;
+    working?: boolean;
+    visually_hidden?: boolean;
+    focusable?: boolean;
+    leading?: Snippet;
+  } = $props();
 </script>
 
-<div class="heading">
+<div class="heading" class:visually-hidden={visually_hidden}>
   {@render leading?.()}
   <div class="words">
-    <h1 data-working={working}>{title}</h1>
+    {#if focusable}
+      <h1 data-working={working} tabindex="-1">{title}</h1>
+    {:else}
+      <h1 data-working={working}>{title}</h1>
+    {/if}
     {#if text}
       <p>
         {#if typeof text === "string"}
@@ -30,6 +43,18 @@
     display: flex;
     align-items: center;
     gap: var(--sp-3);
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
   }
 
   .words {
