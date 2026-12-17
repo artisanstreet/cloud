@@ -5,6 +5,7 @@ import {
   enroll_machine,
   machine_headers,
   new_machine_keys,
+  relay_internal,
   setup_rig,
   signup,
   type MachineKeys,
@@ -34,6 +35,7 @@ describe("relay opaque tickets and monthly quotas", () => {
     expect(ticket.startsWith("rtk_")).toBe(true);
 
     const admit1 = await api(rig.app, "POST", "/internal/relay/admit", {
+      headers: relay_internal,
       body: { ticket, accountId: acct.account_id, machineId: machine_id },
     });
     expect(admit1.status).toBe(200);
@@ -42,11 +44,13 @@ describe("relay opaque tickets and monthly quotas", () => {
     expect(admitted.cnf_pub_x).toBe(client_keys.public_x);
 
     const admit2 = await api(rig.app, "POST", "/internal/relay/admit", {
+      headers: relay_internal,
       body: { ticket, accountId: acct.account_id, machineId: machine_id },
     });
     expect(admit2.status).toBe(401);
 
     const usage = await api(rig.app, "POST", "/internal/relay/usage", {
+      headers: relay_internal,
       body: { accountId: acct.account_id, deltaBytes: q0.bytes_limit },
     });
     expect(usage.status).toBe(200);
@@ -75,6 +79,7 @@ describe("relay opaque tickets and monthly quotas", () => {
     expect((await ask_peer(rig, forge, client_keys.public_x)).status).toBe(403);
 
     const admitted = await api(rig.app, "POST", "/internal/relay/admit", {
+      headers: relay_internal,
       body: { ticket, accountId: acct.account_id, machineId: forge.machine_id },
     });
     expect(admitted.status).toBe(200);
@@ -104,6 +109,7 @@ describe("relay serving tickets", () => {
 
     const { ticket } = own.json as { ticket: string };
     const admitted = await api(rig.app, "POST", "/internal/relay/admit", {
+      headers: relay_internal,
       body: { ticket, accountId: acct.account_id, machineId: desktop.machine_id },
     });
     expect(admitted.status).toBe(200);
@@ -128,6 +134,7 @@ describe("machine to machine dialing", () => {
     expect(issued.status).toBe(200);
     const { ticket } = issued.json as { ticket: string };
     const admitted = await api(rig.app, "POST", "/internal/relay/admit", {
+      headers: relay_internal,
       body: { ticket, accountId: acct.account_id, machineId: mini.machine_id },
     });
     expect(admitted.status).toBe(200);
@@ -162,6 +169,86 @@ describe("machine to machine dialing", () => {
     const listed = await ask_machines(rig, theirs);
     const ids = (listed.json as { machines: { id: string }[] }).machines.map((machine) => machine.id);
     expect(ids).toEqual([theirs.machine_id]);
+  });
+});
+
+describe("internal relay token fail-closed auth", () => {
+  it("returns 404 without mutating state when RELAY_INTERNAL_TOKEN is unset or whitespace-only", async () => {
+    for (const token_value of [undefined, "", "   \t\n  "]) {
+      const rig = await setup_rig({ vars: { RELAY_INTERNAL_TOKEN: token_value } });
+      const acct = await signup(rig, "failclosed@example.invalid");
+      const { machine_id } = await enroll_machine(rig, { cookie: acct.cookie }, "desktop");
+      const client_keys = await new_machine_keys();
+
+      const issued = await api(rig.app, "POST", "/v1/relay/ticket", {
+        headers: bearer(acct.token),
+        body: { machineId: machine_id, cnfPubX: client_keys.public_x },
+      });
+      expect(issued.status).toBe(200);
+      const { ticket } = issued.json as { ticket: string };
+
+      const admit_no_hdr = await api(rig.app, "POST", "/internal/relay/admit", {
+        body: { ticket, accountId: acct.account_id, machineId: machine_id },
+      });
+      expect(admit_no_hdr.status).toBe(404);
+
+      const admit_empty_hdr = await api(rig.app, "POST", "/internal/relay/admit", {
+        headers: { "x-relay-internal-token": "" },
+        body: { ticket, accountId: acct.account_id, machineId: machine_id },
+      });
+      expect(admit_empty_hdr.status).toBe(404);
+
+      const usage_no_hdr = await api(rig.app, "POST", "/internal/relay/usage", {
+        body: { accountId: acct.account_id, deltaBytes: 12345 },
+      });
+      expect(usage_no_hdr.status).toBe(404);
+
+      const quota = await api(rig.app, "GET", "/v1/relay/quota", { headers: bearer(acct.token) });
+      expect(quota.status).toBe(200);
+      expect((quota.json as { bytes_used: number }).bytes_used).toBe(0);
+    }
+  });
+
+  it("returns 404 when x-relay-internal-token header is missing or mismatched", async () => {
+    const rig = await setup_rig({ vars: { RELAY_INTERNAL_TOKEN: "expected-secret-token" } });
+    const acct = await signup(rig, "mismatch@example.invalid");
+    const { machine_id } = await enroll_machine(rig, { cookie: acct.cookie }, "desktop");
+    const client_keys = await new_machine_keys();
+
+    const issued = await api(rig.app, "POST", "/v1/relay/ticket", {
+      headers: bearer(acct.token),
+      body: { machineId: machine_id, cnfPubX: client_keys.public_x },
+    });
+    expect(issued.status).toBe(200);
+    const { ticket } = issued.json as { ticket: string };
+
+    const admit_missing = await api(rig.app, "POST", "/internal/relay/admit", {
+      body: { ticket, accountId: acct.account_id, machineId: machine_id },
+    });
+    expect(admit_missing.status).toBe(404);
+
+    const admit_wrong = await api(rig.app, "POST", "/internal/relay/admit", {
+      headers: { "x-relay-internal-token": "wrong-token" },
+      body: { ticket, accountId: acct.account_id, machineId: machine_id },
+    });
+    expect(admit_wrong.status).toBe(404);
+
+    const usage_wrong = await api(rig.app, "POST", "/internal/relay/usage", {
+      headers: { "x-relay-internal-token": "wrong-token" },
+      body: { accountId: acct.account_id, deltaBytes: 12345 },
+    });
+    expect(usage_wrong.status).toBe(404);
+
+    const quota = await api(rig.app, "GET", "/v1/relay/quota", { headers: bearer(acct.token) });
+    expect(quota.status).toBe(200);
+    expect((quota.json as { bytes_used: number }).bytes_used).toBe(0);
+
+    // Ticket was not consumed by rejected requests and can still be admitted with the valid token.
+    const admit_ok = await api(rig.app, "POST", "/internal/relay/admit", {
+      headers: { "x-relay-internal-token": "expected-secret-token" },
+      body: { ticket, accountId: acct.account_id, machineId: machine_id },
+    });
+    expect(admit_ok.status).toBe(200);
   });
 });
 

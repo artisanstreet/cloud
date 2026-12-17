@@ -117,6 +117,10 @@ export function config_from_env(
   if (core_env === "production" && mailer === "log") {
     throw new Error("MAIL_PROVIDER=log is refused in production");
   }
+  const relay_internal_token = trim_or_null(env.RELAY_INTERNAL_TOKEN) ?? undefined;
+  if (core_env === "production" && !relay_internal_token) {
+    throw new Error("RELAY_INTERNAL_TOKEN is required in production");
+  }
   const public_base_url = env.CORE_PUBLIC_BASE_URL ?? "http://127.0.0.1:8787";
   const raw_site = trim_or_null(env.SITE_PUBLIC_BASE_URL);
   const raw_auth = trim_or_null(env.AUTH_PUBLIC_BASE_URL) ?? raw_site;
@@ -158,7 +162,7 @@ export function config_from_env(
     dashboard_public_base_url,
     editor_public_base_url: parsed_editor,
     relay_origin: parsed_relay,
-    relay_internal_token: trim_or_null(env.RELAY_INTERNAL_TOKEN) ?? undefined,
+    relay_internal_token,
     allowed_browser_origins,
     session_cookie_domain: parse_cookie_domain(trim_or_null(env.SESSION_COOKIE_DOMAIN), [
       auth_public_base_url,

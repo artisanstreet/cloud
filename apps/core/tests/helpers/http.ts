@@ -51,6 +51,7 @@ export async function setup_rig(opts: {
     CORE_JWT_ISSUER: "http://test.invalid",
     CORE_MASTER_KEY: MASTER_KEY,
     MAIL_PROVIDER: "log",
+    RELAY_INTERNAL_TOKEN: "test-relay-internal-token",
     ...opts.vars };
   const ctx: RequestContext = {
     db: db as unknown as Db,
@@ -145,6 +146,7 @@ export async function api(
 
 export const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
 export const admin = { "x-admin-token": "test-admin-token" };
+export const relay_internal = { "x-relay-internal-token": "test-relay-internal-token" };
 
 export interface Account {
   account_id: string;

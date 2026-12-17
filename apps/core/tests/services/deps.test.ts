@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { config_from_env, parse_cookie_domain } from "../../src/services/deps.ts";
 
+const MASTER_KEY = "QkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI";
+
 describe("parse_cookie_domain", () => {
   const sites = ["https://auth.artisan.st", "https://dashboard.artisan.st"];
 
@@ -22,9 +24,8 @@ describe("parse_cookie_domain", () => {
 });
 
 describe("passkey relying party", () => {
-  const master_key = "QkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI";
   const relying_party = (env: Record<string, string>) =>
-    config_from_env({ CORE_ENV: "test", CORE_MASTER_KEY: master_key, ...env }).relying_party;
+    config_from_env({ CORE_ENV: "test", CORE_MASTER_KEY: MASTER_KEY, ...env }).relying_party;
 
   it("follows the public site, and falls back to localhost when the site has no domain", () => {
     expect(
@@ -34,7 +35,9 @@ describe("passkey relying party", () => {
       relying_party({
         CORE_ENV: "production",
         CORE_PUBLIC_BASE_URL: "https://api.artisan.st",
-        MAIL_PROVIDER: "cloudflare" }),
+        RELAY_INTERNAL_TOKEN: "relay-secret",
+        MAIL_PROVIDER: "cloudflare",
+      }),
     ).toEqual({ id: "artisan.st", origins: ["https://artisan.st"] });
     expect(relying_party({})).toEqual({ id: "localhost", origins: ["https://localhost"] });
     expect(relying_party({ SITE_PUBLIC_BASE_URL: "http://127.0.0.1:5101" }).id).toBe("localhost");
@@ -45,5 +48,25 @@ describe("passkey relying party", () => {
       relying_party({ CORE_PASSKEY_RP_ID: "artisan.st", CORE_PASSKEY_ORIGINS: "https://artisan.st,https://notartisan.st" }),
     ).toThrow(/does not cover https:\/\/notartisan\.st/);
     expect(() => relying_party({ CORE_PASSKEY_RP_ID: "https://artisan.st" })).toThrow(/bare domain/);
+  });
+});
+
+describe("config_from_env", () => {
+  const prod_base = {
+    CORE_ENV: "production",
+    CORE_PUBLIC_BASE_URL: "https://api.artisan.st",
+    CORE_MASTER_KEY: MASTER_KEY,
+    MAIL_PROVIDER: "cloudflare",
+  };
+
+  it("refuses unset, empty, or whitespace-only RELAY_INTERNAL_TOKEN in production", () => {
+    expect(() => config_from_env(prod_base)).toThrow(/RELAY_INTERNAL_TOKEN/);
+    expect(() => config_from_env({ ...prod_base, RELAY_INTERNAL_TOKEN: "" })).toThrow(/RELAY_INTERNAL_TOKEN/);
+    expect(() => config_from_env({ ...prod_base, RELAY_INTERNAL_TOKEN: "   \t\n " })).toThrow(/RELAY_INTERNAL_TOKEN/);
+  });
+
+  it("accepts and trims a non-empty RELAY_INTERNAL_TOKEN in production", () => {
+    const cfg = config_from_env({ ...prod_base, RELAY_INTERNAL_TOKEN: "  prod-relay-secret  " });
+    expect(cfg.relay_internal_token).toBe("prod-relay-secret");
   });
 });

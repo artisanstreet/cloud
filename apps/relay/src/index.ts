@@ -74,12 +74,10 @@ export default {
     }
 
     if (request.method === "DELETE" && parts.length === 4 && parts[0] === "internal" && parts[1] === "kick") {
-      const expected = env.RELAY_INTERNAL_TOKEN;
-      if (expected) {
-        const actual = request.headers.get("x-relay-internal-token") ?? "";
-        if (!constant_time_equal(actual, expected)) {
-          return Response.json({ error: "not found" }, { status: 404 });
-        }
+      const expected = (env.RELAY_INTERNAL_TOKEN ?? "").trim();
+      const actual = request.headers.get("x-relay-internal-token") ?? "";
+      if (!expected || !constant_time_equal(actual, expected)) {
+        return Response.json({ error: "not found" }, { status: 404 });
       }
       const account = parts[2] ?? "";
       const machine = parts[3] ?? "";
