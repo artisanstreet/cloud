@@ -28,15 +28,6 @@ export type FinalizeFailure =
   | FinalizeMissingSecret
   | FinalizeTotpRequired;
 
-export const second_factor = (use_recovery: boolean, input: string): SecondFactor => {
-  const code = input.trim();
-  return Match.value({ code, use_recovery }).pipe(
-    Match.when({ code: "" }, () => SecondFactor.None()),
-    Match.when({ use_recovery: true }, () => SecondFactor.Recovery({ code })),
-    Match.orElse(() => SecondFactor.Totp({ code })),
-  );
-};
-
 export const finalize_payload = (
   login: LoginState,
   factor: SecondFactor,

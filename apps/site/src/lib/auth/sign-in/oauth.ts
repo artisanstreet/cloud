@@ -7,6 +7,7 @@ import {
   type OauthFlowRef,
   type OauthStartResp,
 } from "@artisanstreet/core-client";
+import type { FinishProblem } from "./flow.ts";
 
 export type Provider = typeof OauthProvider.Type;
 
@@ -209,7 +210,12 @@ export const leave_for = (destination: string) =>
 
 export type Callback = Data.TaggedEnum<{
   Working: {};
-  SecondFactor: { readonly pending: PendingFlow; readonly error: Option.Option<string>; readonly verifying: boolean };
+  SecondFactor: {
+    readonly pending: PendingFlow;
+    readonly phone: boolean;
+    readonly problem: Option.Option<FinishProblem>;
+    readonly verifying: boolean;
+  };
   Signup: {
     readonly pending: PendingFlow;
     readonly profile: Profile;

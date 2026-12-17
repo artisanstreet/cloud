@@ -4,6 +4,7 @@ import { ClientRuntime } from "svelte-effect-runtime";
 import { CoreApi } from "@artisanstreet/core-client";
 import { active_account } from "./lib/account/active.ts";
 import { HandoffChannel } from "./lib/auth/sign-in/handoff.ts";
+import { Accounts } from "./lib/auth/sign-up/accounts.ts";
 
 const request_account = Effect.gen(function* () {
   const dashboard = yield* Effect.sync(() => globalThis.location.pathname.startsWith("/dashboard"));
@@ -22,6 +23,7 @@ export const init = () => {
         request_account,
       ),
       HandoffChannel.layer,
+      import.meta.env.DEV ? Accounts.simulated : Accounts.unavailable,
     ),
   );
 };
