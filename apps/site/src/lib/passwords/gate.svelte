@@ -13,6 +13,9 @@
   import Button from "./ui/button.svelte"
   import Field from "./ui/field.svelte"
   import Row from "./ui/row.svelte"
+  import wordmark_raw from "../assets/wordmark.svg?raw"
+
+  const wordmark = wordmark_raw.replace('role="img" aria-label="Artisan"', 'aria-hidden="true" focusable="false"')
 
   let { desk }: { desk: Desk } = $props()
   type Step = "start" | "create" | "pair" | "recover" | "backup"
@@ -99,7 +102,7 @@
 <main class="gate" aria-busy={desk.busy}>
   <Outline responsive radius={20} />
   <div class="brand">
-    <div class="controls"><span class="wordmark" aria-hidden="true"></span><h1>Artisan Passwords</h1></div>
+    <div class="controls"><span class="wordmark" aria-hidden="true">{@html wordmark}</span><h1>Artisan Passwords</h1></div>
     <Button icon={desk.dark ? "sun" : "moon"} tone="quiet" aria-label={desk.dark ? "Light mode" : "Dark mode"} onclick={yield* desk.theme} />
   </div>
   {#if !desk.ready}
@@ -227,6 +230,8 @@
   .gate { display: flex; flex-direction: column; gap: 16px; width: min(560px, 100% - 32px); padding: 20px; margin-block: 16px; border-radius: 20px; background: var(--bg); box-shadow: var(--overlay); position: relative; overflow-wrap: anywhere; }
   .brand { display: flex; align-items: center; justify-content: space-between; padding: 4px; }
   .brand .controls { gap: 12px; }
+  .wordmark { width: 22px; height: 36px; display: inline-flex; flex: none; }
+  .wordmark :global(svg) { width: 100%; height: 100%; display: block; }
   @media (max-width: 420px) {
     .gate { padding: 14px; width: calc(100% - 16px); }
     .brand h1 { font-size: 20px; }

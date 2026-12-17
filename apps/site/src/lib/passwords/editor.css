@@ -5,6 +5,8 @@
   --raised: oklch(.985 .002 247.839);
   --tint: var(--gray-900);
   --hover-fill: color-mix(in oklch, var(--ink) 6%, transparent);
+  --control-border: oklch(0.58 0.022 264);
+  --control-border-strong: oklch(0.48 0.022 264);
   --shadow: 1;
   --rest: 0 .5px 1px oklch(from var(--tint) l c h / calc(.06 * var(--shadow))),
     0 1px 2px oklch(from var(--tint) l c h / calc(.05 * var(--shadow))),
@@ -34,6 +36,8 @@
   --raised: oklch(.21 0 0);
   --rule-shade: oklch(0 0 0 / .55);
   --rule-light: oklch(1 0 0 / .07);
+  --control-border: oklch(0.56 0 0);
+  --control-border-strong: oklch(0.64 0 0);
   --shadow: 2;
   --tint: oklch(.1 .03 265);
   --overlay: 0 1px 2px oklch(from var(--tint) l c h / .12), 0 4px 8px oklch(from var(--tint) l c h / .12),
@@ -60,8 +64,8 @@
 .passwords .check { display: flex; align-items: center; gap: 8px; }
 .passwords .check input { accent-color: var(--link); width: 16px; height: 16px; margin: 0; }
 .passwords input[type=file] { max-width: 100%; font: inherit; }
-.passwords input[type=file]::file-selector-button { background: var(--bg); color: var(--ink); border: 1px solid var(--rule-shade); height: 36px; padding-inline: 14px; margin-right: 12px; border-radius: 6px; font: 500 14px/14px var(--font-sans); cursor: pointer; }
-.passwords .wordmark { width: 22px; height: 36px; background: currentColor; mask: url("../assets/wordmark.svg") center / contain no-repeat; flex: none; }
+.passwords input[type=file]::file-selector-button { background: var(--bg); color: var(--ink); border: 1px solid var(--control-border); height: 36px; padding-inline: 14px; margin-right: 12px; border-radius: 6px; font: 500 14px/14px var(--font-sans); cursor: pointer; }
+.passwords input[type=file]::file-selector-button:hover { border-color: var(--control-border-strong); }
 .passwords .notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; }
 @media (max-width: 720px) {
   .passwords .form { padding-inline: 14px; }
