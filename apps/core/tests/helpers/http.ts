@@ -50,7 +50,7 @@ export async function setup_rig(opts: {
     CORE_JWT_ISSUER: "http://test.invalid",
     CORE_MASTER_KEY: MASTER_KEY,
     MAIL_PROVIDER: "log",
-    ...(opts.vars ?? {}) };
+    ...opts.vars };
   const ctx: RequestContext = {
     db: db as unknown as Db,
     env: { vars, admin_token: "test-admin-token" },
@@ -122,7 +122,7 @@ export async function api(
   path: string,
   opts: { headers?: Record<string, string>; body?: unknown; raw_body?: string } = {},
 ): Promise<ApiResponse> {
-  const headers: Record<string, string> = { ...(opts.headers ?? {}) };
+  const headers: Record<string, string> = { ...opts.headers };
   let body: BodyInit | undefined;
   if (opts.raw_body !== undefined) {
     body = opts.raw_body;

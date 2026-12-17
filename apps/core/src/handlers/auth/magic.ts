@@ -1,7 +1,6 @@
 import { Effect } from "effect";
 import * as HttpRouter from "@effect/platform/HttpRouter";
 import { register_route } from "../../http/register.ts";
-import * as HttpServerResponse from "@effect/platform/HttpServerResponse";
 import * as HttpServerRequest from "@effect/platform/HttpServerRequest";
 import * as C from "../../contracts/v1.ts";
 import { R } from "../../contracts/registry.ts";

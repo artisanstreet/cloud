@@ -4,7 +4,6 @@ import { FetchHttpClient } from "@effect/platform";
 import { AppConfigTag, config_from_env } from "../../src/services/deps.ts";
 import { MailLive, MailTag, mail_cloudflare_live, type SendEmailBinding } from "../../src/services/mail.ts";
 import { make_service_layers } from "../../src/http/context.ts";
-import { load_master_key } from "../../src/crypto.ts";
 import { CoreError } from "../../src/errors.ts";
 
 const MASTER_KEY = "QkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI";
