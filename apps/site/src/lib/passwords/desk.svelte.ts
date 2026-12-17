@@ -1,4 +1,4 @@
-import { Effect, Option } from "effect";
+import { Effect, Option, Queue } from "effect";
 import {
   Crypto,
   Invalid,
@@ -108,6 +108,7 @@ export class Desk {
   last_input = Date.now();
   last_sync = 0;
   retained = 0;
+  suggestions_changed = $state(0);
   notice_until = 0;
   generation = 0;
   started = 0;
@@ -345,6 +346,58 @@ export class Desk {
         this.last_input = Math.max(this.last_input, time);
       },
     );
+
+  observe_suggestions = Effect.gen({ self: this }, function* () {
+    const service = this.platform.suggestions;
+    if (!service) return;
+    const changes = yield* Queue.sliding<void>(1);
+    let dirty = false;
+    yield* Effect.acquireRelease(
+      Effect.sync(() =>
+        service.observe((changed) => {
+          dirty ||= changed;
+          Queue.offerUnsafe(changes, undefined);
+        }),
+      ),
+      (dispose) => Effect.sync(dispose),
+    );
+    while (true) {
+      yield* Queue.take(changes);
+      while (this.busy || this.page._tag === "Form") yield* Effect.sleep(50);
+      if (dirty) {
+        dirty = false;
+        yield* this.reload.pipe(
+          Effect.catch(() =>
+            Effect.sync(() => {
+              this.error = "Lock and unlock Passwords to load the latest changes.";
+            }),
+          ),
+        );
+      }
+      this.suggestions_changed++;
+    }
+  }).pipe(Effect.scoped);
+
+  reload = Effect.gen({ self: this }, function* () {
+    const session = this.current;
+    const before = this.saved;
+    if (!session || !before) return;
+    const latest = yield* read;
+    if (this.current !== session || before !== this.saved) return;
+    if (
+      !latest ||
+      latest.lock.owner !== before.lock.owner ||
+      latest.lock.salt !== before.lock.salt
+    ) {
+      this.lock();
+      return;
+    }
+    if (latest.version === before.version) return;
+    const next = yield* restore(session.user, latest);
+    if (this.current !== session || before !== this.saved) return;
+    this.saved = latest;
+    this.current = { ...next, status: session.status };
+  });
 
   retain = Effect.gen({ self: this }, function* () {
     const current = this.current;

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Artisan Passwords",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Save passwords and passkeys, generate verification codes and fill the login you choose on the active website.",
   "minimum_chrome_version": "133",
   "icons": {
@@ -28,6 +28,8 @@
   },
   "permissions": ["activeTab", "scripting", "storage", "alarms", "webAuthenticationProxy"],
   "host_permissions": ["https://api.artisan.st/*"],
+  "optional_host_permissions": ["https://*/*"],
+  "optional_permissions": ["notifications"],
   "content_security_policy": {
     "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src https://api.artisan.st; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
   },

@@ -3,7 +3,7 @@ import { Crypto, Unavailable } from "@artisanstreet/passwords";
 import type { Memory } from "../../../site/src/lib/passwords/platform.ts";
 
 export const slot = "unlocked";
-const volatile = Schema.Struct({
+export const volatile = Schema.Struct({
   salt: Schema.String,
   time: Schema.Number,
   until: Schema.Number,
