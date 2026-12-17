@@ -28,7 +28,7 @@
 
 <div class="landing" class:dark>
   <header><Header {dark} {toggle_theme} /></header>
-  <main>
+  <main id="main-content" tabindex="-1">
     <div class="intro">
       <h1>Introducing<br />Artisan Editor</h1>
       <p>Our first flagship release makes it fast and easy to build with coding agents. Now available for beta testing.</p>

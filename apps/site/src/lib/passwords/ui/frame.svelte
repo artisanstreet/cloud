@@ -43,7 +43,7 @@
     <div class="title" bind:offsetWidth={lip}>{@render heading()}</div>
     <div class="controls">{@render actions()}</div>
   </div>
-  <div class="content" tabindex="-1" role="region" aria-label={caption}>
+  <div id="main-content" class="content" tabindex="-1" role="region" aria-label={caption}>
     <div class="page">{@render children()}</div>
   </div>
 </div>

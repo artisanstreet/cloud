@@ -27,7 +27,7 @@
   });
 </script>
 
-<main>
+<main id="main-content" tabindex="-1">
   <header class="head">
     <h1>Overview</h1>
     <p>Artisan Datagram Relay quota and machines enrolled in your account.</p>
@@ -133,6 +133,7 @@
     display: flex;
     flex-direction: column;
     gap: 20px;
+    min-width: 0;
   }
 
   .section {
@@ -140,13 +141,24 @@
     display: flex;
     flex-direction: column;
     gap: 14px;
+    min-width: 0;
+  }
+
+  .section code {
+    overflow-wrap: anywhere;
   }
 
   .row-head {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: flex-start;
-    gap: 16px;
+    gap: 12px 16px;
+  }
+
+  .row-head > div {
+    min-width: 0;
+    flex: 1 1 12rem;
   }
 
   .row-head h2 {
@@ -157,7 +169,9 @@
 
   .meter-row {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
+    gap: 4px 12px;
     font-size: 13px;
   }
 
@@ -203,9 +217,10 @@
 
   .machine-row {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
-    gap: 16px;
+    gap: 12px 16px;
     padding-top: 10px;
     border-top: 1px solid rgba(255, 255, 255, 0.08);
   }
@@ -214,10 +229,17 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
+    min-width: 0;
+    flex: 1 1 10rem;
+  }
+
+  .machine-meta strong {
+    overflow-wrap: anywhere;
   }
 
   .machine-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 10px;
   }
@@ -225,5 +247,18 @@
   .mono {
     font-family: var(--font-mono, monospace);
     font-size: 12px;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  @media (max-width: 720px) {
+    main {
+      min-height: 0;
+      padding: 20px 16px;
+    }
+
+    .section {
+      padding: 16px;
+    }
   }
 </style>
