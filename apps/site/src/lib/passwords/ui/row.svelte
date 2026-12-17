@@ -1,13 +1,16 @@
 <script lang="ts">
   import type { Snippet } from "svelte"
   import Icon from "./icon.svelte"
-  let { title, detail, icon, onclick, action, children }: {
+  let { title, detail, icon, onclick, action, children, expanded, controls, pressed }: {
     title: string
     detail?: string
     icon?: string
     onclick?: () => void
     action?: Snippet
     children?: Snippet
+    expanded?: boolean
+    controls?: string
+    pressed?: boolean
   } = $props()
 </script>
 
@@ -22,7 +25,14 @@
 
 <div class="row">
   {#if onclick}
-    <button type="button" class="summary" {onclick}>
+    <button
+      type="button"
+      class="summary"
+      aria-expanded={expanded}
+      aria-controls={controls}
+      aria-pressed={pressed}
+      {onclick}
+    >
       {@render content()}
       {#if !action}<Icon name="chevron-right" />{/if}
     </button>

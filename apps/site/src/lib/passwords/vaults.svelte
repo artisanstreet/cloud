@@ -4,6 +4,7 @@
   import { add_vault, remove_vault, trusted, type Session, type Local } from "@artisanstreet/passwords/session"
   import type { Desk } from "./desk.svelte.ts"
   import { Page } from "./navigation.ts"
+  import { focus_after } from "./focus.svelte.ts"
   import Button from "./ui/button.svelte"
   import Section from "./ui/section.svelte"
   import Row from "./ui/row.svelte"
@@ -12,6 +13,16 @@
   let { desk, session, creating = false }: { desk: Desk; session: Session; creating?: boolean } = $props()
   let name = $state("")
   let prompt = $state<"rename" | "remove" | null>(null)
+  const prompt_id = $props.id()
+  const cancel_prompt = () => {
+    const previous = prompt
+    prompt = null
+    if (previous) {
+      void focus_after(() =>
+        document.querySelector<HTMLElement>(`[data-vault-prompt="${prompt_id}:${previous}"] button.summary`),
+      )
+    }
+  }
   const vault = $derived(desk.vault)
   const owned = $derived(vault && owner_of(vault.packet.access) === session.user.profile.id)
   const invitations = $derived(session.vaults.filter(v => !trusted(session, v)))
@@ -87,14 +98,18 @@
   {#if vault && owned}
     <Section title={vault.vault.name}>
       <Row title="People & agents" detail="Manage vault members and agent access." onclick={() => desk.go(Page.Section({name:"People & agents"}))} />
-      <Row title="Rename vault" onclick={() => { prompt = "rename"; name = vault.vault.name }} />
-      <Row title="Delete vault" onclick={() => { prompt = "remove"; name = "" }} />
+      <div data-vault-prompt="{prompt_id}:rename">
+        <Row title="Rename vault" expanded={prompt === "rename"} controls={prompt_id} onclick={() => { prompt = prompt === "rename" ? null : "rename"; name = prompt ? vault.vault.name : "" }} />
+      </div>
+      <div data-vault-prompt="{prompt_id}:remove">
+        <Row title="Delete vault" expanded={prompt === "remove"} controls={prompt_id} onclick={() => { prompt = prompt === "remove" ? null : "remove"; name = "" }} />
+      </div>
       {#if prompt}
-        <div class="form">
+        <div id={prompt_id} class="form">
           {#if prompt === "remove"}<p class="note">This permanently deletes the vault and its contents for every member. Back it up before continuing.</p>{/if}
           <Field label={prompt === "rename" ? "Vault name" : "Type “" + vault.vault.name + "” to delete"}><input bind:value={name} maxlength="256" autocomplete="off" /></Field>
           <div class="actions">
-            <Button onclick={() => prompt = null}>Cancel</Button>
+            <Button onclick={cancel_prompt}>Cancel</Button>
             {#if prompt === "remove"}
               <Button tone="danger" disabled={desk.busy || name !== vault.vault.name} onclick={yield* remove(vault)}>Delete vault</Button>
             {:else}
