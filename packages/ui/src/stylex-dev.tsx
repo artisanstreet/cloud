@@ -1,3 +1,4 @@
+// eslint-disable-next-line typescript/triple-slash-reference
 /// <reference path="./stylex.d.ts" />
 import { useEffect } from "react";
 
