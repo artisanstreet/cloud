@@ -3,11 +3,11 @@ import { hkdf } from "@noble/hashes/hkdf.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import * as C from "../../contracts/editor/credentials.ts";
 import { base64url_decode, base64url_encode, decrypt_with_key, encrypt_with_key } from "../../crypto.ts";
-import { CoreError, bad_request, conflict, internal, unauthorized } from "../../errors.ts";
-import { AppConfigTag, DbTag, TxTag, db_run } from "../../services/deps.ts";
+import { bad_request, conflict, internal } from "../../errors.ts";
+import { AppConfigTag, DbTag, db_run } from "../../services/deps.ts";
 import type { MachinePrincipal } from "../../services/machines.ts";
 import { check_budget } from "../../services/ratelimit.ts";
-import active from "../../db/queries/editor/credentials/active.sql";
+import { authorized } from "./machine.ts";
 import entries from "../../db/queries/editor/credentials/list.sql";
 import current from "../../db/queries/editor/credentials/read.sql";
 import create from "../../db/queries/editor/credentials/create.sql";
@@ -19,17 +19,6 @@ type Write = typeof C.Write.Type;
 const changed = () => conflict("engine credential has changed");
 const invalid = () => bad_request("invalid engine credential");
 const unavailable = () => internal("engine credential unavailable");
-
-const authorized = <A>(principal: MachinePrincipal, operation: Effect.Effect<A, CoreError, DbTag>) =>
-  Effect.gen(function* () {
-    const tx = yield* TxTag;
-    return yield* tx.transaction(Effect.gen(function* () {
-      const { db } = yield* DbTag;
-      const machine = yield* db_run(() => active.run(db, principal));
-      if (!machine) return yield* Effect.fail(unauthorized());
-      return yield* operation;
-    }));
-  });
 
 const slot = (account_id: string, { engine, seat }: Read | Write) => ({
   account_id, engine, seat,

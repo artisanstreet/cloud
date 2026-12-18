@@ -42,6 +42,7 @@ export const read_raw_body = Effect.gen(function* () {
   const req = yield* HttpServerRequest.HttpServerRequest;
   const limit = Match.value(req.url).pipe(
     Match.whenOr("/v1/passwords/write", "/v1/passwords/transfer", () => 24 << 20),
+    Match.when("/v1/editor/settings/push", () => 12 << 20),
     Match.whenOr("/v1/passwords/exchange", "/v1/passwords/decide", () => 2 << 20),
     Match.orElse(() => max_body_bytes),
   );

@@ -97,6 +97,10 @@ Owner: Core. Coordinated via root; Relay/Rust contributors read
   single seat. A deletion retains only the revision and slot metadata.
   Account deletion cascades to all rows. Revocation blocks future access,
   without invalidating credentials already issued by an engine provider.
+- Account settings are stored once per account and every enrolled computer can
+  write them. Conditional writes settle concurrent edits and tombstones stop an
+  offline computer from restoring a removed setting. Core can decrypt them.
+  `editor_fleet` keeps the Editor's own preferences and supports 0.0.3.
 - `config_bundles` uniqueness is per account (a global content hash would
   collide across tenants). Publishing is insert-or-nothing + bounded retry
   (concurrency-safe without error-shape coupling); identical content dedups.
