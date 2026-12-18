@@ -80,22 +80,18 @@ Usage analytics is off until you turn it on, and you can turn it off at any
 time in Settings. When it is on, the Software sends events about how it is
 used:
 
-- which coding engine, model and run settings (such as effort) you use;
-- your settings, as the option chosen or whether a setting is set, never text
-  you typed, names, paths, addresses or URLs;
-- where in the interface you click, recorded as the kind of element and its
-  position, never the text it shows;
-- time spent in each part of the Software;
-- whether you write or speak your messages, as a count, never the audio or
-  text;
-- tokens used per run, engine and model;
-- performance measurements such as frame times and load times.
+- when you open or update the Editor and finish setting it up;
+- which coding engine, model and effort the runs you start use, how each run
+  ended, how long it took and how many tokens it used. Models that are not
+  published by a major provider are recorded only as "other";
+- which on/off settings you change, and whether you turned them on or off,
+  never text you typed, names, paths, addresses or URLs.
 
 Events carry a random identifier created on your device. It is not linked to
-your account and is replaced if you turn analytics off and on again. Events
-also carry coarse labels: your plan, how long you have had your account (in
-broad ranges), platform and version. The full list of events and their fields
-is published in the source code at [link to the event schema].
+your account and is replaced if you turn both usage analytics and crash
+reports off and on again. Events also carry the platform and version. The full
+list of events and their fields is published at
+[api.artisan.st/v1/openapi.json](https://api.artisan.st/v1/openapi.json).
 
 Legal basis: your consent. Withdrawing it stops collection immediately; it
 does not affect collection before you withdrew.
@@ -103,9 +99,11 @@ does not affect collection before you withdrew.
 ## Crash reports (only if you turn it on)
 
 Crash reports are off until you turn them on. A crash report contains the
-version, platform and the stack trace of the crash, with any text that could
-contain your content removed. It never contains memory dumps. Legal basis:
-your consent.
+version, platform, the same random identifier, the place in the Software's
+source code that crashed and the stack trace as program module names and
+offsets. It never contains the error message, logs or memory dumps. We also
+record that a previous run ended without closing normally. Legal basis: your
+consent.
 
 ## Email
 
@@ -122,7 +120,7 @@ We use these processors, under data processing agreements:
 | Cloudflare | Hosting, relay, storage | [region] |
 | [Database host] | Account database | [region] |
 | Resend | Sending email | [region] |
-| [Analytics provider] | Usage analytics and crash reports | [region] |
+| PostHog | Usage analytics and crash reports | EU (Frankfurt, Germany) |
 
 Where data is transferred outside the EEA we rely on the EU–US Data Privacy
 Framework or the European Commission's standard contractual clauses.
@@ -136,7 +134,7 @@ Framework or the European Commission's standard contractual clauses.
 | Machines | Until you remove the machine or delete your account |
 | Synced configuration | Until you replace or delete it, or delete your account |
 | Server logs | [30] days |
-| Usage analytics and crash reports | Raw events [90] days; aggregated statistics that identify no one are kept indefinitely |
+| Usage analytics and crash reports | Raw events for 1 year; aggregated statistics that identify no one are kept indefinitely |
 | Backups | Deleted data leaves backups within [period] |
 
 ## Your rights
