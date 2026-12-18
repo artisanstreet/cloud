@@ -12,6 +12,7 @@ import { make_service_layers } from "../../src/http/context.ts";
 import type { Db, R2Like } from "../../src/db.ts";
 import { DbTag } from "../../src/services/deps.ts";
 import { CoreError, internal } from "../../src/errors.ts";
+import type { TelemetrySink } from "../../src/services/telemetry.ts";
 import type { OauthClient } from "../../src/services/oauth.ts";
 
 const MASTER_KEY = "QkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI"; // 32x 0x42, TEST ONLY
@@ -39,6 +40,7 @@ export async function setup_rig(opts: {
   vars?: Record<string, string | undefined>;
   oauth?: OauthClient;
   r2?: R2Like;
+  telemetry_sink?: TelemetrySink;
 } = {}): Promise<TestRig> {
   const db = new PGlite();
   await db.exec(await read_file(file_url_to_path(new URL("../../db/schema.sql", import.meta.url).href), "utf8"));
@@ -83,7 +85,8 @@ export async function setup_rig(opts: {
         ) },
     mail_sink: (m) => void mail.push(m),
     now: () => now_ms,
-    oauth: opts.oauth };
+    oauth: opts.oauth,
+    telemetry_sink: opts.telemetry_sink };
   return {
     app: create_app(ctx),
     db,

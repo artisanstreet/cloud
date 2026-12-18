@@ -9407,6 +9407,459 @@
         }
       }
     },
+    "/v1/telemetry": {
+      "post": {
+        "summary": "Forward opted-in usage events and crash reports",
+        "tags": [
+          "telemetry"
+        ],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "accepted"
+                  ],
+                  "properties": {
+                    "accepted": {
+                      "type": "number"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "$defs": {
+                  "Int": {
+                    "type": "integer",
+                    "description": "an integer",
+                    "title": "int"
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "install_id",
+                  "version",
+                  "os",
+                  "arch",
+                  "events"
+                ],
+                "properties": {
+                  "install_id": {
+                    "type": "string",
+                    "description": "a string matching the pattern ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                  },
+                  "version": {
+                    "type": "string",
+                    "description": "a string matching the pattern ^\\d{1,5}\\.\\d{1,5}\\.\\d{1,5}(-[a-z0-9.]{1,20})?$",
+                    "pattern": "^\\d{1,5}\\.\\d{1,5}\\.\\d{1,5}(-[a-z0-9.]{1,20})?$"
+                  },
+                  "os": {
+                    "type": "string",
+                    "enum": [
+                      "windows",
+                      "macos",
+                      "linux",
+                      "ios",
+                      "web"
+                    ]
+                  },
+                  "arch": {
+                    "type": "string",
+                    "enum": [
+                      "x86_64",
+                      "aarch64",
+                      "wasm32"
+                    ]
+                  },
+                  "events": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "at",
+                        "event"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "a string matching the pattern ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                        },
+                        "at": {
+                          "type": "string"
+                        },
+                        "event": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "required": [
+                                "kind"
+                              ],
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "opened"
+                                  ]
+                                }
+                              },
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "required": [
+                                "kind",
+                                "from"
+                              ],
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "updated"
+                                  ]
+                                },
+                                "from": {
+                                  "type": "string",
+                                  "description": "a string matching the pattern ^\\d{1,5}\\.\\d{1,5}\\.\\d{1,5}(-[a-z0-9.]{1,20})?$",
+                                  "pattern": "^\\d{1,5}\\.\\d{1,5}\\.\\d{1,5}(-[a-z0-9.]{1,20})?$"
+                                }
+                              },
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "required": [
+                                "kind"
+                              ],
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "setup_finished"
+                                  ]
+                                }
+                              },
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "required": [
+                                "kind",
+                                "engine",
+                                "model",
+                                "new_thread"
+                              ],
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "run_started"
+                                  ]
+                                },
+                                "engine": {
+                                  "type": "string",
+                                  "enum": [
+                                    "claude",
+                                    "codex",
+                                    "opencode",
+                                    "antigravity"
+                                  ]
+                                },
+                                "model": {
+                                  "type": "string",
+                                  "description": "a string matching the pattern ^[a-z0-9][a-z0-9_.-]{0,63}$",
+                                  "pattern": "^[a-z0-9][a-z0-9_.-]{0,63}$"
+                                },
+                                "effort": {
+                                  "type": "string",
+                                  "description": "a string matching the pattern ^[a-z0-9][a-z0-9_.-]{0,63}$",
+                                  "pattern": "^[a-z0-9][a-z0-9_.-]{0,63}$"
+                                },
+                                "new_thread": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "required": [
+                                "kind",
+                                "engine",
+                                "model",
+                                "outcome",
+                                "seconds",
+                                "input_tokens",
+                                "output_tokens"
+                              ],
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "run_finished"
+                                  ]
+                                },
+                                "engine": {
+                                  "type": "string",
+                                  "enum": [
+                                    "claude",
+                                    "codex",
+                                    "opencode",
+                                    "antigravity"
+                                  ]
+                                },
+                                "model": {
+                                  "type": "string",
+                                  "description": "a string matching the pattern ^[a-z0-9][a-z0-9_.-]{0,63}$",
+                                  "pattern": "^[a-z0-9][a-z0-9_.-]{0,63}$"
+                                },
+                                "outcome": {
+                                  "type": "string",
+                                  "enum": [
+                                    "done",
+                                    "failed",
+                                    "cancelled",
+                                    "interrupted",
+                                    "refused"
+                                  ]
+                                },
+                                "seconds": {
+                                  "$ref": "#/$defs/Int",
+                                  "description": "a number between 0 and 9007199254740991",
+                                  "title": "between(0, 9007199254740991)",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                "input_tokens": {
+                                  "$ref": "#/$defs/Int",
+                                  "description": "a number between 0 and 9007199254740991",
+                                  "title": "between(0, 9007199254740991)",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                "output_tokens": {
+                                  "$ref": "#/$defs/Int",
+                                  "description": "a number between 0 and 9007199254740991",
+                                  "title": "between(0, 9007199254740991)",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "required": [
+                                "kind",
+                                "setting",
+                                "on"
+                              ],
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "setting_switched"
+                                  ]
+                                },
+                                "setting": {
+                                  "type": "string",
+                                  "description": "a string matching the pattern ^[a-z0-9][a-z0-9_.-]{0,63}$",
+                                  "pattern": "^[a-z0-9][a-z0-9_.-]{0,63}$"
+                                },
+                                "on": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "required": [
+                                "kind",
+                                "location",
+                                "version",
+                                "commit",
+                                "frames"
+                              ],
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "crashed"
+                                  ]
+                                },
+                                "location": {
+                                  "type": "string",
+                                  "description": "a string matching the pattern ^[A-Za-z0-9_.+/-]{1,200}:\\d{1,7}:\\d{1,5}$",
+                                  "pattern": "^[A-Za-z0-9_.+/-]{1,200}:\\d{1,7}:\\d{1,5}$"
+                                },
+                                "version": {
+                                  "type": "string",
+                                  "description": "a string matching the pattern ^\\d{1,5}\\.\\d{1,5}\\.\\d{1,5}(-[a-z0-9.]{1,20})?$",
+                                  "pattern": "^\\d{1,5}\\.\\d{1,5}\\.\\d{1,5}(-[a-z0-9.]{1,20})?$"
+                                },
+                                "commit": {
+                                  "type": "string",
+                                  "description": "a string matching the pattern ^([0-9a-f]{7,40}|unknown)$",
+                                  "pattern": "^([0-9a-f]{7,40}|unknown)$"
+                                },
+                                "frames": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "required": [
+                                      "module",
+                                      "offset"
+                                    ],
+                                    "properties": {
+                                      "module": {
+                                        "type": "string",
+                                        "description": "a string matching the pattern ^[A-Za-z0-9_.+-]{1,80}$",
+                                        "pattern": "^[A-Za-z0-9_.+-]{1,80}$"
+                                      },
+                                      "offset": {
+                                        "type": "string",
+                                        "description": "a string matching the pattern ^0x[0-9a-f]{1,16}$",
+                                        "pattern": "^0x[0-9a-f]{1,16}$"
+                                      }
+                                    },
+                                    "additionalProperties": false
+                                  },
+                                  "description": "an array of at most 128 item(s)",
+                                  "title": "maxItems(128)",
+                                  "maxItems": 128
+                                }
+                              },
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "required": [
+                                "kind",
+                                "version"
+                              ],
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "unclean_exit"
+                                  ]
+                                },
+                                "version": {
+                                  "type": "string",
+                                  "description": "a string matching the pattern ^\\d{1,5}\\.\\d{1,5}\\.\\d{1,5}(-[a-z0-9.]{1,20})?$",
+                                  "pattern": "^\\d{1,5}\\.\\d{1,5}\\.\\d{1,5}(-[a-z0-9.]{1,20})?$"
+                                }
+                              },
+                              "additionalProperties": false
+                            }
+                          ]
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "description": "an array of at most 100 item(s)",
+                    "title": "maxItems(100)",
+                    "minItems": 1,
+                    "maxItems": 100
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/openapi.json": {
       "get": {
         "summary": "Machine-readable contracts",
