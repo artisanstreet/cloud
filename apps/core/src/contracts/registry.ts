@@ -1,4 +1,5 @@
 import * as E from "./editor/credentials.ts";
+import * as S from "./editor/settings.ts";
 import * as P from "./passwords.ts";
 import { Schema } from "effect";
 import * as C from "./v1.ts";
@@ -26,6 +27,9 @@ export const R = {
   credentials_key: reg({ method: "POST", path: "/v1/editor/credentials/key", summary: "Unlock this account’s engine credentials on an enrolled computer", tags: ["editor"], auth: "machine", request_schema: E.List, response_schema: E.Key }),
   credentials_read: reg({ method: "POST", path: "/v1/editor/credentials/read", summary: "Restore one current engine credential on an enrolled computer", tags: ["editor"], auth: "machine", request_schema: E.Read, response_schema: E.Released }),
   credentials_write: reg({ method: "POST", path: "/v1/editor/credentials/write", summary: "Save, rotate or remove a managed engine login", tags: ["editor"], auth: "machine", request_schema: E.Write, response_schema: E.Receipt }),
+  settings_key: reg({ method: "POST", path: "/v1/editor/settings/key", summary: "Unlock this account’s settings on an enrolled computer", tags: ["editor"], auth: "machine", request_schema: S.Unlock, response_schema: S.Key }),
+  settings_pull: reg({ method: "POST", path: "/v1/editor/settings/pull", summary: "Read account settings changed after a revision", tags: ["editor"], auth: "machine", request_schema: S.Pull, response_schema: S.Changes }),
+  settings_push: reg({ method: "POST", path: "/v1/editor/settings/push", summary: "Save or remove account settings from an enrolled computer", tags: ["editor"], auth: "machine", request_schema: S.Push, response_schema: S.Pushed }),
   passwords_account: reg({ method: "GET", path: "/v1/passwords/account", summary: "Retrieve the signed-in Artisan account and Passwords fingerprint", tags: ["passwords"], auth: "session", response_schema: P.Account }),
   passwords_enroll: reg({ method: "POST", path: "/v1/passwords/enroll", summary: "Register a Passwords identity or recover a device", tags: ["passwords"], auth: "session", request_schema: P.Enroll, response_schema: P.Receipt }),
   passwords_authorize: reg({ method: "POST", path: "/v1/passwords/authorize", summary: "Approve a Passwords client for this signed-in account", tags: ["passwords"], auth: "session", request_schema: P.Authorization, response_schema: P.Lookup }),

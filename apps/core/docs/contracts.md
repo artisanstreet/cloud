@@ -270,6 +270,29 @@ strict requests; OpenAPI export; fixtures under `fixtures/v1/`.
 
 `POST /v1/account/disable` requires a session and disables its owning account until a successful sign-in. It revokes all account sessions, rejects machine authentication, and includes its machines in the grant revocation list. A completed sign-in restores the account and machines; revoked sessions stay revoked. Relay enforcement follows revocation polling and existing grant lifetimes.
 
+### Account settings
+
+Forge sends JSON by POST to `/v1/editor/settings/{key,pull,push}`. Each request
+requires a fresh machine proof over the exact path and body, as engine
+credentials do. Every enrolled computer reads and writes the same settings.
+
+- `key` takes `{"version":1}` and returns `account_id` and `key`, a 32-byte
+  account key encoded in unpadded base64url. It differs from the engine
+  credential key.
+- `pull` takes `after`, the last revision seen (zero at first). It returns
+  `head` and the `entries` changed since, oldest first. A null `value` marks a
+  removed setting. Keep pulling from the last entry until a page is empty, then
+  resume from `head`. Rejected edits leave gaps, so the last entry may be older.
+- `push` takes 1–64 `entries` with `key`, `previous` and `value`. Each entry is
+  accepted on its own: its result has the new `revision`, or null when
+  `previous` isn't current. Pushes share a budget of 120 requests per account
+  per minute and bodies are limited to 12 MiB.
+
+Revisions increase across the whole account. Entry keys are opaque to Core:
+Forge derives them from the setting's name with HMAC-SHA256. Values are
+AES-256-GCM envelopes that also hold the name. An account keeps at most 8192
+entries and 64 MiB; a push that would exceed either returns 413.
+
 ### Background engine credentials
 
 Forge sends JSON by POST to `/v1/editor/credentials/{list,key,read,write}`.
