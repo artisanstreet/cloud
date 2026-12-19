@@ -15,6 +15,8 @@ export const MAIL_SENDING_SUBDOMAIN = "mail.artisan.st" as const;
 export const MAIL_SENDER_EMAIL = "auth@mail.artisan.st" as const;
 export const MAIL_SENDER_NAME = "Artisan Street" as const;
 
+export const POSTHOG_PROJECT_TOKEN = "phc_Aaz8zKsh4aNkqVQRBkCzGG8GKfm7qeCt8TBYfkTA2UBN" as const;
+
 export const CORE_COMPATIBILITY_DATE = "2026-10-01" as const;
 export const RELAY_COMPATIBILITY_DATE = "2026-10-26" as const;
 export const EDITOR_COMPATIBILITY_DATE = "2026-12-01" as const;

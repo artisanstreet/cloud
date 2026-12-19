@@ -50,6 +50,10 @@ and pairing lifecycle below are normative for v1.
 
 `GET /v1/account/profile` includes a nullable `phone` contact number. `POST /v1/account/profile/phone` accepts `{ "phone": "+14155552671" }` to save an international number, or `{ "phone": null }` to remove it. Numbers are unverified and are not used for sign-in or SMS delivery. The account is derived from the authenticated session.
 
+## Telemetry
+
+`POST /v1/telemetry` takes up to 100 opted-in Editor events under a random install ID and answers `202 { "accepted": n }`. It needs no session and is never linked to an account. Unknown events or fields reject the whole batch with `bad_request`, which the Editor drops; on any other error it keeps the events and sends them again with the same event IDs. Core forwards accepted events to PostHog's EU cloud without the sender's IP address.
+
 ## 2. Machine public key format (normative)
 
 - Ed25519. Transmitted **only** as JWK:

@@ -16,6 +16,7 @@ import { router as relay_router } from "../handlers/relay.ts";
 import { router as credentials_router } from "../products/editor/handlers/credentials.ts";
 import { router as settings_router } from "../products/editor/handlers/settings.ts";
 import { router as config_router } from "../products/editor/handlers/config.ts";
+import { router as telemetry_router } from "../handlers/telemetry.ts";
 import { router as account_router } from "../handlers/account.ts";
 
 export const base_router = HttpRouter.empty.pipe(
@@ -36,6 +37,7 @@ export const base_router = HttpRouter.empty.pipe(
   HttpRouter.concat(passkeys_router),
   HttpRouter.concat(profile_router),
   HttpRouter.concat(passwords_router),
+  HttpRouter.concat(telemetry_router),
 );
 
 export const compiled_app = Effect.runSync(HttpRouter.toHttpApp(base_router));

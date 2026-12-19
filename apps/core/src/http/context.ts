@@ -6,6 +6,7 @@ import { MailLive, MailTag, mail_cloudflare_live, type Mail, type SendEmailBindi
 import { internal } from "../errors.ts";
 import { StorageTag } from "../services/storage.ts";
 import { OauthLive, OauthTag, type OauthClient } from "../services/oauth.ts";
+import { TelemetrySinkLive, TelemetrySinkTag, type TelemetrySink } from "../services/telemetry.ts";
 import { relay_kick_fetcher, relay_kick_noop, RelayKickTag } from "../services/relay.ts";
 
 export interface RelayFetcher {
@@ -24,9 +25,10 @@ export interface RequestContext {
   readonly mail_sink?: (m: { to: string; subject: string; text: string; confirm_url: string }) => void;
   readonly now?: () => number;
   readonly oauth?: OauthClient;
+  readonly telemetry_sink?: TelemetrySink;
 }
 
-export type ServiceEnv = DbTag | AppConfigTag | MailTag | StorageTag | TxTag | OauthTag | RelayKickTag;
+export type ServiceEnv = DbTag | AppConfigTag | MailTag | StorageTag | TxTag | OauthTag | RelayKickTag | TelemetrySinkTag;
 
 export function make_service_layers(ctx: RequestContext): Layer.Layer<ServiceEnv, never, never> {
   const combined_vars: Record<string, string | undefined> = {
@@ -45,23 +47,26 @@ export function make_service_layers(ctx: RequestContext): Layer.Layer<ServiceEnv
   const relay_kick_layer = ctx.relay_fetcher
     ? relay_kick_fetcher(ctx.relay_fetcher, cfg.relay_internal_token)
     : relay_kick_noop;
+  const telemetry_layer = ctx.telemetry_sink
+    ? Layer.succeed(TelemetrySinkTag, ctx.telemetry_sink)
+    : TelemetrySinkLive.pipe(Layer.provide(FetchHttpClient.layer));
   if (ctx.mail_sink) {
     const sink = ctx.mail_sink;
     const mem_layer = Layer.succeed(MailTag, {
       send: (m: Mail) => Effect.sync(() => void sink(m)),
     });
-    return Layer.mergeAll(db_layer, config_layer, tx_layer, storage_layer, mem_layer, oauth_layer, relay_kick_layer);
+    return Layer.mergeAll(db_layer, config_layer, tx_layer, storage_layer, mem_layer, oauth_layer, relay_kick_layer, telemetry_layer);
   }
   if (cfg.mailer === "cloudflare") {
     if (!ctx.send_email) {
       const missing_binding = Layer.succeed(MailTag, {
         send: (_m: Mail) => Effect.fail(internal("mail delivery failed")),
       });
-      return Layer.mergeAll(db_layer, config_layer, tx_layer, storage_layer, missing_binding, oauth_layer, relay_kick_layer);
+      return Layer.mergeAll(db_layer, config_layer, tx_layer, storage_layer, missing_binding, oauth_layer, relay_kick_layer, telemetry_layer);
     }
     const mail_layer = mail_cloudflare_live(ctx.send_email).pipe(Layer.provide(config_layer));
-    return Layer.mergeAll(db_layer, config_layer, tx_layer, storage_layer, mail_layer, oauth_layer, relay_kick_layer);
+    return Layer.mergeAll(db_layer, config_layer, tx_layer, storage_layer, mail_layer, oauth_layer, relay_kick_layer, telemetry_layer);
   }
   const mail_layer = MailLive.pipe(Layer.provide(Layer.mergeAll(config_layer, FetchHttpClient.layer)));
-  return Layer.mergeAll(db_layer, config_layer, tx_layer, storage_layer, mail_layer, oauth_layer, relay_kick_layer);
+  return Layer.mergeAll(db_layer, config_layer, tx_layer, storage_layer, mail_layer, oauth_layer, relay_kick_layer, telemetry_layer);
 }

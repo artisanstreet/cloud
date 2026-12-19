@@ -27,6 +27,7 @@ export interface AppConfig {
   readonly mailer: MailerKind;
   readonly resend_api_key?: string;
   readonly admin_token?: string;
+  readonly posthog_project_token: string | null;
   readonly now: () => number;
 }
 
@@ -179,6 +180,7 @@ export function config_from_env(
     mailer,
     resend_api_key: env.RESEND_API_KEY,
     admin_token: env.CORE_ADMIN_TOKEN,
+    posthog_project_token: trim_or_null(env.POSTHOG_PROJECT_TOKEN),
     now,
   };
 }
