@@ -18946,6 +18946,12 @@
                           "title": "maxLength(131072)",
                           "maxLength": 131072
                         },
+                        "cache_warnings": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
                         "lower_refresh_rate": {
                           "type": "string",
                           "description": "a string at most 131072 character(s) long",
@@ -18983,6 +18989,18 @@
                             "true",
                             "false"
                           ]
+                        },
+                        "share_usage": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "share_crashes": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
                         },
                         "speech_language": {
                           "type": "string",
@@ -19347,6 +19365,12 @@
                           "title": "maxLength(131072)",
                           "maxLength": 131072
                         },
+                        "cache_warnings": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
                         "lower_refresh_rate": {
                           "type": "string",
                           "description": "a string at most 131072 character(s) long",
@@ -19384,6 +19408,18 @@
                             "true",
                             "false"
                           ]
+                        },
+                        "share_usage": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "share_crashes": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
                         },
                         "speech_language": {
                           "type": "string",
@@ -19778,6 +19814,12 @@
                         "title": "maxLength(131072)",
                         "maxLength": 131072
                       },
+                      "cache_warnings": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
                       "lower_refresh_rate": {
                         "type": "string",
                         "description": "a string at most 131072 character(s) long",
@@ -19815,6 +19857,18 @@
                           "true",
                           "false"
                         ]
+                      },
+                      "share_usage": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "share_crashes": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
                       },
                       "speech_language": {
                         "type": "string",
