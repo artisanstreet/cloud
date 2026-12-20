@@ -71,6 +71,8 @@ export const R = {
   passkey_finish: reg({ method: "POST", path: "/v1/auth/passkey/finish", summary: "Complete passkey sign-in", tags: ["auth"], auth: "none", request_schema: C.PasskeyFinishReq, response_schema: C.MagicFinalizeResp }),
   desktop_grant: reg({ method: "POST", path: "/v1/auth/desktop/grant", summary: "Issue a one-time desktop sign-in code", tags: ["auth"], auth: "session", request_schema: C.DesktopGrantReq, response_schema: C.DesktopGrantResp }),
   desktop_redeem: reg({ method: "POST", path: "/v1/auth/desktop/redeem", summary: "Redeem a desktop sign-in code", tags: ["auth"], auth: "none", request_schema: C.DesktopRedeemReq, response_schema: C.MagicFinalizeResp }),
+  remote_approve: reg({ method: "POST", path: "/v1/auth/remote/approve", summary: "Approve a sign-in waiting on another device", tags: ["auth"], auth: "session", request_schema: C.RemoteApproveReq, response_schema: C.RemoteApproveResp }),
+  remote_redeem: reg({ method: "POST", path: "/v1/auth/remote/redeem", summary: "Collect an approved sign-in", tags: ["auth"], auth: "none", request_schema: C.RemoteRedeemReq, response_schema: C.RemoteRedeemResp }),
   totp_enroll: reg({ method: "POST", path: "/v1/auth/totp/enroll", summary: "Start TOTP enrollment", tags: ["auth"], auth: "session", response_schema: C.TotpEnrollResp }),
   totp_verify: reg({ method: "POST", path: "/v1/auth/totp/verify", summary: "Confirm TOTP enrollment", tags: ["auth"], auth: "session", request_schema: C.TotpVerifyReq, response_schema: C.TotpVerifyResp }),
   totp_disable: reg({ method: "POST", path: "/v1/auth/totp/disable", summary: "Disable TOTP", tags: ["auth"], auth: "session", request_schema: C.TotpDisableReq, response_schema: C.TotpDisableResp }),

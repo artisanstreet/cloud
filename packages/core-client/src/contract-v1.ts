@@ -598,6 +598,10 @@ export const DesktopGrantReq = Schema.Struct({ challenge: Base64url32 });
 
 export const DesktopGrantResp = Schema.Struct({ code: Schema.String, expires_at: Rfc3339 });
 
+export const RemoteApproveReq = Schema.Struct({ challenge: Base64url32 });
+
+export const RemoteApproveResp = Schema.Struct({ expires_at: Rfc3339 });
+
 export const SignInMethod = Schema.Struct({ kind: SignInKind, created_at: Rfc3339 });
 
 export const SignInMethodsResp = Schema.Struct({ email: Email, methods: Schema.Array(SignInMethod) });

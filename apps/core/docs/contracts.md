@@ -425,6 +425,27 @@ iOS reports `https://<rp id>`. ES256, EdDSA and RS256 keys are accepted.
   deleted or disabled accounts all answer the same 401
   `invalid or expired sign-in`.
 
+### Sign-in approved from another device
+
+- A device without a usable browser (the `ae` CLI, a server reached over
+  SSH) keeps a random `verifier` (32 bytes, base64url, 43 chars) and shows a
+  link to the auth site carrying `challenge = base64url(sha256(verifier))`.
+  Nothing is stored until someone approves.
+- The link can be opened on any device. After a normal web sign-in, the
+  auth site calls `POST /v1/auth/remote/approve { challenge }` with its
+  cookie session (same origin checks as other cookie mutations) and receives
+  `{ expires_at }`. The approval lasts 120 s. An account with a second
+  factor needs a session that passed it (403 otherwise). Budgeted per
+  account. Approving the same challenge again replaces the earlier
+  approval until it is collected.
+- The waiting device polls `POST /v1/auth/remote/redeem { verifier }` (no
+  auth, budgeted per IP). Until an approval exists the answer is
+  `{ outcome: "pending" }`. Once approved it answers
+  `{ outcome: "signed_in", ...MagicFinalizeResp }` plus the `ast_session`
+  cookie, exactly once. Expired or already collected approvals and deleted
+  or disabled accounts answer 401 `unauthorized`. Activity records
+  `login.remote_approved` and `login.remote`.
+
 ### Config sync (checksum-based invalidation)
 
 - `GET /v1/config/bundles/latest` and `GET /v1/config/bundles/:version/manifest`
