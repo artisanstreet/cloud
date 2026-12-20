@@ -69,6 +69,7 @@
     font-size: 0.9375rem;
     line-height: 1.25rem;
     font-weight: 600;
+    overflow-wrap: anywhere;
   }
 
   h1[data-working="true"] {

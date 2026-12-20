@@ -36,8 +36,9 @@
     }),
   );
 
-  view = yield* Prepare;
-  yield* RemoteView.$is("SignIn")(view) ? leave_to_sign_in : Effect.void;
+  view = yield* Prepare.pipe(
+    Effect.tap((next) => (RemoteView.$is("SignIn")(next) ? leave_to_sign_in : Effect.void)),
+  );
 </script>
 
 <svelte:head>
