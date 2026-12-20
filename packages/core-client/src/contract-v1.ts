@@ -10,16 +10,17 @@ const bounded = (min: number, max: number) => Schema.String.check(Schema.isMinLe
 const at_most = (max: number) => Schema.String.check(Schema.isMaxLength(max));
 
 export const AccountId = prefixed_id("acct");
-export const OauthFlowId = prefixed_id("oflow");
 export const SessionId = prefixed_id("sess");
 export const MachineId = prefixed_id("mch");
 export const EnrollmentId = prefixed_id("enr");
 export const LoginRequestId = prefixed_id("logreq");
-export const ConnectionId = prefixed_id("conn");
-export const ArtifactId = prefixed_id("art");
+export const OauthFlowId = prefixed_id("oflow");
+export const PasskeyId = prefixed_id("pky");
+export const PasskeyRequestId = prefixed_id("pkreq");
 export const BundleId = prefixed_id("bundle");
-export const TokenId = prefixed_id("tkn");
 export const EventId = prefixed_id("evt");
+
+export const PlanTier = Schema.Literals(["free", "go", "pro", "ultra"]);
 
 export const Rfc3339 = Schema.String.check(
   Schema.makeFilter((input: string) => !Number.isNaN(Date.parse(input)) || "expected RFC 3339 timestamp"),
@@ -30,8 +31,6 @@ export const Base64url = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]+$/
 export const Base64url32 = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{43}$/));
 
 export const Sha256Hex = Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/));
-
-export const Email = Schema.String.check(Schema.isPattern(/^[^@\s]+@[^@\s]+\.[^@\s]+$/));
 
 export const JwkOkp = Schema.Struct({
   kty: Schema.Literal("OKP"),
@@ -49,26 +48,7 @@ export const ErrorEnvelope = Schema.Struct({
 
 export const Revoked = Schema.Struct({ revoked: Schema.Boolean });
 
-export const Unassigned = Schema.Struct({ unassigned: Schema.Boolean });
-
-export const GrantScope = Schema.Literals(["relay:connect", "forge:execute", "machine:sync"]);
-
-export const GrantAudience = Schema.Literals(["ast-relay", "ast-core"]);
-
-export const GrantClaims = Schema.Struct({
-  v: Schema.Literal(1),
-  iss: Schema.String,
-  aud: GrantAudience,
-  sub: AccountId,
-  mid: MachineId,
-  role: Schema.Literals(["client", "forge"]),
-  cnf: Schema.Struct({ jwk: JwkOkp }),
-  scope: Schema.NonEmptyArray(GrantScope),
-  iat: Schema.Number,
-  nbf: Schema.Number,
-  exp: Schema.Number,
-  jti: TokenId,
-});
+export const Email = Schema.String.check(Schema.isPattern(/^[^@\s]+@[^@\s]+\.[^@\s]+$/));
 
 export const LoginStatus = Schema.Literals(["pending", "email_approved", "completed", "expired"]);
 
@@ -118,6 +98,7 @@ export const PhoneLogin = Schema.Struct({
   id: Schema.Union([LoginRequestId, OauthFlowId]),
   secret: Base64url32,
 });
+
 export const PhoneLoginResult = Schema.Struct({
   active: Schema.NullOr(
     Schema.Struct({
@@ -129,7 +110,6 @@ export const PhoneLoginResult = Schema.Struct({
     }),
   ),
 });
-export type PhoneLoginResult = typeof PhoneLoginResult.Type;
 
 export const MagicFinalizeReq = Schema.Struct({
   requestId: LoginRequestId,
@@ -161,12 +141,12 @@ export const TotpDisableResp = Schema.Struct({ disabled: Schema.Boolean });
 
 export const SessionInfo = Schema.Struct({
   id: SessionId,
-  is_current: Schema.optional(Schema.Boolean),
+  is_current: Schema.Boolean,
   device_name: Schema.String,
-  browser: Schema.optional(Schema.NullOr(Schema.String)),
-  device: Schema.optional(Schema.NullOr(Schema.String)),
-  country_code: Schema.optional(Schema.NullOr(Schema.String)),
-  last_seen_at: Schema.optional(Schema.NullOr(Rfc3339)),
+  browser: Schema.NullOr(Schema.String),
+  device: Schema.NullOr(Schema.String),
+  country_code: Schema.NullOr(Schema.String),
+  last_seen_at: Schema.NullOr(Rfc3339),
   totp_verified_at: Schema.NullOr(Rfc3339),
   created_at: Rfc3339,
   expires_at: Rfc3339,
@@ -183,64 +163,43 @@ export const MeMachine = Schema.Struct({
   revoked_at: Schema.NullOr(Rfc3339),
 });
 
-export const MeProvider = Schema.Struct({
-  id: ConnectionId,
-  provider: Schema.String,
-  label: Schema.String,
-  revoked_at: Schema.NullOr(Rfc3339),
-  assigned_machine_ids: Schema.Array(MachineId),
-});
-
-export const PlanTier = Schema.Literals(["free", "go", "pro", "ultra"]);
-export type PlanTier = typeof PlanTier.Type;
-
-export const RelayQuotaResp = Schema.Struct({
-  plan: PlanTier,
-  period: Schema.String,
-  bytes_used: Schema.Number,
-  bytes_limit: Schema.Number,
-  bytes_remaining: Schema.Number,
-  resets_at: Rfc3339,
-});
-export type RelayQuotaResp = typeof RelayQuotaResp.Type;
-
-export const RelayTicketReq = Schema.Struct({
-  machineId: Schema.optionalKey(MachineId),
-  cnfPubX: Schema.optionalKey(Base64url32),
-});
-
-export const RelayTicketResp = Schema.Struct({
-  ticket: Schema.String,
-  expires_at: Rfc3339,
-  relay_url: Schema.String,
-  quota: RelayQuotaResp,
-});
-
 export const SignedInAccount = Schema.Struct({
   account_id: AccountId,
   email: Email,
   display_name: Schema.String,
   avatar_url: Schema.NullOr(Schema.String),
-  plan: Schema.optional(PlanTier),
+  plan: PlanTier,
 });
 
 export const SignedInAccountsResp = Schema.Struct({ accounts: Schema.Array(SignedInAccount) });
 
-export const ProfileResp = Schema.Struct({ display_name: Schema.String, username: Schema.NullOr(Schema.String), avatar_url: Schema.NullOr(Schema.String), phone: Schema.NullOr(Schema.String) });
-export const ProfilePhoneReq = Schema.Struct({ phone: Schema.NullOr(Schema.String.check(Schema.isPattern(/^\+[1-9][0-9]{7,14}$/))) });
-export const ProfileNameReq = Schema.Struct({ displayName: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(120)) });
-export const ProfileUsernameReq = Schema.Struct({ username: Schema.String.check(Schema.isPattern(/^[a-z0-9][a-z0-9_-]{0,31}$/)) });
-export const ProfileAvatarReq = Schema.Struct({ avatar: Schema.String.check(Schema.isMaxLength(350000)) });
+export const ProfileResp = Schema.Struct({
+  display_name: Schema.String,
+  username: Schema.NullOr(Schema.String),
+  avatar_url: Schema.NullOr(Schema.String),
+  phone: Schema.NullOr(Schema.String),
+});
+
+export const ProfilePhoneReq = Schema.Struct({
+  phone: Schema.NullOr(Schema.String.check(Schema.isPattern(/^\+[1-9][0-9]{7,14}$/))),
+});
+
+export const ProfileNameReq = Schema.Struct({ displayName: bounded(1, 120) });
+
+export const ProfileUsernameReq = Schema.Struct({
+  username: Schema.String.check(Schema.isPattern(/^[a-z0-9][a-z0-9_-]{0,31}$/)),
+});
+
+export const ProfileAvatarReq = Schema.Struct({ avatar: at_most(350000) });
 
 export const MeResp = Schema.Struct({
   account_id: AccountId,
   email: Email,
   display_name: Schema.String,
   avatar_url: Schema.NullOr(Schema.String),
-  plan: Schema.optional(PlanTier),
+  plan: PlanTier,
   totp_enrolled: Schema.Boolean,
   machines: Schema.Array(MeMachine),
-  provider_connections: Schema.optional(Schema.Array(MeProvider)),
   latest_config_version: Schema.NullOr(Schema.Number),
 });
 
@@ -285,6 +244,28 @@ export const EnrollmentConfirmResp = Schema.Struct({
   account_id: AccountId,
 });
 
+const ipv4_literal = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
+const ipv6_literal = /^[0-9a-f:]{2,39}$/i;
+
+export const is_ip_literal = (text: string) =>
+  ipv4_literal.test(text) || (ipv6_literal.test(text) && text.includes(":") && (text.match(/::/g) ?? []).length <= 1);
+
+export const MachineEndpoint = Schema.Struct({
+  kind: Schema.Literals(["lan", "overlay", "public"]),
+  address: Schema.String.check(
+    Schema.makeFilter((input: string) => is_ip_literal(input) || "an IPv4 or IPv6 address literal"),
+  ),
+  port: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 65535 })),
+});
+
+export const MAX_MACHINE_ENDPOINTS = 16;
+
+export const MachineEndpointsReq = Schema.Struct({
+  endpoints: Schema.Array(MachineEndpoint).check(Schema.isMaxLength(MAX_MACHINE_ENDPOINTS)),
+});
+
+export const MachineEndpointsResp = Schema.Struct({ endpoints_at: Rfc3339 });
+
 export const MachineInfo = Schema.Struct({
   id: MachineId,
   public_key: JwkOkp,
@@ -292,148 +273,55 @@ export const MachineInfo = Schema.Struct({
   created_at: Rfc3339,
   revoked_at: Schema.NullOr(Rfc3339),
   last_seen_at: Schema.NullOr(Rfc3339),
+  endpoints: Schema.Array(MachineEndpoint),
+  endpoints_at: Schema.NullOr(Rfc3339),
 });
 
 export const MachineListResp = Schema.Struct({ machines: Schema.Array(MachineInfo) });
 
-export const GrantIssueReq = Schema.Struct({
-  audience: GrantAudience,
-  scope: Schema.NonEmptyArray(GrantScope),
-  ttlSeconds: Schema.optionalKey(Schema.Number),
-  targetMachineId: Schema.optionalKey(MachineId),
-  cnf: Schema.optionalKey(JwkOkp),
+export const RelayQuotaResp = Schema.Struct({
+  plan: PlanTier,
+  period: Schema.String.check(Schema.isPattern(/^\d{4}-\d{2}$/)),
+  bytes_used: Schema.Number,
+  bytes_limit: Schema.Number,
+  bytes_remaining: Schema.Number,
+  resets_at: Rfc3339,
 });
 
-export const GrantIssueResp = Schema.Struct({
-  token: Schema.String,
+export const RelayTicketReq = Schema.Struct({
+  machineId: Schema.optionalKey(MachineId),
+  cnfPubX: Schema.optionalKey(Base64url32),
+});
+
+export const RelayTicketResp = Schema.Struct({
+  ticket: Schema.String,
   expires_at: Rfc3339,
+  relay_url: Schema.String,
+  quota: RelayQuotaResp,
 });
 
-export const JwksResp = Schema.Struct({
-  keys: Schema.Array(
-    Schema.Struct({
-      kty: Schema.Literal("OKP"),
-      crv: Schema.Literal("Ed25519"),
-      x: Base64url32,
-      kid: Schema.String,
-      use: Schema.Literal("sig"),
-      alg: Schema.Literal("EdDSA"),
-    }),
-  ),
-});
+export const RelayPeerReq = Schema.Struct({ cnfPubX: Base64url32 });
 
-export const RevocationsResp = Schema.Struct({
-  revoked_machine_ids: Schema.Array(MachineId),
-  revoked_key_ids: Schema.Array(Schema.String),
-  as_of: Rfc3339,
-});
+export const RelayPeerResp = Schema.Struct({ account_id: AccountId });
 
-export const ProviderKind = Schema.Literals(["anthropic", "openai", "openrouter", "google"]);
-
-export const ProviderCreateReq = Schema.Struct({
-  provider: ProviderKind,
-  label: Schema.optionalKey(Schema.String),
-  apiKey: Schema.String,
-});
-
-export const ProviderInfo = Schema.Struct({
-  id: ConnectionId,
-  provider: ProviderKind,
-  label: Schema.String,
-  created_at: Rfc3339,
-  revoked_at: Schema.NullOr(Rfc3339),
-  assigned_machine_ids: Schema.Array(MachineId),
-});
-
-export const ProviderListResp = Schema.Struct({ connections: Schema.Array(ProviderInfo) });
-
-export const AssignReq = Schema.Struct({
-  connectionId: ConnectionId,
+export const RelayAdmitReq = Schema.Struct({
+  ticket: bounded(10, 256),
+  accountId: AccountId,
   machineId: MachineId,
 });
 
-export const AssignResp = Schema.Struct({
-  connection_id: ConnectionId,
+export const RelayAdmitResp = Schema.Struct({
+  account_id: AccountId,
   machine_id: MachineId,
+  role: Schema.Literals(["client", "forge"]),
+  cnf_pub_x: Base64url32,
+  quota_remaining_bytes: Schema.Number,
 });
 
-export const ArtifactAssignReq = Schema.Struct({
-  artifactId: ArtifactId,
-  machineId: MachineId,
+export const RelayUsageReq = Schema.Struct({
+  accountId: AccountId,
+  deltaBytes: Schema.Number,
 });
-
-export const ArtifactAssignResp = Schema.Struct({
-  artifact_id: ArtifactId,
-  machine_id: MachineId,
-});
-
-export const CredentialResp = Schema.Struct({
-  provider: ProviderKind,
-  secret: Schema.String,
-});
-
-export const EngineKind = Schema.Literals(["claude", "codex", "opencode"]);
-
-export const ArtifactKind = Schema.Literals(["oauth", "api_key"]);
-
-export const FileMode = Schema.Literals(["0600", "0400"]);
-
-export const ArtifactFile = Schema.Struct({
-  path: Schema.String,
-  mode: FileMode,
-  sha256: Sha256Hex,
-  contentBase64: Base64url,
-});
-
-export const ArtifactFileResp = Schema.Struct({
-  path: Schema.String,
-  mode: FileMode,
-  sha256: Sha256Hex,
-  content_base64: Base64url,
-});
-
-export const EngineArtifactEnvelope = Schema.Struct({
-  format: Schema.Literal("ast-engine-credential/1"),
-  engine: EngineKind,
-  kind: ArtifactKind,
-  exportedAt: Rfc3339,
-  expiresAt: Schema.NullOr(Rfc3339),
-  files: Schema.NonEmptyArray(ArtifactFile),
-  note: Schema.optionalKey(Schema.String),
-});
-
-export const EngineArtifactEnvelopeResp = Schema.Struct({
-  format: Schema.Literal("ast-engine-credential/1"),
-  engine: EngineKind,
-  kind: ArtifactKind,
-  exported_at: Rfc3339,
-  expires_at: Schema.NullOr(Rfc3339),
-  files: Schema.NonEmptyArray(ArtifactFileResp),
-  note: Schema.optionalKey(Schema.String),
-});
-
-export const ArtifactCreateReq = Schema.Struct({
-  label: Schema.optionalKey(Schema.String),
-  envelope: EngineArtifactEnvelope,
-});
-
-export const ArtifactCreateResp = Schema.Struct({ id: ArtifactId });
-
-export const ArtifactInfo = Schema.Struct({
-  id: ArtifactId,
-  engine: EngineKind,
-  kind: ArtifactKind,
-  label: Schema.String,
-  format_version: Schema.String,
-  exported_at: Rfc3339,
-  created_at: Rfc3339,
-  revoked_at: Schema.NullOr(Rfc3339),
-  assigned_machine_ids: Schema.Array(MachineId),
-});
-
-export const ArtifactListResp = Schema.Struct({ artifacts: Schema.Array(ArtifactInfo) });
-
-export const ArtifactDownloadResp = Schema.Struct({ envelope: EngineArtifactEnvelopeResp });
 
 export const McpServer = Schema.Struct({
   name: bounded(1, 120),
@@ -469,6 +357,64 @@ export const SkillRefResp = Schema.Struct({
   source: bounded(1, 2000),
   version: Schema.optionalKey(at_most(60)),
   bundle: Schema.optionalKey(skill_files(SkillFileResp)),
+});
+
+const preference = Schema.optionalKey(at_most(131072));
+const toggle = Schema.optionalKey(Schema.Literals(["true", "false"]));
+
+export const FleetPreferences = Schema.Struct({
+  skill_states: preference,
+  mcp_endpoints: preference,
+  claude_enabled: preference,
+  codex_enabled: preference,
+  opencode_enabled: preference,
+  antigravity_enabled: preference,
+  claude_code_mode: preference,
+  codex_code_mode: preference,
+  codex_background_compaction: preference,
+  opencode_code_mode: preference,
+  hide_bad_model_options: preference,
+  model_customizations: preference,
+  suggestions: preference,
+  you_should_know: preference,
+  summary_titles: preference,
+  continue_after_restart: preference,
+  retry_when_overloaded: preference,
+  continue_after_usage_limit: preference,
+  curated_models: preference,
+  show_all_models: preference,
+  notifications: preference,
+  lower_refresh_rate: preference,
+  theme: preference,
+  onboarding_complete: Schema.optionalKey(Schema.Literal("true")),
+  voice_enabled: toggle,
+  speech_model: Schema.optionalKey(at_most(128)),
+  telemetry: toggle,
+  speech_language: preference,
+  artisan_system_prompt: preference,
+  dark_mode: preference,
+  browser: preference,
+  font_set: preference,
+  streaming_mode: preference,
+  displayed_artwork: preference,
+  graphics_vsync: preference,
+  reduced_motion: preference,
+  high_contrast: preference,
+  default_engine_config: preference,
+  global_prompt: preference,
+  model_engine_configs: preference,
+  harness_engine_configs: preference,
+  model_groups: preference,
+});
+
+export const FleetUpdate = Schema.Struct({
+  initialize: Schema.Boolean,
+  preferences: FleetPreferences,
+});
+
+export const FleetState = Schema.Struct({
+  revision: Schema.Number,
+  preferences: FleetPreferences,
 });
 
 export const EditorManifest = Schema.Struct({
@@ -538,6 +484,7 @@ export const DeletionStatusResp = Schema.Struct({
 });
 
 export const SignInKind = Schema.Literals(["email", "google", "github"]);
+
 export const OauthProvider = Schema.Literals(["google", "github"]);
 
 export const OauthStartReq = Schema.Struct({ provider: OauthProvider });
@@ -596,7 +543,71 @@ export const OauthSignupReq = Schema.Struct({
 
 export const DesktopGrantReq = Schema.Struct({ challenge: Base64url32 });
 
-export const DesktopGrantResp = Schema.Struct({ code: Schema.String, expires_at: Rfc3339 });
+export const DesktopGrantResp = Schema.Struct({ code: Base64url32, expires_at: Rfc3339 });
+
+export const DesktopRedeemReq = Schema.Struct({
+  code: at_most(256),
+  verifier: Base64url32,
+});
+
+const bounded_base64url = (max: number) => Base64url.check(Schema.isMaxLength(max));
+const CredentialId = bounded_base64url(1364);
+const ClientDataJson = bounded_base64url(8192);
+
+export const PasskeyOptionsResp = Schema.Struct({
+  request_id: PasskeyRequestId,
+  challenge: Base64url32,
+  rp_id: Schema.String,
+  expires_at: Rfc3339,
+});
+
+export const PasskeyAssertion = Schema.Struct({
+  id: CredentialId,
+  client_data_json: ClientDataJson,
+  authenticator_data: bounded_base64url(8192),
+  signature: bounded_base64url(2048),
+  user_handle: bounded_base64url(86),
+});
+
+export const PasskeyFinishReq = Schema.Struct({
+  request_id: PasskeyRequestId,
+  credential: PasskeyAssertion,
+});
+
+export const PasskeyStepUpReq = Schema.Struct({ totp_code: Schema.optionalKey(Schema.String) });
+
+export const PasskeyRegisterOptionsResp = Schema.Struct({
+  request_id: PasskeyRequestId,
+  challenge: Base64url32,
+  rp_id: Schema.String,
+  rp_name: Schema.String,
+  user: Schema.Struct({ id: Base64url32, name: Schema.String, display_name: Schema.String }),
+  exclude: Schema.Array(Base64url),
+  expires_at: Rfc3339,
+});
+
+export const PasskeyAttestation = Schema.Struct({
+  id: CredentialId,
+  client_data_json: ClientDataJson,
+  attestation_object: bounded_base64url(65536),
+});
+
+export const PasskeyRegisterReq = Schema.Struct({
+  request_id: PasskeyRequestId,
+  name: at_most(120).check(Schema.makeFilter((input: string) => input.trim() !== "" || "a name")),
+  credential: PasskeyAttestation,
+});
+
+export const Passkey = Schema.Struct({
+  id: PasskeyId,
+  name: Schema.String,
+  created_at: Rfc3339,
+  last_used_at: Schema.NullOr(Rfc3339),
+});
+
+export const PasskeyRegisterResp = Schema.Struct({ passkey: Passkey });
+
+export const PasskeyListResp = Schema.Struct({ passkeys: Schema.Array(Passkey) });
 
 export const SignInMethod = Schema.Struct({ kind: SignInKind, created_at: Rfc3339 });
 
@@ -609,43 +620,34 @@ export const SignInMethodRemoveReq = Schema.Struct({
 export const VersionResp = Schema.Struct({
   api: Schema.String,
   contracts: Schema.String,
-  jwks_uri: Schema.String,
   openapi: Schema.String,
 });
 
 export type AccountId = typeof AccountId.Type;
 export type MachineId = typeof MachineId.Type;
+export type PlanTier = typeof PlanTier.Type;
 export type JwkOkp = typeof JwkOkp.Type;
-export type GrantScope = typeof GrantScope.Type;
-export type GrantClaims = typeof GrantClaims.Type;
 export type LoginStatus = typeof LoginStatus.Type;
 export type MagicRequestResp = typeof MagicRequestResp.Type;
 export type MagicStatusResp = typeof MagicStatusResp.Type;
 export type MagicConsumeResp = typeof MagicConsumeResp.Type;
+export type PhoneLoginResult = typeof PhoneLoginResult.Type;
 export type MagicFinalizeReq = typeof MagicFinalizeReq.Type;
 export type MagicFinalizeResp = typeof MagicFinalizeResp.Type;
 export type TotpEnrollResp = typeof TotpEnrollResp.Type;
 export type SessionInfo = typeof SessionInfo.Type;
-export type ProfileResp = typeof ProfileResp.Type;
 export type SessionListResp = typeof SessionListResp.Type;
-export type MeResp = typeof MeResp.Type;
 export type SignedInAccount = typeof SignedInAccount.Type;
+export type ProfileResp = typeof ProfileResp.Type;
+export type MeResp = typeof MeResp.Type;
+export type MachineEndpoint = typeof MachineEndpoint.Type;
 export type MachineInfo = typeof MachineInfo.Type;
 export type MachineListResp = typeof MachineListResp.Type;
-export type GrantIssueReq = typeof GrantIssueReq.Type;
-export type GrantIssueResp = typeof GrantIssueResp.Type;
-export type JwksResp = typeof JwksResp.Type;
-export type ProviderKind = typeof ProviderKind.Type;
-export type ProviderInfo = typeof ProviderInfo.Type;
-export type ProviderListResp = typeof ProviderListResp.Type;
-export type ArtifactFile = typeof ArtifactFile.Type;
-export type ArtifactFileResp = typeof ArtifactFileResp.Type;
-export type EngineArtifactEnvelope = typeof EngineArtifactEnvelope.Type;
-export type EngineArtifactEnvelopeResp = typeof EngineArtifactEnvelopeResp.Type;
-export type ArtifactInfo = typeof ArtifactInfo.Type;
-export type ArtifactListResp = typeof ArtifactListResp.Type;
+export type RelayQuotaResp = typeof RelayQuotaResp.Type;
 export type SkillFile = typeof SkillFile.Type;
 export type SkillFileResp = typeof SkillFileResp.Type;
+export type FleetPreferences = typeof FleetPreferences.Type;
+export type FleetState = typeof FleetState.Type;
 export type EditorManifest = typeof EditorManifest.Type;
 export type EditorManifestResp = typeof EditorManifestResp.Type;
 export type BundleInfo = typeof BundleInfo.Type;
@@ -654,10 +656,14 @@ export type ConfigStateResp = typeof ConfigStateResp.Type;
 export type ActivityEvent = typeof ActivityEvent.Type;
 export type ActivityResp = typeof ActivityResp.Type;
 export type DeletionStatusResp = typeof DeletionStatusResp.Type;
-export type VersionResp = typeof VersionResp.Type;
 export type SignInKind = typeof SignInKind.Type;
 export type OauthProvider = typeof OauthProvider.Type;
 export type OauthStartResp = typeof OauthStartResp.Type;
 export type OauthCallbackResp = typeof OauthCallbackResp.Type;
 export type DesktopGrantResp = typeof DesktopGrantResp.Type;
+export type PasskeyAssertion = typeof PasskeyAssertion.Type;
+export type PasskeyAttestation = typeof PasskeyAttestation.Type;
+export type Passkey = typeof Passkey.Type;
+export type PasskeyListResp = typeof PasskeyListResp.Type;
 export type SignInMethodsResp = typeof SignInMethodsResp.Type;
+export type VersionResp = typeof VersionResp.Type;

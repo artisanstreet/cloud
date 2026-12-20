@@ -14,7 +14,12 @@ import {
 
 const session = (id: string, created_at: string, overrides: { revoked_at?: string; expires_at?: string } = {}) => ({
   id: `sess_${id}` as never,
+  is_current: false,
   device_name: "",
+  browser: null,
+  device: null,
+  country_code: null,
+  last_seen_at: null,
   totp_verified_at: null,
   created_at,
   expires_at: overrides.expires_at ?? "2026-12-01T00:00:00Z",
