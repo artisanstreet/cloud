@@ -178,6 +178,9 @@ describe("linking and removing sign-in methods", () => {
     const removed = await api(rig.app, "POST", "/v1/account/sign-in-methods/email/remove", { headers: browser(account), body: {} });
     expect(removed.status).toBe(200);
     expect(await methods(rig, account.cookie)).toEqual(["google"]);
+    const notices = rig.mail.filter((mail) => mail.subject === "A sign-in method was removed");
+    expect(notices.map((mail) => mail.to)).toEqual(["kat@example.com"]);
+    expect(notices[0]!.text).toContain("An email link can no longer be used");
 
     const request = await api(rig.app, "POST", "/v1/auth/magic/request", { body: { email: "kat@example.com" } });
     expect(request.status).toBe(200);

@@ -9,6 +9,7 @@ import { new_id } from "../ids.ts";
 import { AppConfigTag, DbTag, TxTag, db_run } from "./deps.ts";
 import { check_budget } from "./ratelimit.ts";
 import { record } from "./activity.ts";
+import { notify, SecurityNotice } from "./notices.ts";
 import { MailTag } from "./mail.ts";
 import insert_account from "../db/queries/accounts/insert-account.sql"
 import get_account_by_id from "../db/queries/accounts/get-account-by-id.sql"
@@ -242,6 +243,9 @@ export const phone_login = (
     return yield* Phone.sign_in(account.id, id, "email", login.expires_at, source);
   });
 
+export const removes_phone_approval = (opts: { readonly phone_approval?: string; readonly recovery_code?: string }) =>
+  !opts.phone_approval && (opts.recovery_code?.trim().startsWith("AST-PHONE-") ?? false);
+
 export const factor_gate = (
   account: string,
   binding: string,
@@ -255,9 +259,9 @@ export const factor_gate = (
   Effect.gen(function* () {
     const now = (yield* AppConfigTag).now();
     if (opts.phone_approval) return Phone.accept(account, binding, opts.phone_approval, now);
-    if (opts.recovery_code?.trim().startsWith("AST-PHONE-")) {
+    if (removes_phone_approval(opts)) {
       yield* check_budget("phone:recover:" + account, RATE_WINDOW_SECONDS, 10, now);
-      return Phone.recover(account, opts.recovery_code);
+      return Phone.recover(account, opts.recovery_code ?? "");
     }
     const ok = yield* satisfy_totp_challenge(
       account,
@@ -309,12 +313,14 @@ export const finalize_magic_link = (opts: {
       if (!completed) return yield* Effect.fail(forbidden("already completed or expired"));
       return account.id;
     });
-    return yield* open_session(gate, {
+    const session = yield* open_session(gate, {
       totp_verified,
       device_name: opts.device_name,
       ip: opts.ip ?? null,
       user_agent: opts.user_agent ?? null,
       event: "login.completed" });
+    if (totp_verified && removes_phone_approval(opts)) yield* notify(account.id, SecurityNotice.TwoStepOff());
+    return session;
   });
 
 export interface SessionOpening {
@@ -538,6 +544,7 @@ export const revoke_all_sessions = (account_id: string) =>
     const { db } = yield* DbTag;
     yield* db_run(() => revoke_sessions_by_account.run(db, { account_id: account_id }));
     yield* record(account_id, "sessions.revoked_all", {});
+    yield* notify(account_id, SecurityNotice.SignedOutEverywhere());
   });
 
 export const disable_account_until_sign_in = (account_id: string, session_id: string) =>
@@ -625,6 +632,7 @@ export const disable_totp = (account_id: string, code: string) =>
     yield* db_run(() => clear_totp.run(db, { id: account_id }));
     yield* db_run(() => purge_recovery_codes.run(db, { account_id: account_id }));
     yield* record(account_id, "totp.disabled", {});
+    yield* notify(account_id, SecurityNotice.TwoStepOff());
     return { disabled: true };
   });
 

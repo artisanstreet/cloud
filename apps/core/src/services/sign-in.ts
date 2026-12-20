@@ -6,8 +6,9 @@ import { new_id } from "../ids.ts";
 import { AppConfigTag, DbTag, TxTag, db_run } from "./deps.ts";
 import { check_budget } from "./ratelimit.ts";
 import { record } from "./activity.ts";
+import { notify, SecurityNotice } from "./notices.ts";
 import * as Phone from "./phone.ts";
-import { factor_gate, open_session } from "./auth.ts";
+import { factor_gate, open_session, removes_phone_approval } from "./auth.ts";
 import {
   OauthTag,
   describe_exchange_error,
@@ -121,6 +122,7 @@ export const remove_method = (account_id: string, kind: SignInKind) =>
       }),
     );
     yield* record(account_id, "sign_in.removed", { detail: { kind } });
+    yield* notify(account_id, SecurityNotice.SignInMethodRemoved({ method: kind }));
     return yield* list_methods(account_id);
   });
 
@@ -332,11 +334,13 @@ export const oauth_second_factor = (opts: {
       Effect.andThen(take(opts.flow_id, opts.flow_secret, "awaiting_second_factor", flow.now)),
       Effect.as(account_id),
     );
-    return yield* open_session(gate, {
+    const session = yield* open_session(gate, {
       totp_verified: true,
       ip: opts.requester.ip,
       user_agent: opts.requester.user_agent,
       event: `login.${flow.provider}` });
+    if (removes_phone_approval(opts)) yield* notify(account_id, SecurityNotice.TwoStepOff());
+    return session;
   });
 
 export const oauth_signup = (opts: {

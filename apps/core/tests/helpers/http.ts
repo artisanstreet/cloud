@@ -34,6 +34,7 @@ export interface TestRig {
   set_now(ms: number): void;
   now(): number;
   set_var(key: string, value: string | undefined): void;
+  lose_mail(): void;
 }
 
 export async function setup_rig(opts: {
@@ -106,6 +107,10 @@ export async function setup_rig(opts: {
     set_var(key: string, value: string | undefined) {
       if (value === undefined) delete vars[key];
       else vars[key] = value;
+    },
+    lose_mail() {
+      delete (ctx as { mail_sink?: unknown }).mail_sink;
+      vars.MAIL_PROVIDER = "cloudflare";
     } };
 }
 
