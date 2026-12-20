@@ -136,18 +136,18 @@ export const request_magic_link = (opts: {
       email_method
         ? {
             to: email,
-            subject: "Sign in to Ast",
+            subject: "Sign in to Artisan",
             text:
-              `Approve this sign-in request (expires in 15 minutes):\n${confirm_url}\n\n` +
-              `If you did not request this, ignore this message.`,
+              `Use this link to finish signing in to Artisan. It works for 15 minutes.\n${confirm_url}\n\n` +
+              `If you didn't ask to sign in, you can ignore this email.`,
             confirm_url }
         : {
             to: email,
-            subject: "Sign in to Ast",
+            subject: "Sign in to Artisan",
             text:
-              `Someone asked to sign in to your account with an email link, but email sign-in is off.\n` +
-              `Sign in with the provider you linked instead: ${approve_base}\n\n` +
-              `If you did not request this, ignore this message.`,
+              `Someone asked for a sign-in link for your Artisan account, but email sign-in is off for it.\n` +
+              `Sign in the way you usually do: ${approve_base}\n\n` +
+              `If this wasn't you, you can ignore this email.`,
             confirm_url: approve_base },
     );
     yield* record(account.id, "login.requested", { ip: opts.ip ?? null });

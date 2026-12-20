@@ -93,14 +93,14 @@ describe("mail native cloudflare binding", () => {
     const layers = mail_cloudflare_live(native).pipe(Layer.provide(config_layer));
     const program = Effect.gen(function* () {
       const mail = yield* MailTag;
-      yield* mail.send({ to: "user@example.com", subject: "Sign in to Ast", text: "body http://x", confirm_url: "http://x" });
+      yield* mail.send({ to: "user@example.com", subject: "Sign in to Artisan", text: "body http://x", confirm_url: "http://x" });
     }).pipe(Effect.provide(layers));
     await Effect.runPromise(program);
     expect(seen.length).toBe(1);
     expect(seen[0]).toEqual({
       from: { email: "auth@mail.artisan.st", name: "Artisan Street" },
       to: "user@example.com",
-      subject: "Sign in to Ast",
+      subject: "Sign in to Artisan",
       text: "body http://x",
     });
   });
