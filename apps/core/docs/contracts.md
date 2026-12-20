@@ -299,7 +299,8 @@ entries and 64 MiB; a push that would exceed either returns 413.
 
 ### Background engine credentials
 
-Forge sends JSON by POST to `/v1/editor/credentials/{list,key,read,write}`.
+Forge sends JSON by POST to
+`/v1/editor/credentials/{list,key,read,write,renew}`.
 Each request requires a fresh machine proof over the exact path and body.
 Core derives ownership from the active enrollment, checks the machine and
 account inside the transaction, and marks every response `no-store`.
@@ -318,6 +319,12 @@ belonging to one account can use these credentials independently of Passwords.
   A null credential removes the envelope and retains its revision so offline
   computers cannot recreate it with an old write. Stale reads and writes
   return 409. Writes share a budget of 60 requests per account per minute.
+- `renew` takes `engine`, `seat` and the current `revision`. It returns
+  `granted: true` when this computer may renew that revision with the
+  engine's provider, and `false` when the revision is stale, removed or
+  reserved by another computer. A reservation lasts two minutes, the holder
+  can extend it, and the next write releases it. Renewals have their own
+  budget of 60 requests per account per minute.
 
 Supported engines are `claude`, `codex`, `opencode` and `antigravity`.
 Use `primary` for the main seat. Claude and Codex also support a 12-character

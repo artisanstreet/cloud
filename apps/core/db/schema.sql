@@ -350,7 +350,10 @@ create table editor_credentials (
   seat text not null check (seat = 'primary' or (engine in ('claude', 'codex') and seat ~ '^[0-9a-f]{12}$')),
   revision integer not null check (revision > 0),
   ciphertext bytea check (octet_length(ciphertext) between 57 and 262172),
-  primary key (account_id, engine, seat)
+  renewer text,
+  renewal_until timestamptz,
+  primary key (account_id, engine, seat),
+  constraint editor_credentials_renewal check ((renewer is null) = (renewal_until is null))
 );
 
 create table passkeys (
