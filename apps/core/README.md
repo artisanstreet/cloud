@@ -45,4 +45,4 @@ Env (see `.env.example`): `DATABASE_URL` (optional; defaults to PGlite file),
 `CORE_JWT_ISSUER`, `MAIL_PROVIDER=log`, `CORE_ENV=dev`,
 `CORE_PASSKEY_RP_ID` (optional; defaults to the public site's hostname, or
 `localhost`), `CORE_PASSKEY_ORIGINS` (optional, comma-separated; defaults to
-`https://<rp id>`).
+`https://<rp id>` plus the site and Editor origins under that domain).

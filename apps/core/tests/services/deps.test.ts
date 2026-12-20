@@ -43,6 +43,28 @@ describe("passkey relying party", () => {
     expect(relying_party({ SITE_PUBLIC_BASE_URL: "http://127.0.0.1:5101" }).id).toBe("localhost");
   });
 
+  it("accepts the hosted Editor beside the site without listing origins by hand", () => {
+    expect(
+      relying_party({ SITE_PUBLIC_BASE_URL: "https://artisan.st", EDITOR_PUBLIC_BASE_URL: "https://editor.artisan.st" }),
+    ).toEqual({ id: "artisan.st", origins: ["https://artisan.st", "https://editor.artisan.st"] });
+    expect(
+      relying_party({ SITE_PUBLIC_BASE_URL: "http://localhost:5101", EDITOR_PUBLIC_BASE_URL: "http://localhost:5102" }),
+    ).toEqual({ id: "localhost", origins: ["https://localhost", "http://localhost:5101", "http://localhost:5102"] });
+  });
+
+  it("leaves out an Editor the relying party does not cover, and lets a listed set replace the default", () => {
+    expect(
+      relying_party({ SITE_PUBLIC_BASE_URL: "https://artisan.st", EDITOR_PUBLIC_BASE_URL: "https://editor.example.com" }),
+    ).toEqual({ id: "artisan.st", origins: ["https://artisan.st"] });
+    expect(
+      relying_party({
+        SITE_PUBLIC_BASE_URL: "https://artisan.st",
+        EDITOR_PUBLIC_BASE_URL: "https://editor.artisan.st",
+        CORE_PASSKEY_ORIGINS: "https://artisan.st",
+      }),
+    ).toEqual({ id: "artisan.st", origins: ["https://artisan.st"] });
+  });
+
   it("refuses origins a browser would not allow to use the relying party", () => {
     expect(() =>
       relying_party({ CORE_PASSKEY_RP_ID: "artisan.st", CORE_PASSKEY_ORIGINS: "https://artisan.st,https://notartisan.st" }),
