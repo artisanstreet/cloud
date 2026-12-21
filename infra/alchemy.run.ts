@@ -90,6 +90,11 @@ const stack_program = Effect.gen(function* () {
   const passkey_rp_id = Option.getOrUndefined(deploy_env.CORE_PASSKEY_RP_ID);
   const passkey_origins = Option.getOrUndefined(deploy_env.CORE_PASSKEY_ORIGINS);
   const apple_team_id = Option.getOrUndefined(deploy_env.APPLE_TEAM_ID);
+  const editor_apns_key_id = Option.getOrUndefined(deploy_env.EDITOR_APNS_KEY_ID);
+  const editor_apns_private_key = Option.getOrUndefined(deploy_env.EDITOR_APNS_PRIVATE_KEY);
+  const editor_vapid_public_key = Option.getOrUndefined(deploy_env.EDITOR_VAPID_PUBLIC_KEY);
+  const editor_vapid_private_key = Option.getOrUndefined(deploy_env.EDITOR_VAPID_PRIVATE_KEY);
+  const editor_vapid_subject = Option.getOrUndefined(deploy_env.EDITOR_VAPID_SUBJECT);
   const google_client_id = Option.getOrUndefined(deploy_env.GOOGLE_CLIENT_ID);
   const google_client_secret = Option.getOrUndefined(deploy_env.GOOGLE_CLIENT_SECRET);
   const github_client_id = Option.getOrUndefined(deploy_env.GITHUB_CLIENT_ID);
@@ -122,6 +127,12 @@ const stack_program = Effect.gen(function* () {
       CORE_MASTER_KEY: deploy_env.CORE_MASTER_KEY,
       CORE_ADMIN_TOKEN: deploy_env.CORE_ADMIN_TOKEN,
       RELAY_INTERNAL_TOKEN: deploy_env.RELAY_INTERNAL_TOKEN,
+      ...(apple_team_id && editor_apns_key_id && editor_apns_private_key
+        ? { APPLE_TEAM_ID: apple_team_id, EDITOR_APNS_KEY_ID: editor_apns_key_id, EDITOR_APNS_PRIVATE_KEY: editor_apns_private_key }
+        : {}),
+      ...(editor_vapid_subject && editor_vapid_public_key && editor_vapid_private_key
+        ? { EDITOR_VAPID_SUBJECT: editor_vapid_subject, EDITOR_VAPID_PUBLIC_KEY: editor_vapid_public_key, EDITOR_VAPID_PRIVATE_KEY: editor_vapid_private_key }
+        : {}),
       ...(passkey_rp_id ? { CORE_PASSKEY_RP_ID: passkey_rp_id } : {}),
       ...(passkey_origins ? { CORE_PASSKEY_ORIGINS: passkey_origins } : {}),
       ...(google_client_id && google_client_secret
