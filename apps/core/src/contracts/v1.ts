@@ -495,6 +495,21 @@ export const DesktopRedeemReq = Schema.Struct({
   verifier: Base64url32,
 });
 
+export const RemoteApproveReq = Schema.Struct({ challenge: Base64url32 });
+export const RemoteApproveResp = Schema.Struct({ expires_at: Rfc3339 });
+
+export const RemoteRedeemReq = Schema.Struct({ verifier: Base64url32 });
+export const RemoteRedeemResp = Schema.Union(
+  Schema.Struct({ outcome: Schema.Literal("pending") }),
+  Schema.Struct({
+    outcome: Schema.Literal("signed_in"),
+    session_id: SessionId,
+    account_id: AccountId,
+    expires_at: Rfc3339,
+    totp_verified: Schema.Boolean,
+  }),
+);
+
 const bounded_base64url = (max: number) => Base64url.pipe(Schema.maxLength(max));
 const CredentialId = bounded_base64url(1364);
 const ClientDataJson = bounded_base64url(8192);

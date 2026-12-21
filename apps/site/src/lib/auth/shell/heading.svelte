@@ -58,11 +58,13 @@
   h1 {
     margin: 0;
     font: var(--kit-title);
+    overflow-wrap: anywhere;
   }
 
   p {
     margin: 0;
     font: var(--kit-caption);
+    overflow-wrap: anywhere;
     color: var(--kit-muted);
   }
 </style>
