@@ -137,6 +137,97 @@ describe("MachineRoom socket index and zero-copy forwarding", () => {
     vi.unstubAllGlobals();
   });
 
+  it("delivers the first Forge event after each hibernation and never revives a closed channel", async () => {
+    const first = new FakeWebSocket(make_attachment("first", "client"));
+    const second = new FakeWebSocket(make_attachment("second", "client"));
+    const forge = new FakeWebSocket(make_attachment("forge", "forge"));
+    const state = new FakeDurableObjectState([first, second, forge]);
+    const wake = () => new MachineRoom(state as unknown as DurableObjectState, {
+      MACHINE_ROOM: {} as DurableObjectNamespace,
+    });
+    const start = wake();
+    await start.webSocketMessage(first as unknown as WebSocket, make_frame_buffer(FrameKind.Open, 1, 0));
+    await start.webSocketMessage(first as unknown as WebSocket, make_frame_buffer(FrameKind.Open, 65535, 0));
+    await start.webSocketMessage(second as unknown as WebSocket, make_frame_buffer(FrameKind.Open, 422, 0));
+    const beat = make_frame_buffer(FrameKind.Noise, 65535);
+    const update = make_frame_buffer(FrameKind.Noise, 422);
+    const close = make_frame_buffer(FrameKind.Close, 1, 0);
+    const resumed = wake();
+    await resumed.webSocketMessage(forge as unknown as WebSocket, beat);
+    await resumed.webSocketMessage(forge as unknown as WebSocket, update);
+    await resumed.webSocketMessage(forge as unknown as WebSocket, close);
+    expect(first.sent.map(({ data }) => data)).toEqual([beat, close]);
+    expect(second.sent.map(({ data }) => data)).toEqual([update]);
+    await resumed.webSocketMessage(second as unknown as WebSocket, make_frame_buffer(FrameKind.Close, 422, 0));
+    const later = wake();
+    await later.webSocketMessage(forge as unknown as WebSocket, make_frame_buffer(FrameKind.Noise, 1));
+    await later.webSocketMessage(forge as unknown as WebSocket, update);
+    await later.webSocketMessage(forge as unknown as WebSocket, beat);
+    expect(first.sent.map(({ data }) => data)).toEqual([beat, close, beat]);
+    expect(second.sent.map(({ data }) => data)).toEqual([update]);
+  });
+
+  it("tells the Forge to stop a subscription when the client disconnect wakes the room", async () => {
+    const client = new FakeWebSocket(make_attachment("phone", "client"));
+    const forge = new FakeWebSocket(make_attachment("forge", "forge"));
+    const state = new FakeDurableObjectState([client, forge]);
+    const wake = () => new MachineRoom(state as unknown as DurableObjectState, {
+      MACHINE_ROOM: {} as DurableObjectNamespace,
+    });
+    await wake().webSocketMessage(client as unknown as WebSocket, make_frame_buffer(FrameKind.Open, 451, 0));
+    client.closed = true;
+    await wake().webSocketClose(client as unknown as WebSocket, 1000, "background");
+    expect(forge.sent).toHaveLength(2);
+    expect(forge.sent[1]!.data).toEqual(new Uint8Array(make_frame_buffer(FrameKind.Close, 451, 0)));
+  });
+
+  it("rejects an overlapping client channel without moving its subscription or closing its owner", async () => {
+    const phone = new FakeWebSocket(make_attachment("phone", "client"));
+    const desktop = new FakeWebSocket(make_attachment("desktop", "client"));
+    const forge = new FakeWebSocket(make_attachment("forge", "forge"));
+    const state = new FakeDurableObjectState([phone, desktop, forge]);
+    const wake = () => new MachineRoom(state as unknown as DurableObjectState, {
+      MACHINE_ROOM: {} as DurableObjectNamespace,
+    });
+    const open = make_frame_buffer(FrameKind.Open, 749, 0);
+    const update = make_frame_buffer(FrameKind.Noise, 749);
+    await wake().webSocketMessage(phone as unknown as WebSocket, open);
+    await wake().webSocketMessage(desktop as unknown as WebSocket, open);
+    expect(desktop.sent).toHaveLength(1);
+    expect(desktop.sent[0]!.data).toEqual(new Uint8Array(make_frame_buffer(FrameKind.Close, 749, 0)));
+    expect(forge.sent).toHaveLength(1);
+    await wake().webSocketMessage(forge as unknown as WebSocket, update);
+    expect(phone.sent.map(({ data }) => data)).toEqual([update]);
+    await wake().webSocketMessage(phone as unknown as WebSocket, make_frame_buffer(FrameKind.Close, 749, 0));
+    await wake().webSocketMessage(desktop as unknown as WebSocket, open);
+    await wake().webSocketMessage(forge as unknown as WebSocket, update);
+    expect(desktop.sent[1]!.data).toBe(update);
+  });
+
+  it("forgets the previous Forge's channels when a replacement wakes the room", async () => {
+    const phone = new FakeWebSocket(make_attachment("phone", "client"));
+    const desktop = new FakeWebSocket(make_attachment("desktop", "client"));
+    const old = new FakeWebSocket(make_attachment("previous", "forge"));
+    const replacement = new FakeWebSocket(make_attachment("next", "forge"));
+    const state = new FakeDurableObjectState([phone, desktop, old]);
+    const wake = () => new MachineRoom(state as unknown as DurableObjectState, {
+      MACHINE_ROOM: {} as DurableObjectNamespace,
+    });
+    const open = make_frame_buffer(FrameKind.Open, 12, 0);
+    await wake().webSocketMessage(phone as unknown as WebSocket, open);
+    old.closed = true;
+    state.sockets.push(replacement);
+    const update = make_frame_buffer(FrameKind.Noise, 12);
+    await wake().webSocketMessage(replacement as unknown as WebSocket, update);
+    expect(phone.sent).toHaveLength(0);
+    await wake().webSocketMessage(desktop as unknown as WebSocket, open);
+    phone.closed = true;
+    await wake().webSocketClose(phone as unknown as WebSocket, 1000, "");
+    expect(replacement.sent.map(({ data }) => data)).toEqual([open]);
+    await wake().webSocketMessage(replacement as unknown as WebSocket, update);
+    expect(desktop.sent[0]!.data).toBe(update);
+  });
+
   it("hydrates once after hibernation wake and performs zero scans or deserializations on subsequent frames", async () => {
     const clients = Array.from({ length: 64 }, (_, i) => new FakeWebSocket(make_attachment(`client-${i}`, "client")));
     const forge = new FakeWebSocket(make_attachment("forge-0", "forge"));
