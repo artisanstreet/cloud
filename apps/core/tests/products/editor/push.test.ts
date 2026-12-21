@@ -105,8 +105,10 @@ describe("Editor push delivery", () => {
     expect(headers.get("apns-topic")).toBe("com.artisanstreet.editor");
     expect(headers.get("apns-push-type")).toBe("alert");
     expect(JSON.parse(String(init?.body))).toMatchObject({
-      aps: { alert: { title: "Artisan Editor", body: "An agent needs your answer." } },
-      artisan: computer.machine_id + "|" + changed.thread,
+      aps: {
+        alert: { title: "Artisan Editor", body: "An agent needs your answer." },
+        "thread-id": computer.machine_id + "|" + changed.thread,
+      },
     });
     expect((await computer.revoke()).status).toBe(200);
     expect((await computer.status()).status).toBeGreaterThanOrEqual(400);

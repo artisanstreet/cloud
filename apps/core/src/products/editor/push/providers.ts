@@ -109,8 +109,7 @@ export const send = Effect.fn("editor.notify")(function* (
             "content-type": "application/json",
           },
           body: JSON.stringify({
-            aps: { alert: { title, body }, sound: "default", "thread-id": topic },
-            artisan: tag,
+            aps: { alert: { title, body }, sound: "default", "thread-id": tag },
           }),
         });
       }),
