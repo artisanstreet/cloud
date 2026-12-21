@@ -411,3 +411,10 @@ create table if not exists signup_requests (
 );
 
 create index if not exists signup_requests_expiry on signup_requests (expires_at);
+
+create table if not exists editor_push_subscriptions (
+  session_id text primary key references sessions (id) on delete cascade,
+  destination_hash text not null unique,
+  subscription bytea not null,
+  updated_at timestamptz not null default now()
+);

@@ -1,5 +1,6 @@
 import * as E from "./editor/credentials.ts";
 import * as S from "./editor/settings.ts";
+import * as Push from "./editor/push.ts";
 import * as P from "./passwords.ts";
 import { Schema } from "effect";
 import * as T from "./telemetry.ts";
@@ -28,6 +29,10 @@ export const R = {
   credentials_key: reg({ method: "POST", path: "/v1/editor/credentials/key", summary: "Unlock this account’s engine credentials on an enrolled computer", tags: ["editor"], auth: "machine", request_schema: E.List, response_schema: E.Key }),
   credentials_read: reg({ method: "POST", path: "/v1/editor/credentials/read", summary: "Restore one current engine credential on an enrolled computer", tags: ["editor"], auth: "machine", request_schema: E.Read, response_schema: E.Released }),
   credentials_write: reg({ method: "POST", path: "/v1/editor/credentials/write", summary: "Save, rotate or remove a managed engine login", tags: ["editor"], auth: "machine", request_schema: E.Write, response_schema: E.Receipt }),
+  push_providers: reg({ method: "GET", path: "/v1/editor/push", summary: "Discover notification providers for this Editor", tags: ["editor"], auth: "session", response_schema: Push.Providers }),
+  push_register: reg({ method: "POST", path: "/v1/editor/push", summary: "Enable or disable notifications on this session", tags: ["editor"], auth: "session", request_schema: Push.Registration, response_schema: Push.Accepted }),
+  push_status: reg({ method: "POST", path: "/v1/editor/push/status", summary: "Check for active notification recipients without sending a thread identifier", tags: ["editor"], auth: "machine", request_schema: Push.Check, response_schema: Push.Status }),
+  push_notify: reg({ method: "POST", path: "/v1/editor/push/notify", summary: "Send an enrolled computer’s thread alert to this account’s devices", tags: ["editor"], auth: "machine", request_schema: Push.Alert, response_schema: Push.Accepted }),
   settings_key: reg({ method: "POST", path: "/v1/editor/settings/key", summary: "Unlock this account’s settings on an enrolled computer", tags: ["editor"], auth: "machine", request_schema: S.Unlock, response_schema: S.Key }),
   settings_pull: reg({ method: "POST", path: "/v1/editor/settings/pull", summary: "Read account settings changed after a revision", tags: ["editor"], auth: "machine", request_schema: S.Pull, response_schema: S.Changes }),
   settings_push: reg({ method: "POST", path: "/v1/editor/settings/push", summary: "Save or remove account settings from an enrolled computer", tags: ["editor"], auth: "machine", request_schema: S.Push, response_schema: S.Pushed }),
