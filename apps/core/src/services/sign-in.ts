@@ -92,6 +92,7 @@ export const list_methods = (account_id: string) =>
     const rows = yield* db_run(() => list_sign_in_methods_by_account.run(db, { account_id }));
     return {
       email: account.email,
+      legacy_email: account.legacy_email,
       methods: rows.map((row) => ({ kind: row.kind as SignInKind, created_at: row.created_at })) };
   });
 

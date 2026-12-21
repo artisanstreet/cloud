@@ -42,7 +42,7 @@ describe("passkey signup", () => {
     const cookie = created.headers.get("set-cookie")!.split(";")[0]!;
     const get = (path: string) => api(rig.app, "GET", "/v1/account/" + path, { headers: { cookie } });
     expect(ok(await get("profile"))).toMatchObject({ username: "ada", display_name: "Ada Lovelace" });
-    expect(ok(await get("sign-in-methods"))).toMatchObject({ methods: [] });
+    expect(ok(await get("sign-in-methods"))).toMatchObject({ legacy_email: false, methods: [] });
     expect((await post(rig, "finish", answer)).status).toBe(410);
     ok(await api(rig.app, "POST", "/v1/auth/magic/request", { body: { email } }));
     expect(rig.mail.at(-1)!.text).not.toContain("token=");

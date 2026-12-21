@@ -20801,6 +20801,7 @@
                   "type": "object",
                   "required": [
                     "email",
+                    "legacy_email",
                     "methods"
                   ],
                   "properties": {
@@ -20808,6 +20809,9 @@
                       "type": "string",
                       "description": "a string matching the pattern ^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
                       "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+                    },
+                    "legacy_email": {
+                      "type": "boolean"
                     },
                     "methods": {
                       "type": "array",
@@ -22377,6 +22381,7 @@
                   "type": "object",
                   "required": [
                     "email",
+                    "legacy_email",
                     "methods"
                   ],
                   "properties": {
@@ -22384,6 +22389,9 @@
                       "type": "string",
                       "description": "a string matching the pattern ^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
                       "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+                    },
+                    "legacy_email": {
+                      "type": "boolean"
                     },
                     "methods": {
                       "type": "array",
@@ -22582,6 +22590,7 @@
                   "type": "object",
                   "required": [
                     "email",
+                    "legacy_email",
                     "methods"
                   ],
                   "properties": {
@@ -22589,6 +22598,9 @@
                       "type": "string",
                       "description": "a string matching the pattern ^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
                       "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+                    },
+                    "legacy_email": {
+                      "type": "boolean"
                     },
                     "methods": {
                       "type": "array",

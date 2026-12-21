@@ -258,7 +258,10 @@ describe("migrating email accounts", () => {
       post(rig, "/v1/auth/magic/request", { email }),
     );
     await ok(post(rig, "/v1/auth/magic/consume", { token: rig.token_for_email(email) }));
+    const methods = () => ok(api(rig.app, "GET", "/v1/account/sign-in-methods", { headers: bearer(account.token) }));
+    expect(await methods()).toMatchObject({ legacy_email: true, methods: [{ kind: "email" }] });
     const { authenticator } = await added(rig, account);
+    expect(await methods()).toMatchObject({ legacy_email: false, methods: [] });
     const finish = await post(rig, "/v1/auth/magic/finalize", { requestId: request_id, requestSecret: request_secret });
     expect(refusal(finish)).toEqual([403, "forbidden"]);
     expect(finish.headers.get("set-cookie")).toBeNull();

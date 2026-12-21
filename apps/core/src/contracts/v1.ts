@@ -569,7 +569,7 @@ export const PasskeyRegisterResp = Schema.Struct({ passkey: Passkey });
 export const PasskeyListResp = Schema.Struct({ passkeys: Schema.Array(Passkey) });
 
 export const SignInMethod = Schema.Struct({ kind: SignInKind, created_at: Rfc3339 });
-export const SignInMethodsResp = Schema.Struct({ email: Email, methods: Schema.Array(SignInMethod) });
+export const SignInMethodsResp = Schema.Struct({ email: Email, legacy_email: Schema.Boolean, methods: Schema.Array(SignInMethod) });
 export const SignInMethodRemoveReq = Schema.Struct({ totpCode: Schema.optional(Schema.String) });
 
 export const VersionResp = Schema.Struct({
