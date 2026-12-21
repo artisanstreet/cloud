@@ -592,6 +592,24 @@ export const PasskeyAttestation = Schema.Struct({
   attestation_object: bounded_base64url(65536),
 });
 
+export const SignupStartReq = Schema.Struct({ email: Email.check(Schema.isMaxLength(254)) });
+export const SignupStartResp = Schema.Struct({ request_id: Base64url32, expires_at: Rfc3339 });
+export const SignupUsernameReq = Schema.Struct({
+  request_id: Base64url32,
+  username: ProfileUsernameReq.fields.username,
+});
+export const SignupUsernameResp = Schema.Struct({ available: Schema.Boolean });
+export const SignupOptionsReq = Schema.Struct({
+  request_id: Base64url32,
+  display_name: ProfileNameReq.fields.displayName,
+  code: Schema.String.check(Schema.isPattern(/^\d{6}$/)),
+});
+export const SignupFinishReq = Schema.Struct({
+  request_id: PasskeyRequestId,
+  username: ProfileUsernameReq.fields.username,
+  credential: PasskeyAttestation,
+});
+
 export const PasskeyRegisterReq = Schema.Struct({
   request_id: PasskeyRequestId,
   name: at_most(120).check(Schema.makeFilter((input: string) => input.trim() !== "" || "a name")),
@@ -611,7 +629,7 @@ export const PasskeyListResp = Schema.Struct({ passkeys: Schema.Array(Passkey) }
 
 export const SignInMethod = Schema.Struct({ kind: SignInKind, created_at: Rfc3339 });
 
-export const SignInMethodsResp = Schema.Struct({ email: Email, methods: Schema.Array(SignInMethod) });
+export const SignInMethodsResp = Schema.Struct({ email: Email, legacy_email: Schema.optionalKey(Schema.Boolean), methods: Schema.Array(SignInMethod) });
 
 export const SignInMethodRemoveReq = Schema.Struct({
   totpCode: Schema.optionalKey(Schema.String),
@@ -661,6 +679,11 @@ export type OauthProvider = typeof OauthProvider.Type;
 export type OauthStartResp = typeof OauthStartResp.Type;
 export type OauthCallbackResp = typeof OauthCallbackResp.Type;
 export type DesktopGrantResp = typeof DesktopGrantResp.Type;
+export type SignupStartResp = typeof SignupStartResp.Type;
+export type SignupOptionsReq = typeof SignupOptionsReq.Type;
+export type SignupFinishReq = typeof SignupFinishReq.Type;
+export type PasskeyOptionsResp = typeof PasskeyOptionsResp.Type;
+export type PasskeyRegisterOptionsResp = typeof PasskeyRegisterOptionsResp.Type;
 export type PasskeyAssertion = typeof PasskeyAssertion.Type;
 export type PasskeyAttestation = typeof PasskeyAttestation.Type;
 export type Passkey = typeof Passkey.Type;

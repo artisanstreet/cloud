@@ -224,3 +224,50 @@ describe("CoreApi responses", () => {
     expect(sent).toHaveLength(1);
   });
 });
+
+describe("passkey exchange", () => {
+  const signup = "k".repeat(43);
+  const challenge = "c".repeat(43);
+  const request = "pkreq_" + ulid;
+  const expires_at = finalized_body.expires_at;
+  const credential = { id: "aWQ", client_data_json: "e30", attestation_object: "AQID" };
+  const options = {
+    request_id: request, expires_at, challenge, rp_id: "artisan.test", rp_name: "Artisan",
+    user: { id: signup, name: "ada@example.com", display_name: "Ada" }, exclude: [],
+  };
+
+  it("keeps verification codes and attestations on their respective requests", async () => {
+    const { sent, run } = core([
+      reply(200, { request_id: signup, expires_at }),
+      reply(200, options),
+      reply(200, finalized_body),
+    ]);
+    const created = await run((api) => Effect.gen(function* () {
+      const { request_id } = yield* api.start_signup("ada@example.com");
+      const registration = yield* api.signup_options({ request_id, display_name: "Ada", code: "012345" });
+      return yield* api.finish_signup({ request_id: registration.request_id, username: "ada", credential });
+    }));
+    expect(Exit.isSuccess(created)).toBe(true);
+    expect(sent.map((call) => call.body)).toEqual([
+      { email: "ada@example.com" },
+      { request_id: signup, display_name: "Ada", code: "012345" },
+      { request_id: request, username: "ada", credential },
+    ]);
+    expect(sent.every((call) => call.credentials === "include")).toBe(true);
+  });
+
+  it("rejects malformed challenges before prompting and never retries a consumed assertion", async () => {
+    const { sent, run } = core([
+      reply(200, { ...options, challenge: "short" }),
+      reply(503, { error: { code: "busy", message: "busy" } }),
+    ]);
+    expect(failure_of(await run((api) => api.passkey_options))).toBeInstanceOf(DecodeFailure);
+    const assertion = {
+      id: "aWQ", client_data_json: "e30", authenticator_data: "AQID", signature: "AQID", user_handle: signup,
+    };
+    const attempted = await run((api) => api.finish_passkey(request, assertion));
+    expect(failure_of(attempted)).toBeInstanceOf(ApiFailure);
+    expect(sent).toHaveLength(2);
+    expect(sent[1]?.body).toEqual({ request_id: request, credential: assertion });
+  });
+});

@@ -102,6 +102,24 @@ const make = (base: string, active_account: Effect.Effect<Option.Option<string>>
       update_profile_username: (username: string) => post("/v1/account/profile/username", C.ProfileUsernameReq, { username }, C.ProfileResp, malformed),
       update_profile_phone: (phone: string | null) => post("/v1/account/profile/phone", C.ProfilePhoneReq, { phone }, C.ProfileResp, malformed),
       update_profile_avatar: (avatar: string) => post("/v1/account/profile/avatar", C.ProfileAvatarReq, { avatar }, C.ProfileResp, malformed),
+      start_signup: (email: string) =>
+        post("/v1/auth/signup/start", C.SignupStartReq, { email }, C.SignupStartResp, () => new InvalidEmail()),
+      signup_username: (request_id: string, username: string) =>
+        post("/v1/auth/signup/username", C.SignupUsernameReq, { request_id, username }, C.SignupUsernameResp, malformed),
+      signup_options: (body: C.SignupOptionsReq) =>
+        post("/v1/auth/signup/options", C.SignupOptionsReq, body, C.PasskeyRegisterOptionsResp, malformed),
+      finish_signup: (body: C.SignupFinishReq) =>
+        post("/v1/auth/signup/finish", C.SignupFinishReq, body, C.MagicFinalizeResp, malformed),
+      passkey_options: post_empty("/v1/auth/passkey/options", C.PasskeyOptionsResp),
+      finish_passkey: (request_id: string, credential: C.PasskeyAssertion) =>
+        post("/v1/auth/passkey/finish", C.PasskeyFinishReq, { request_id, credential }, C.MagicFinalizeResp, malformed),
+      passkeys: get(HttpClientRequest.get("/v1/account/passkeys"), C.PasskeyListResp),
+      add_passkey_options: (factor: typeof C.PasskeyStepUpReq.Type) =>
+        post("/v1/account/passkeys/options", C.PasskeyStepUpReq, factor, C.PasskeyRegisterOptionsResp, malformed),
+      add_passkey: (request_id: string, name: string, credential: C.PasskeyAttestation) =>
+        post("/v1/account/passkeys", C.PasskeyRegisterReq, { request_id, name, credential }, C.PasskeyRegisterResp, malformed),
+      remove_passkey: (id: string, factor: typeof C.PasskeyStepUpReq.Type) =>
+        post(path_of("/v1/account/passkeys", id, "/revoke"), C.PasskeyStepUpReq, factor, C.Revoked, malformed),
       request_magic_link: (email: string) =>
         post("/v1/auth/magic/request", C.MagicRequest, { email }, C.MagicRequestResp, () => new InvalidEmail()),
       login_status: (request_id: string, request_secret: string) =>

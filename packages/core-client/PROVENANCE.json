@@ -1,7 +1,7 @@
 {
-  "core_commit": "5328c98744afceb315fa7f5389e06ed78702d285",
+  "core_commit": "3e581497e1eb1d0a8bcb34daf1d5181612d30e0c",
   "source_path": "apps/core/src/contracts/v1.ts",
-  "source_sha256": "bcc3ab90ea1908dad8c22a2b191b746a065c08480f17d3efbcc1cee5148e7c76",
+  "source_sha256": "a6ffc608986ad4d1272011cdd78037aa025d47e1c5062883897163f9aa4c946f",
   "copy_path": "packages/core-client/src/contract-v1.ts",
   "copy_method": "manual port of the Effect 3 source schemas to Effect 4 Schema APIs; field names, literals and patterns kept wire-identical; server-only helpers (decode_request, encode_response, json_schema_for) omitted; PhoneLogin and PhoneLoginResult ported from apps/core/src/contracts/passwords.ts",
   "note": "Re-port whenever apps/core/src/contracts/v1.ts changes and update this file, source_sha256 and core_commit together."
