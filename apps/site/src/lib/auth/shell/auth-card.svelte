@@ -1,85 +1,65 @@
 <script lang="ts">
+  import "@artisanstreet/ui/editor-kit.css";
   import type { Snippet } from "svelte";
+  import { page } from "$app/state";
   import Card from "../card/card.svelte";
 
   let { children, padded = true }: { children: Snippet; padded?: boolean } = $props();
 </script>
 
-<main>
+<main data-kit={page.data["theme"] ?? "system"}>
   <div class="frame">
-    <Card radius="var(--outer-radius)">
-      <div class="stack">
-        <header>
-          <span class="wordmark" role="img" aria-label="Artisan"></span>
-        </header>
-        <div class="inner">
-          <Card surface="color-mix(in oklch, var(--bg-raised), var(--ink) 6%)" radius="var(--inner-radius)">
-            {#if padded}
-              <div class="body">{@render children()}</div>
-            {:else}
-              {@render children()}
-            {/if}
-          </Card>
-        </div>
-      </div>
+    <Card kind="card">
+      <header>
+        <span class="wordmark" role="img" aria-label="Artisan"></span>
+      </header>
+      <Card kind="inset">
+        {#if padded}
+          <div class="body">{@render children()}</div>
+        {:else}
+          {@render children()}
+        {/if}
+      </Card>
     </Card>
   </div>
 </main>
 
 <style>
   main {
-    min-height: 100dvh;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     place-items: center;
+    min-height: 100dvh;
+    padding: 32px 16px;
+    background: linear-gradient(
+      in oklab,
+      light-dark(color-mix(in oklab, var(--kit-frame), black 1.65%), color-mix(in oklab, var(--kit-frame), white 2.2%)),
+      var(--kit-frame) 20.9%
+    );
   }
 
   .frame {
-    position: relative;
-    z-index: 1;
-    --inset: var(--sp-2);
-    --outer-radius: calc(var(--radius-md) + var(--inset));
-    --field-inset: var(--sp-4);
-    --field-radius: var(--radius-sm);
-    --field-height: 2.25rem;
-    display: flex;
-    flex-direction: column;
-    width: min(25rem, 100% - 2rem);
-    min-height: 16rem;
-  }
-
-  .stack {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
+    width: min(400px, 100%);
   }
 
   header {
-    padding: var(--sp-6);
+    display: flex;
+    padding: 16px;
+    margin-bottom: 8px;
   }
 
   .wordmark {
     display: block;
-    height: 4.5rem;
-    aspect-ratio: 311 / 512;
+    height: 72px;
+    aspect-ratio: 136.675 / 225.15;
     background-color: currentColor;
-    mask-image: url("../assets/wordmark.svg");
-    mask-position: center;
-    mask-size: contain;
-    mask-repeat: no-repeat;
-  }
-
-  .inner {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    --inner-radius: var(--radius-md);
-    margin: 0 var(--inset) var(--inset);
+    mask: url("../assets/wordmark.svg") center / contain no-repeat;
   }
 
   .body {
     display: flex;
     flex-direction: column;
-    gap: var(--sp-4);
-    padding: var(--field-inset);
+    gap: 16px;
+    padding: 12px;
   }
 </style>

@@ -1,18 +1,40 @@
 import { Effect, Fiber, Layer, Option, PubSub } from "effect";
 import { TestClock } from "effect/testing";
 import { beforeEach, describe, expect, it } from "vitest";
-import { ApiFailure, CoreApi, SecondFactor, TransportFailure, type LoginStatus } from "@artisanstreet/core-client";
-import { edited, finish_problem, FinishProblem, Flow, sign_in } from "../../../../src/lib/auth/sign-in/flow.ts";
+import {
+  ApiFailure,
+  CoreApi,
+  SecondFactor,
+  TransportFailure,
+  type LoginStatus,
+} from "@artisanstreet/core-client";
+import {
+  edited,
+  finish_problem,
+  FinishProblem,
+  Flow,
+  requires_factor,
+  sign_in,
+} from "../../../../src/lib/auth/sign-in/flow.ts";
 import { Handoff, HandoffChannel } from "../../../../src/lib/auth/sign-in/handoff.ts";
 import { friendly_error } from "../../../../src/lib/auth/sign-in/messages.ts";
 import type { LoginState } from "../../../../src/lib/auth/sign-in/state.ts";
 
-const forbidden = new ApiFailure({ status: 403, code: "forbidden", message: "second factor required", request_id: "r" });
+const forbidden = new ApiFailure({
+  status: 403,
+  code: "forbidden",
+  message: "second factor required",
+  request_id: "r",
+});
 
 describe("finish_problem", () => {
   it("treats a refused code as a rejected code", () => {
-    expect(finish_problem(forbidden, SecondFactor.Totp({ code: "123456" }))).toEqual(FinishProblem.CodeRejected());
-    expect(finish_problem(forbidden, SecondFactor.Recovery({ code: "k7f2" }))).toEqual(FinishProblem.CodeRejected());
+    expect(finish_problem(forbidden, SecondFactor.Totp({ code: "123456" }))).toEqual(
+      FinishProblem.CodeRejected(),
+    );
+    expect(finish_problem(forbidden, SecondFactor.Recovery({ code: "k7f2" }))).toEqual(
+      FinishProblem.CodeRejected(),
+    );
   });
 
   it("keeps the service's reason when no code was sent", () => {
@@ -22,7 +44,12 @@ describe("finish_problem", () => {
   });
 
   it("does not blame the code for transport or rate-limit failures", () => {
-    const limited = new ApiFailure({ status: 429, code: "rate_limited", message: "slow down", request_id: "r" });
+    const limited = new ApiFailure({
+      status: 429,
+      code: "rate_limited",
+      message: "slow down",
+      request_id: "r",
+    });
     expect(finish_problem(new TransportFailure(), SecondFactor.Totp({ code: "123456" }))).toEqual(
       FinishProblem.Failed({ message: friendly_error(new TransportFailure()) }),
     );
@@ -42,9 +69,9 @@ describe("edited", () => {
   };
 
   it("clears a finishing problem once the code changes", () => {
-    expect(edited(Flow.Approved({ login, error: Option.some(FinishProblem.CodeRejected()) }))).toEqual(
-      Flow.Approved({ login, error: Option.none() }),
-    );
+    expect(
+      edited(Flow.Approved({ login, error: Option.some(FinishProblem.CodeRejected()) })),
+    ).toEqual(Flow.Approved({ login, error: Option.none() }));
   });
 
   it("returns to the form after a terminal failure", () => {
@@ -64,7 +91,11 @@ const harness = Effect.gen(function* () {
   const checks = { count: 0 };
   const api = Layer.mock(CoreApi)({
     request_magic_link: () =>
-      Effect.succeed({ request_id: "logreq_1", request_secret: "secret", expires_at: "2026-10-29T12:00:00Z" }),
+      Effect.succeed({
+        request_id: "logreq_1",
+        request_secret: "secret",
+        expires_at: "2026-10-29T12:00:00Z",
+      }),
     login_status: () =>
       Effect.sync(() => {
         checks.count += 1;
@@ -90,7 +121,9 @@ const settle = (done: () => boolean) =>
     Effect.repeat({ until: (ready) => ready, times: 1000 }),
   );
 
-const run = <A>(body: (h: Effect.Success<typeof harness>) => Effect.Effect<A, never, CoreApi | HandoffChannel>) =>
+const run = <A>(
+  body: (h: Effect.Success<typeof harness>) => Effect.Effect<A, never, CoreApi | HandoffChannel>,
+) =>
   Effect.gen(function* () {
     const h = yield* harness;
     return yield* body(h).pipe(Effect.provide(h.layer));
@@ -134,4 +167,18 @@ describe("sign_in waiting for approval", () => {
     expect(result.after_poll).toBe(2);
     expect(result.posted).toEqual([]);
   });
+});
+
+it("asks for an enrolled factor during approval, never while collecting an already finished session", () => {
+  const login: LoginState = {
+    request_id: "r",
+    email: "user@example.test",
+    expires_at: "2026-12-21T05:00:00.000Z",
+    phase: "email_approved",
+    totp_required: false,
+  };
+  expect(requires_factor(login)).toBe(false);
+  expect(requires_factor({ ...login, phone: true })).toBe(true);
+  expect(requires_factor({ ...login, totp_required: true })).toBe(true);
+  expect(requires_factor({ ...login, phase: "completed", totp_required: true })).toBe(false);
 });

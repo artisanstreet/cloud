@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Effect } from "effect";
-  import artisan_neo from "../assets/fonts/artisan-neo-variable.woff2";
+  import artisan_neo from "@artisanstreet/ui/fonts/artisan-neo/variable.woff2";
   import "./editor.css";
   import tux from "../assets/tux.png";
   import Outline from "./outline.svelte";

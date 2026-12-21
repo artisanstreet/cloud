@@ -1,9 +1,8 @@
 <script lang="ts" effect>
   import { Effect, Option } from "effect";
   import { DesktopView, grant_desktop, incomplete_message, recall_handoff } from "../../../../lib/auth/desktop/handoff.ts";
-  import { Feedback } from "../../../../lib/auth/sign-in/view.ts";
-  import FeedbackLabel from "../../../../lib/auth/feedback/feedback.svelte";
   import AuthCard from "../../../../lib/auth/shell/auth-card.svelte";
+  import Button from "../../../../lib/auth/shell/button.svelte";
   import Heading from "../../../../lib/auth/shell/heading.svelte";
 
   const grant = Effect.gen(function* () {
@@ -24,9 +23,9 @@
 
 <AuthCard>
   {#if DesktopView.$is("Incomplete")(view)}
-    <Heading title="Couldn't sign in to Artisan Editor" />
-    <FeedbackLabel feedback={Feedback.Error({ message: incomplete_message })} id="desktop-feedback" />
+    <Heading title="Couldn't sign in to Artisan Editor" text={incomplete_message} alert />
   {:else}
-    <Heading title="Signing you in" text="Handing your sign-in to Artisan Editor." working />
+    <Heading title="Sign in to Artisan Editor" text="We're handing your sign-in back to the app." />
+    <Button type="button" working working_text="Signing you in">Sign in</Button>
   {/if}
 </AuthCard>

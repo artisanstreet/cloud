@@ -64,15 +64,15 @@
     --tone: transparent;
     display: grid;
     grid-template-rows: 0fr;
-    transition: grid-template-rows var(--duration-fast) var(--ease-smooth-out);
+    transition: grid-template-rows 250ms var(--kit-smooth-out);
   }
 
   .feedback[data-tone="error"] {
-    --tone: oklch(0.66 0.2 22);
+    --tone: var(--kit-danger);
   }
 
   .feedback[data-tone="success"] {
-    --tone: oklch(0.74 0.17 152);
+    --tone: var(--kit-success);
   }
 
   .feedback[data-tone="error"],
@@ -87,18 +87,17 @@
 
   .visual {
     margin: 0;
-    padding-top: var(--sp-2);
-    font-size: 0.75rem;
-    line-height: 1.125rem;
-    color: color-mix(in oklch, var(--tone) 85%, var(--ink));
+    padding: 8px;
+    font: var(--kit-caption);
+    color: var(--tone);
     opacity: 0;
     filter: blur(2px);
     transform: translateY(-4px);
     transition:
-      opacity var(--revert-dur) ease-out,
-      filter var(--revert-dur) ease-out,
-      transform var(--duration-fast) var(--ease-smooth-out),
-      color var(--revert-dur) ease-out;
+      opacity 250ms var(--kit-smooth-out),
+      filter 250ms var(--kit-smooth-out),
+      transform 250ms var(--kit-smooth-out),
+      color 250ms var(--kit-smooth-out);
   }
 
   .feedback[data-tone="error"] .visual,

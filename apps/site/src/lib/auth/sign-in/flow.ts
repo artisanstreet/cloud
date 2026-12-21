@@ -1,10 +1,15 @@
 import { Data, Effect, Match, Option, Queue, Schedule, Stream } from "effect";
-import { CoreApi, is_transient, SecondFactor, type MagicRequestResp, type MagicStatusResp } from "@artisanstreet/core-client";
+import {
+  CoreApi,
+  is_transient,
+  SecondFactor,
+  type MagicRequestResp,
+  type MagicStatusResp,
+} from "@artisanstreet/core-client";
 import { approved_for, Handoff, HandoffChannel } from "./handoff.ts";
 import { friendly_error, type SignInFailure } from "./messages.ts";
 import { finalize_payload, RequestLost, type LoginState } from "./state.ts";
 import { clear_secret, load_secret, store_secret } from "./storage.ts";
-import type { OauthProblem, Provider } from "./oauth.ts";
 
 export type FinishProblem = Data.TaggedEnum<{
   CodeRejected: {};
@@ -15,8 +20,6 @@ export const FinishProblem = Data.taggedEnum<FinishProblem>();
 
 export type Flow = Data.TaggedEnum<{
   Idle: {};
-  Redirecting: { readonly provider: Provider };
-  ProviderFailed: { readonly provider: Provider; readonly problem: OauthProblem };
   Sending: {};
   Waiting: { readonly login: LoginState };
   Approved: { readonly login: LoginState; readonly error: Option.Option<FinishProblem> };
@@ -59,10 +62,14 @@ const status_of = (login: LoginState) =>
   Effect.gen(function* () {
     const api = yield* CoreApi;
     const secret = yield* load_secret(login.request_id);
-    const request_secret = yield* Effect.fromOption(secret).pipe(Effect.mapError(() => new RequestLost()));
+    const request_secret = yield* Effect.fromOption(secret).pipe(
+      Effect.mapError(() => new RequestLost()),
+    );
     return yield* api
       .login_status(login.request_id, request_secret)
-      .pipe(Effect.retry({ while: is_transient, times: 10, schedule: Schedule.spaced("3 seconds") }));
+      .pipe(
+        Effect.retry({ while: is_transient, times: 10, schedule: Schedule.spaced("3 seconds") }),
+      );
   });
 
 const await_settled = (
@@ -117,7 +124,12 @@ const finalize = (login: LoginState, factor: SecondFactor) =>
     yield* api.finalize_magic_link(payload);
   });
 
-export const complete = (login: LoginState, factor: SecondFactor, destination: string, emit: Emit) =>
+export const complete = (
+  login: LoginState,
+  factor: SecondFactor,
+  destination: string,
+  emit: Emit,
+) =>
   Effect.gen(function* () {
     const api = yield* CoreApi;
     yield* emit(Flow.Finishing({ login }));
@@ -138,12 +150,14 @@ export const complete = (login: LoginState, factor: SecondFactor, destination: s
 const settled = (login: LoginState, destination: string, emit: Emit) =>
   Match.value(login.phase).pipe(
     Match.when("email_approved", () =>
-      login.totp_required
+      requires_factor(login)
         ? emit(Flow.Approved({ login, error: Option.none() }))
         : complete(login, SecondFactor.None(), destination, emit),
     ),
     Match.when("completed", () => complete(login, SecondFactor.None(), destination, emit)),
-    Match.when("expired", () => clear_secret(login.request_id).pipe(Effect.andThen(emit(Flow.Expired())))),
+    Match.when("expired", () =>
+      clear_secret(login.request_id).pipe(Effect.andThen(emit(Flow.Expired()))),
+    ),
     Match.when("pending", () => emit(Flow.Waiting({ login }))),
     Match.exhaustive,
   );
@@ -153,7 +167,9 @@ export const sign_in = (email: string, destination: string, emit: Emit) =>
     yield* emit(Flow.Sending());
     const login = yield* request(email.trim());
     yield* emit(Flow.Waiting({ login }));
-    const result = yield* await_approval(login).pipe(Effect.tapError(() => clear_secret(login.request_id)));
+    const result = yield* await_approval(login).pipe(
+      Effect.tapError(() => clear_secret(login.request_id)),
+    );
     yield* settled(result, destination, emit);
   }).pipe(Effect.catch((failure) => emit(Flow.Failed({ message: friendly_error(failure) }))));
 
@@ -161,8 +177,6 @@ const none = () => Option.none<string>();
 
 const login_of = Flow.$match({
   Idle: () => Option.none<LoginState>(),
-  Redirecting: () => Option.none<LoginState>(),
-  ProviderFailed: () => Option.none<LoginState>(),
   Sending: () => Option.none<LoginState>(),
   Waiting: ({ login }) => Option.some(login),
   Approved: ({ login }) => Option.some(login),
@@ -180,17 +194,21 @@ export const abandon = (flow: Flow): Effect.Effect<void> =>
 
 export const failure_message = Flow.$match({
   Idle: none,
-  Redirecting: none,
-  ProviderFailed: none,
   Sending: none,
   Waiting: none,
   Approved: ({ error }) =>
     Option.flatMap(
       error,
-      FinishProblem.$match({ CodeRejected: () => Option.none<string>(), Failed: ({ message }) => Option.some(message) }),
+      FinishProblem.$match({
+        CodeRejected: () => Option.none<string>(),
+        Failed: ({ message }) => Option.some(message),
+      }),
     ),
   Finishing: none,
-  Expired: () => Option.some("This sign-in link has expired. Request a fresh one and open it within a few minutes."),
+  Expired: () =>
+    Option.some(
+      "This sign-in link has expired. Request a fresh one and open it within a few minutes.",
+    ),
   Failed: ({ message }) => Option.some(message),
   SignedIn: none,
 });
@@ -199,8 +217,6 @@ const unchanged = (flow: Flow): Flow => flow;
 
 export const edited: (flow: Flow) => Flow = Flow.$match({
   Idle: unchanged,
-  Redirecting: unchanged,
-  ProviderFailed: () => Flow.Idle(),
   Sending: unchanged,
   Waiting: unchanged,
   Approved: ({ login }) => Flow.Approved({ login, error: Option.none() }),
@@ -209,3 +225,11 @@ export const edited: (flow: Flow) => Flow = Flow.$match({
   Failed: () => Flow.Idle(),
   SignedIn: unchanged,
 });
+
+export const finish_problem_of = (flow: Flow) =>
+  Flow.$is("Approved")(flow)
+    ? flow.error
+    : Option.map(failure_message(flow), (message) => FinishProblem.Failed({ message }));
+
+export const requires_factor = (login: LoginState) =>
+  login.phase !== "completed" && (login.totp_required || login.phone === true);

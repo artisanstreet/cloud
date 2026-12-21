@@ -4,30 +4,23 @@
   let {
     title,
     text,
-    working = false,
+    alert = false,
     visually_hidden = false,
     focusable = false,
     leading,
-  }: {
-    title: string;
-    text?: string | Snippet;
-    working?: boolean;
-    visually_hidden?: boolean;
-    focusable?: boolean;
-    leading?: Snippet;
-  } = $props();
+  }: { title: string; text?: string | Snippet; alert?: boolean; visually_hidden?: boolean; focusable?: boolean; leading?: Snippet } = $props();
 </script>
 
 <div class="heading" class:visually-hidden={visually_hidden}>
   {@render leading?.()}
   <div class="words">
     {#if focusable}
-      <h1 data-working={working} tabindex="-1">{title}</h1>
+      <h1 tabindex="-1">{title}</h1>
     {:else}
-      <h1 data-working={working}>{title}</h1>
+      <h1>{title}</h1>
     {/if}
     {#if text}
-      <p>
+      <p role={alert ? "alert" : undefined}>
         {#if typeof text === "string"}
           {text}
         {:else}
@@ -42,19 +35,17 @@
   .heading {
     display: flex;
     align-items: center;
-    gap: var(--sp-3);
+    gap: 12px;
   }
 
   .visually-hidden {
     position: absolute;
     width: 1px;
     height: 1px;
-    padding: 0;
     margin: -1px;
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
-    border: 0;
   }
 
   .words {
@@ -66,46 +57,12 @@
 
   h1 {
     margin: 0;
-    font-size: 0.9375rem;
-    line-height: 1.25rem;
-    font-weight: 600;
-  }
-
-  h1[data-working="true"] {
-    color: transparent;
-    background: linear-gradient(
-        100deg,
-        var(--ink) 35%,
-        color-mix(in oklch, var(--ink), var(--ink-dim) 70%) 50%,
-        var(--ink) 65%
-      )
-      0 0 / 250% 100%;
-    background-clip: text;
-    animation: shimmer 1.6s linear infinite;
-  }
-
-  @keyframes shimmer {
-    from {
-      background-position: 100% 0;
-    }
-
-    to {
-      background-position: -150% 0;
-    }
+    font: var(--kit-title);
   }
 
   p {
     margin: 0;
-    font-size: 0.75rem;
-    line-height: 1.125rem;
-    color: var(--ink-dim);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    h1[data-working="true"] {
-      animation: none;
-      color: var(--ink);
-      background: none;
-    }
+    font: var(--kit-caption);
+    color: var(--kit-muted);
   }
 </style>
