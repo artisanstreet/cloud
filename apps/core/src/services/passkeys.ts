@@ -30,12 +30,12 @@ import take_registration_request from "../db/queries/passkeys/take-registration-
 import take_sign_in_request from "../db/queries/passkeys/take-sign-in-request.sql";
 import use_passkey from "../db/queries/passkeys/use.sql";
 
-const RP_NAME = "Artisan Street";
+export const RP_NAME = "Artisan Street";
 const SUPPORTED_ALGORITHMS = [COSEALG.ES256, COSEALG.EdDSA, COSEALG.RS256];
 
 const unverified = (cause?: unknown) => unauthorized("passkey could not be verified", { cause });
 
-const log_rejection = (request_id: string) => (error: { readonly cause?: unknown }) =>
+export const log_rejection = (request_id: string) => (error: { readonly cause?: unknown }) =>
   Effect.logWarning("passkey verification failed").pipe(
     Effect.annotateLogs({
       request_id,
@@ -182,7 +182,7 @@ const discard_attestation_statement = (attestation_object: string) =>
     ),
   );
 
-const verify_new_credential = (challenge: string, credential: PasskeyAttestation) =>
+export const verify_new_credential = (challenge: string, credential: PasskeyAttestation) =>
   Effect.gen(function* () {
     const { relying_party } = yield* AppConfigTag;
     const result = yield* Effect.tryPromise({
@@ -212,6 +212,27 @@ const verify_new_credential = (challenge: string, credential: PasskeyAttestation
     );
   });
 
+export const save_credential = (
+  account_id: string,
+  verified: Effect.Effect.Success<ReturnType<typeof verify_new_credential>>,
+  name: string,
+) =>
+  Effect.gen(function* () {
+    const { db } = yield* DbTag;
+    const added = yield* db_run(() =>
+      insert_passkey.run(db, {
+        id: new_id("pky"),
+        account_id,
+        credential_id: verified.id,
+        public_key: verified.publicKey,
+        sign_count: verified.counter,
+        name: name.trim(),
+      }),
+    );
+    if (!added) return yield* Effect.fail(conflict("passkey is already registered"));
+    return added;
+  });
+
 export const finish_registration = (opts: {
   readonly account_id: string;
   readonly request_id: string;
@@ -231,17 +252,7 @@ export const finish_registration = (opts: {
         const { db } = yield* DbTag;
         const owner = yield* db_run(() => lock_account_status.run(db, { id: account_id }));
         if (!owner || owner.disabled_at) return yield* Effect.fail(forbidden("sign in again to add a passkey"));
-        const added = yield* db_run(() =>
-          insert_passkey.run(db, {
-            id: new_id("pky"),
-            account_id,
-            credential_id: verified.id,
-            public_key: verified.publicKey,
-            sign_count: verified.counter,
-            name: opts.name.trim(),
-          }),
-        );
-        if (!added) return yield* Effect.fail(conflict("passkey is already registered"));
+        const added = yield* save_credential(account_id, verified, opts.name);
         yield* db_run(() => retire_email.run(db, { account_id }));
         return added;
       }),

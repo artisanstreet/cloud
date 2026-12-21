@@ -368,6 +368,24 @@ key material needed to decrypt both layers. It never signs in to the provider.
   `linked_elsewhere`, `email_taken`, `no_verified_email`. A provider
   without client credentials answers 503 `unavailable`.
 
+### Creating a passkey account
+
+- POST `/v1/auth/signup/start` accepts an email and always returns a request
+  identifier and expiry. A six-digit code verifies the address for this
+  request only. It expires in 15 minutes or after five incorrect attempts.
+- POST `/v1/auth/signup/username` accepts the pending request identifier
+  and username. Availability is advisory until the account is created.
+- POST `/v1/auth/signup/options` accepts the request identifier, code and
+  display name. It consumes the code and returns passkey creation options
+  with a new request identifier. A verified existing address returns 409
+  and opens no session.
+- POST `/v1/auth/signup/finish` accepts the new identifier, username and
+  attestation. The account, first passkey and session are committed together.
+  A name conflict returns 409 and allows another username with the same
+  credential until the challenge expires. A second account claiming the
+  address returns 403. Failed attestation, expiration and success consume
+  the request. The response matches `/v1/auth/passkey/finish`.
+
 ### Passkeys
 
 Requests and responses are snake_case JSON; binary values are unpadded

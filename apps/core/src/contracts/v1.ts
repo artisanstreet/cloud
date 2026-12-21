@@ -534,6 +534,23 @@ export const PasskeyAttestation = Schema.Struct({
   attestation_object: bounded_base64url(65536),
 });
 export type PasskeyAttestation = typeof PasskeyAttestation.Type;
+export const SignupStartReq = Schema.Struct({ email: Email.pipe(Schema.maxLength(254)) });
+export const SignupStartResp = Schema.Struct({ request_id: Base64url32, expires_at: Rfc3339 });
+export const SignupUsernameReq = Schema.Struct({
+  request_id: Base64url32,
+  username: ProfileUsernameReq.fields.username,
+});
+export const SignupUsernameResp = Schema.Struct({ available: Schema.Boolean });
+export const SignupOptionsReq = Schema.Struct({
+  request_id: Base64url32,
+  display_name: ProfileNameReq.fields.displayName,
+  code: Schema.String.pipe(Schema.pattern(/^\d{6}$/)),
+});
+export const SignupFinishReq = Schema.Struct({
+  request_id: PasskeyRequestId,
+  username: ProfileUsernameReq.fields.username,
+  credential: PasskeyAttestation,
+});
 export const PasskeyRegisterReq = Schema.Struct({
   request_id: PasskeyRequestId,
   name: Schema.String.pipe(
