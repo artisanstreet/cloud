@@ -1,4 +1,4 @@
-import { Context, Effect, Layer } from "effect";
+import { Context, Data, Effect, Layer } from "effect";
 import { base64url_encode, random_bytes, sha256_hex } from "../crypto.ts";
 import { bad_request, CoreError, forbidden, unauthorized } from "../errors.ts";
 import { AppConfigTag, DbTag, db_run } from "./deps.ts";
@@ -10,13 +10,32 @@ import get_monthly_usage from "../db/queries/relay/get-monthly-usage.sql";
 import add_monthly_usage from "../db/queries/relay/add-monthly-usage.sql";
 import get_account_plan from "../db/queries/relay/get-account-plan.sql";
 import find_relay_peer from "../db/queries/relay/find-relay-peer.sql";
+import list_active_machine_ids from "../db/queries/machines/list-active-machine-ids.sql";
 
 const RELAY_TICKET_TTL_SECONDS = 30;
 const RELAY_PEER_WINDOW_SECONDS = 300;
 const DEFAULT_RELAY_ORIGIN = "https://relay.editor.artisan.st";
+const RELAY_KICK_TIMEOUT = "5 seconds";
+
+export type RelayKickFailure = Data.TaggedEnum<{
+  Transport: { readonly cause: unknown };
+  Rejected: { readonly status: number };
+  TimedOut: {};
+}>;
+export const RelayKickFailure = Data.taggedEnum<RelayKickFailure>();
+
+export class RelayKickError extends Data.TaggedError("RelayKickError")<{
+  readonly account_id: string;
+  readonly machine_id: string;
+  readonly failure: RelayKickFailure;
+}> {}
+
+export interface RelayFetcher {
+  fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;
+}
 
 export interface RelayKickClient {
-  readonly kick: (account_id: string, machine_id: string) => Effect.Effect<void>;
+  readonly kick: (account_id: string, machine_id: string) => Effect.Effect<void, RelayKickError>;
 }
 
 export class RelayKickTag extends Context.Tag("RelayKick")<RelayKickTag, RelayKickClient>() {}
@@ -25,23 +44,56 @@ export const relay_kick_noop = Layer.succeed(RelayKickTag, {
   kick: () => Effect.void,
 });
 
-export const relay_kick_fetcher = (
-  fetcher: { fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> },
-  internal_token?: string,
-) =>
+export const relay_kick_fetcher = (fetcher: RelayFetcher, origin: string, internal_token: string) =>
   Layer.succeed(RelayKickTag, {
-    kick: (account_id: string, machine_id: string) =>
-      Effect.tryPromise({
-        try: () =>
+    kick: (account_id: string, machine_id: string) => {
+      const failed = (failure: RelayKickFailure) => new RelayKickError({ account_id, machine_id, failure });
+      return Effect.tryPromise({
+        try: (signal) =>
           fetcher.fetch(
-            `https://relay.internal/internal/kick/${encodeURIComponent(account_id)}/${encodeURIComponent(machine_id)}`,
-            {
-              method: "DELETE",
-              headers: internal_token ? { "x-relay-internal-token": internal_token } : undefined,
-            },
+            `${origin.replace(/\/+$/, "")}/internal/kick/${encodeURIComponent(account_id)}/${encodeURIComponent(machine_id)}`,
+            { method: "DELETE", headers: { "x-relay-internal-token": internal_token }, signal },
           ),
-        catch: () => undefined,
-      }).pipe(Effect.asVoid, Effect.ignore),
+        catch: (cause) => failed(RelayKickFailure.Transport({ cause })),
+      }).pipe(
+        Effect.timeoutFail({ duration: RELAY_KICK_TIMEOUT, onTimeout: () => failed(RelayKickFailure.TimedOut()) }),
+        Effect.filterOrFail(
+          (response) => response.ok,
+          (response) => failed(RelayKickFailure.Rejected({ status: response.status })),
+        ),
+        Effect.asVoid,
+      );
+    },
+  });
+
+const log_kick_failure = (error: RelayKickError) =>
+  Effect.logWarning("relay kick failed").pipe(
+    Effect.annotateLogs({
+      account_id: error.account_id,
+      machine_id: error.machine_id,
+      ...RelayKickFailure.$match(error.failure, {
+        Transport: ({ cause }) => ({ reason: "transport", cause: cause instanceof Error ? cause.name : typeof cause }),
+        Rejected: ({ status }) => ({ reason: "rejected", status }),
+        TimedOut: () => ({ reason: "timed_out" }),
+      }),
+    }),
+  );
+
+export const disconnect_machines = (account_id: string, machine_ids: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    const relay = yield* RelayKickTag;
+    yield* Effect.forEach(
+      machine_ids,
+      (machine_id) => relay.kick(account_id, machine_id).pipe(Effect.catchAll(log_kick_failure)),
+      { concurrency: 8, discard: true },
+    );
+  });
+
+export const disconnect_account = (account_id: string) =>
+  Effect.gen(function* () {
+    const { db } = yield* DbTag;
+    const machines = yield* db_run(() => list_active_machine_ids.run(db, { account_id }));
+    yield* disconnect_machines(account_id, machines.map(({ id }) => id));
   });
 
 export interface QuotaSnapshot {

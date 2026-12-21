@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ed25519 } from "@noble/curves/ed25519.js";
 import { base64urlnopad } from "@scure/base";
+import worker from "../../src/index.ts";
 import { MachineRoom, type RelayWorkerEnv } from "../../src/machine-room.ts";
 import { pop_message } from "../../src/crypto.ts";
 import {
@@ -363,6 +364,51 @@ describe("MachineRoom socket index and zero-copy forwarding", () => {
       t: "error",
       code: "forge_offline",
     });
+  });
+
+  it("closes only the removed computer's connections when Core asks over HTTP with the shared token", async () => {
+    const rooms = new Map<string, { room: MachineRoom; sockets: FakeWebSocket[] }>();
+    const env: RelayWorkerEnv = {
+      RELAY_INTERNAL_TOKEN: "shared-token",
+      MACHINE_ROOM: {
+        idFromName: (name: string) => name as unknown as DurableObjectId,
+        get: (id: DurableObjectId) => {
+          const name = id as unknown as string;
+          const existing = rooms.get(name);
+          const entry = existing ?? (() => {
+            const sockets = [
+              new FakeWebSocket(make_attachment(`${name}/client`, "client")),
+              new FakeWebSocket(make_attachment(`${name}/forge`, "forge")),
+            ];
+            const state = new FakeDurableObjectState(sockets);
+            return { room: new MachineRoom(state as unknown as DurableObjectState, env), sockets };
+          })();
+          rooms.set(name, entry);
+          return {
+            fetch: (input: RequestInfo | URL, init?: RequestInit) => entry.room.fetch(new Request(input, init)),
+          } as unknown as DurableObjectStub;
+        },
+      } as unknown as DurableObjectNamespace,
+    };
+    const kick = (machine: string, token: string) =>
+      worker.fetch(
+        new Request(`https://relay.editor.artisan.st/internal/kick/acct_one/${machine}`, {
+          method: "DELETE",
+          headers: { "x-relay-internal-token": token },
+        }),
+        env,
+      );
+    const closes = (name: string) => rooms.get(name)?.sockets.map((socket) => socket.closes) ?? [];
+    env.MACHINE_ROOM.get(env.MACHINE_ROOM.idFromName("acct_one/mch_kept"));
+    env.MACHINE_ROOM.get(env.MACHINE_ROOM.idFromName("acct_one/mch_removed"));
+
+    expect((await kick("mch_removed", "wrong-token")).status).toBe(404);
+    expect(closes("acct_one/mch_removed")).toEqual([[], []]);
+
+    expect((await kick("mch_removed", "shared-token")).status).toBe(200);
+    const revoked = [{ code: CLOSE_REVOKED, reason: "machine-revoked" }];
+    expect(closes("acct_one/mch_removed")).toEqual([revoked, revoked]);
+    expect(closes("acct_one/mch_kept")).toEqual([[], []]);
   });
 
   it("preserves CLOSE_POLICY on invalid binary header and CLOSE_QUOTA on quota exceeded", async () => {

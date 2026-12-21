@@ -9,6 +9,7 @@ import { new_id } from "../ids.ts";
 import { AppConfigTag, DbTag, TxTag, db_run } from "./deps.ts";
 import { check_budget } from "./ratelimit.ts";
 import { record } from "./activity.ts";
+import { disconnect_account } from "./relay.ts";
 import { MailTag } from "./mail.ts";
 import get_account_by_id from "../db/queries/accounts/get-account-by-id.sql"
 import get_account_by_email from "../db/queries/accounts/get-account-by-email.sql"
@@ -518,6 +519,7 @@ export const revoke_all_sessions = (account_id: string) =>
     const { db } = yield* DbTag;
     yield* db_run(() => revoke_sessions_by_account.run(db, { account_id: account_id }));
     yield* record(account_id, "sessions.revoked_all", {});
+    yield* disconnect_account(account_id);
   });
 
 export const disable_account_until_sign_in = (account_id: string, session_id: string) =>
@@ -530,6 +532,7 @@ export const disable_account_until_sign_in = (account_id: string, session_id: st
       yield* db_run(() => revoke_sessions_by_account.run(db, { account_id }));
       yield* record(account_id, "account.disabled", {});
     }));
+    yield* disconnect_account(account_id);
   });
 
 export const list_sessions = (account_id: string, current_session_id: string, limit: number) =>

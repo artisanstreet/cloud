@@ -141,16 +141,12 @@ export default {
   },
   async scheduled(_event: unknown, env: WorkerEnv, ctx: { waitUntil(p: Promise<unknown>): void }): Promise<void> {
     const { janitor } = await import("./services/janitor.ts");
-    const program = with_scoped_db(
-      Effect.sync(() => open_db(env)),
-      (client) => {
-        const db = prepare_db(client);
-        const cfg = config_from_env(string_vars(env));
-        return janitor(cfg.now()).pipe(Effect.provide(Layer.succeed(DbTag, { db })));
-      },
-      (client) => Effect.promise(() => client.end()),
+    const program = Effect.scoped(
+      with_request_scope(env, (layers) =>
+        janitor(config_from_env(string_vars(env)).now()).pipe(Effect.provide(layers)),
+      ),
     );
-    const task = Effect.runPromise(program as Effect.Effect<unknown>);
+    const task = Effect.runPromise(program);
     ctx.waitUntil(task);
     await task;
   },
