@@ -6,10 +6,13 @@
   import Section from "./section.svelte";
   import Row from "./row.svelte";
   import Button from "./button.svelte";
-  import CodeField from "./code-field.svelte";
+  import Field from "./field.svelte";
   import Qr from "./qr.svelte";
   import { friendly_error } from "./messages.ts";
   import {
+    add_passkey,
+    remove_passkey,
+    type PasskeyUnavailable,
     cancel_deletion,
     confirm_enrollment,
     enable_email,
@@ -34,7 +37,7 @@
     live_machines,
     live_sessions,
     machine_detail,
-    method_rows,
+    credentials_of,
     MethodRow,
     Notice,
     notice_in,
@@ -57,6 +60,7 @@
   let busy = $state(false);
   let asking: Asking = $state(Asking.Nothing());
   let code = $state("");
+  let passkey_name = $state("");
 
   const signed_out = (failure: CoreFailure) => failure._tag === "ApiFailure" && failure.status === 401;
 
@@ -74,15 +78,17 @@
   const reset = () => {
     asking = Asking.Nothing();
     code = "";
+    passkey_name = "";
   };
 
   const ask = (next: Asking) => () => {
     notice = Option.none();
     code = "";
+    passkey_name = "";
     asking = next;
   };
 
-  const report = (section: SectionKey) => (failure: CoreFailure) =>
+  const report = (section: SectionKey) => (failure: CoreFailure | PasskeyUnavailable) =>
     Effect.sync(() => {
       notice = Option.some(Notice.Failed({ section, message: friendly_error(failure) }));
     });
@@ -94,7 +100,7 @@
       yield* work;
     }).pipe(Effect.ensuring(Effect.sync(() => (busy = false))));
 
-  const act = (section: SectionKey, work: Effect.Effect<void, CoreFailure, CoreApi>, done: string | null) =>
+  const act = (section: SectionKey, work: Effect.Effect<void, CoreFailure | PasskeyUnavailable, CoreApi>, done: string | null) =>
     working(
       Effect.gen(function* () {
         yield* work;
@@ -147,6 +153,7 @@
           {@const snapshot = settings.snapshot}
           {@const me = snapshot.me}
           {@const totp_on = me.totp_enrolled}
+          {@const credentials = credentials_of(snapshot.methods, snapshot.passkeys)}
           {@const now = Date.now()}
           {@const sessions = live_sessions(snapshot.sessions, now)}
           {@const machines = live_machines(snapshot.machines)}
@@ -275,9 +282,9 @@
 
           <section aria-labelledby="methods-heading">
             <h2 id="methods-heading">Sign-in methods</h2>
-            <p class="about">Every way into your account. You always keep at least one.</p>
+            <p class="about">Keep at least one sign-in method or passkey on your account.</p>
             <Section>
-              {#each method_rows(snapshot.methods) as method (method.kind)}
+              {#each credentials.rows as method (method.kind)}
                 {@const kind = method.kind}
                 {@const confirming = Asking.$is("RemoveMethod")(asking) && asking.kind === kind}
                 <Row
@@ -288,6 +295,7 @@
                         ? `${snapshot.methods.email}, since ${format_day(since)}`
                         : `Linked ${format_day(since)}`,
                     Unlinked: () => (kind === "email" ? "Off" : "Not linked"),
+                    Retired: () => "Not available for this account",
                   })}
                 >
                   {#snippet leading()}
@@ -309,11 +317,11 @@
                           {kind === "email" ? "Turn off" : "Unlink"}
                         </Button>
                       {/if}
-                    {:else if kind === "email"}
+                    {:else if MethodRow.$is("Unlinked")(method) && kind === "email"}
                       <Button tone="secondary" disabled={busy} onclick={yield* act("methods", enable_email, "Email links work again.")}>
                         Turn on
                       </Button>
-                    {:else}
+                    {:else if kind !== "email"}
                       <a class="secondary-button link" href={link_url(kind, me.account_id)}>Link</a>
                     {/if}
                   {/snippet}
@@ -324,7 +332,7 @@
                         {totp_on ? "Confirm with a code from your authenticator." : ""}
                       </p>
                       {#if totp_on}
-                        <CodeField id="remove-code" label="Authenticator code" bind:value={code} readonly={busy} />
+                        <Field id="remove-code" label="Authenticator code" bind:value={code} readonly={busy} />
                       {/if}
                       <div class="buttons">
                         <Button
@@ -344,13 +352,84 @@
             </Section>
           </section>
 
+          <section aria-labelledby="passkeys-heading">
+            <h2 id="passkeys-heading">Passkeys</h2>
+            <p class="about">Sign in with a device or password manager.</p>
+            <Section>
+              {#each snapshot.passkeys as passkey (passkey.id)}
+                {@const confirming = Asking.$is("RemovePasskey")(asking) && asking.id === passkey.id}
+                <Row
+                  title={passkey.name}
+                  detail={passkey.last_used_at ? "Last used " + format_day(passkey.last_used_at) : "Added " + format_day(passkey.created_at)}
+                >
+                  {#snippet action()}
+                    {#if credentials.removable && !confirming}
+                      <Button tone="secondary" disabled={busy} onclick={ask(Asking.RemovePasskey({ id: passkey.id }))}>
+                        Remove…
+                      </Button>
+                    {/if}
+                  {/snippet}
+                  {#if confirming}
+                    <div class="confirm">
+                      <p>This passkey will stop working in Artisan. You can delete its saved copy on the device separately.</p>
+                      {#if totp_on}
+                        <Field id="revoke-key-code" label="Authenticator code" bind:value={code} readonly={busy} />
+                      {/if}
+                      <div class="buttons">
+                        <Button
+                          tone="danger"
+                          disabled={busy || (totp_on && !code.trim())}
+                          onclick={yield* act("passkeys", remove_passkey(passkey.id, code), "Passkey removed.")}
+                        >Remove passkey</Button>
+                        <Button tone="secondary" disabled={busy} onclick={reset}>Cancel</Button>
+                      </div>
+                    </div>
+                  {/if}
+                </Row>
+              {/each}
+              <Row
+                title={snapshot.passkeys.length === 0 ? "Add your first passkey" : "Add another passkey"}
+                detail={credentials.legacy ? "Adding a passkey permanently turns off email sign-in." : "Use your screen lock or security key."}
+              >
+                {#snippet action()}
+                  {#if !Asking.$is("AddPasskey")(asking)}
+                    <Button tone="default" disabled={busy} onclick={ask(Asking.AddPasskey())}>Add passkey</Button>
+                  {/if}
+                {/snippet}
+                {#if Asking.$is("AddPasskey")(asking)}
+                  <div class="confirm">
+                    <Field
+                      id="passkey-name"
+                      label="Passkey name"
+                      purpose="name"
+                      placeholder="My laptop"
+                      bind:value={passkey_name}
+                      readonly={busy}
+                    />
+                    {#if totp_on}
+                      <Field id="add-key-code" label="Authenticator code" bind:value={code} readonly={busy} />
+                    {/if}
+                    <div class="buttons">
+                      <Button
+                        disabled={busy || !passkey_name.trim() || (totp_on && !code.trim())}
+                        onclick={yield* act("passkeys", add_passkey(passkey_name, code), "Passkey added.")}
+                      >Create passkey</Button>
+                      <Button tone="secondary" disabled={busy} onclick={reset}>Cancel</Button>
+                    </div>
+                  </div>
+                {/if}
+              </Row>
+              {@render feedback("passkeys")}
+            </Section>
+          </section>
+
           <section aria-labelledby="two-step-heading">
             <h2 id="two-step-heading">Two-step sign-in</h2>
-            <p class="about">Ask for a code from your authenticator app every time you sign in.</p>
+            <p class="about">Protect email and provider sign-ins with your authenticator app.</p>
             <Section>
               <Row
                 title={totp_on ? "On" : "Off"}
-                detail={totp_on ? "Every sign-in needs a code." : "Signing in only needs your email link or provider."}
+                detail={totp_on ? "Your authenticator is set up." : "You haven’t set up an authenticator app."}
               >
                 {#snippet action()}
                   {#if totp_on && !Asking.$is("TurnOffTwoStep")(asking)}
@@ -369,7 +448,7 @@
                         <summary>Can't scan it?</summary>
                         <code class="secret">{enrollment.otpauth_url}</code>
                       </details>
-                      <CodeField id="enroll-code" label="Authenticator code" bind:value={code} readonly={busy} />
+                      <Field id="enroll-code" label="Authenticator code" bind:value={code} readonly={busy} />
                     </div>
                   </div>
                   <div class="recovery">
@@ -395,7 +474,7 @@
                 {:else if Asking.$is("TurnOffTwoStep")(asking)}
                   <div class="confirm">
                     <p>Signing in will only need your email link or provider. Your recovery codes stop working.</p>
-                    <CodeField id="disable-code" label="Authenticator code" bind:value={code} readonly={busy} />
+                    <Field id="disable-code" label="Authenticator code" bind:value={code} readonly={busy} />
                     <div class="buttons">
                       <Button
                         tone="danger"
@@ -432,7 +511,7 @@
                         until then.
                       </p>
                       {#if totp_on}
-                        <CodeField id="delete-code" label="Authenticator code" bind:value={code} readonly={busy} />
+                        <Field id="delete-code" label="Authenticator code" bind:value={code} readonly={busy} />
                       {/if}
                       <div class="buttons">
                         <Button

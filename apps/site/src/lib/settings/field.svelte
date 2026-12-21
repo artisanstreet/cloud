@@ -5,16 +5,17 @@
     id,
     label,
     value = $bindable(""),
+    purpose = "code",
     placeholder = "123456",
     readonly = false,
-  }: { id: string; label: string; value?: string; placeholder?: string; readonly?: boolean } = $props();
+  }: { id: string; label: string; purpose?: "code" | "name"; value?: string; placeholder?: string; readonly?: boolean } = $props();
 </script>
 
 <div class="field">
   <label for={id}>{label}</label>
   <div class="box">
     <Card surface="var(--bg)" radius="calc(var(--radius-md) - 6px)" focus_ring>
-      <input {id} autocomplete="one-time-code" inputmode="text" spellcheck="false" {placeholder} {readonly} bind:value />
+      <input {id} autocomplete={purpose === "code" ? "one-time-code" : "off"} maxlength={purpose === "name" ? 120 : undefined} inputmode="text" spellcheck="false" {placeholder} {readonly} bind:value />
     </Card>
   </div>
 </div>
