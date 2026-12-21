@@ -48,4 +48,34 @@ describe("contract v1", () => {
     expect(decodes(C.BundleLatestResp, bundle([]))).toBe(false);
     expect(decodes(C.BundleLatestResp, bundle(Array.from({ length: 65 }, () => skill_file)))).toBe(false);
   });
+
+  it("reads computers with the addresses they publish and refuses host names", () => {
+    const machine = (address: string) => ({
+      machines: [
+        {
+          id: `mch_${ulid}`,
+          public_key: { kty: "OKP", crv: "Ed25519", x: "A".repeat(43) },
+          label: "Studio",
+          created_at: "2026-10-29T12:00:00Z",
+          revoked_at: null,
+          last_seen_at: null,
+          endpoints: [{ kind: "lan", address, port: 7443 }],
+          endpoints_at: "2026-10-29T12:00:00Z",
+        },
+      ],
+    });
+    expect(decodes(C.MachineListResp, machine("192.168.1.20"))).toBe(true);
+    expect(decodes(C.MachineListResp, machine("fd7a:115c:a1e0::1"))).toBe(true);
+    expect(decodes(C.MachineListResp, machine("studio.local"))).toBe(false);
+  });
+
+  it("refuses a passkey without a name", () => {
+    const registration = (name: string) => ({
+      request_id: `pkreq_${ulid}`,
+      name,
+      credential: { id: "aGk", client_data_json: "aGk", attestation_object: "aGk" },
+    });
+    expect(decodes(C.PasskeyRegisterReq, registration("Laptop"))).toBe(true);
+    expect(decodes(C.PasskeyRegisterReq, registration("   "))).toBe(false);
+  });
 });

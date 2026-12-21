@@ -194,54 +194,6 @@ const make = (base: string, active_account: Effect.Effect<Option.Option<string>>
       relay_quota: get(HttpClientRequest.get("/v1/relay/quota"), C.RelayQuotaResp),
       issue_relay_ticket: (request: { readonly machineId?: string; readonly cnfPubX?: string }) =>
         post("/v1/relay/ticket", C.RelayTicketReq, request, C.RelayTicketResp, malformed),
-      issue_grant: (request: C.GrantIssueReq) =>
-        post("/v1/grants/issue", C.GrantIssueReq, request, C.GrantIssueResp, malformed),
-      provider_connections: get(HttpClientRequest.get("/v1/vault/connections"), C.ProviderListResp),
-      create_provider_connection: (provider: C.ProviderKind, label: string, api_key: string) =>
-        post(
-          "/v1/vault/connections",
-          C.ProviderCreateReq,
-          { provider, label, apiKey: api_key },
-          C.ProviderInfo,
-          malformed,
-        ),
-      revoke_provider_connection: (connection_id: string) =>
-        post_empty(path_of("/v1/vault/connections", connection_id, "/revoke"), C.Revoked),
-      assign_connection: (connection_id: string, machine_id: string) =>
-        post(
-          "/v1/vault/assignments",
-          C.AssignReq,
-          { connectionId: connection_id, machineId: machine_id },
-          C.AssignResp,
-          malformed,
-        ),
-      unassign_connection: (connection_id: string, machine_id: string) =>
-        post(
-          "/v1/vault/assignments/remove",
-          C.AssignReq,
-          { connectionId: connection_id, machineId: machine_id },
-          C.Unassigned,
-          malformed,
-        ),
-      artifacts: get(HttpClientRequest.get("/v1/engine-artifacts"), C.ArtifactListResp),
-      revoke_artifact: (artifact_id: string) =>
-        post_empty(path_of("/v1/engine-artifacts", artifact_id, "/revoke"), C.Revoked),
-      assign_artifact: (artifact_id: string, machine_id: string) =>
-        post(
-          "/v1/engine-artifacts/assignments",
-          C.ArtifactAssignReq,
-          { artifactId: artifact_id, machineId: machine_id },
-          C.ArtifactAssignResp,
-          malformed,
-        ),
-      unassign_artifact: (artifact_id: string, machine_id: string) =>
-        post(
-          "/v1/engine-artifacts/assignments/remove",
-          C.ArtifactAssignReq,
-          { artifactId: artifact_id, machineId: machine_id },
-          C.Unassigned,
-          malformed,
-        ),
       publish_bundle: (manifest: C.EditorManifest) =>
         post("/v1/config/bundles", C.BundlePublishReq, { manifest }, C.BundleInfo, malformed),
       latest_bundle: get(HttpClientRequest.get("/v1/config/bundles/latest"), C.BundleLatestResp),

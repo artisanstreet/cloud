@@ -40,9 +40,9 @@ const me_body = {
   email: "ada@artisan.email",
   display_name: "Ada",
   avatar_url: null,
+  plan: "free",
   totp_enrolled: false,
   machines: [],
-  provider_connections: [],
   latest_config_version: null,
 };
 
@@ -150,7 +150,7 @@ describe("CoreApi requests", () => {
 
   it("asks for a desktop code with the challenge and refuses a malformed one without calling Core", async () => {
     const challenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
-    const { sent, run } = core([reply(200, { code: "dsk_code", expires_at: "2026-11-06T12:05:00Z" })]);
+    const { sent, run } = core([reply(200, { code: "k3JmP0zQx8Vn2LwYt5Rb7HcDs9Ge1UaFo4Ti6NpXm-A", expires_at: "2026-11-06T12:05:00Z" })]);
     const granted = await run((api) => api.desktop_grant(challenge));
     const refused = await run((api) => api.desktop_grant("short"));
     expect(Exit.isSuccess(granted)).toBe(true);
@@ -162,8 +162,8 @@ describe("CoreApi requests", () => {
 
   it("refuses request bodies with fields Core does not know", async () => {
     const { sent, run } = core([reply(200, {})]);
-    const grant = { audience: "ast-core", scope: ["machine:sync"], admin: true } as const;
-    const exit = await run((api) => api.issue_grant(grant));
+    const ticket = { machineId: machine_id, admin: true } as const;
+    const exit = await run((api) => api.issue_relay_ticket(ticket));
     expect(failure_of(exit)).toEqual(new InvalidRequest({ reason: "malformed request" }));
     expect(sent).toHaveLength(0);
   });
