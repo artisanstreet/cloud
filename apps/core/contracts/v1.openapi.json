@@ -17675,6 +17675,11 @@
                     "type": "string",
                     "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
                     "pattern": "^[A-Za-z0-9_-]{43}$"
+                  },
+                  "directTicketHash": {
+                    "type": "string",
+                    "description": "a string matching the pattern ^[0-9a-f]{64}$",
+                    "pattern": "^[0-9a-f]{64}$"
                   }
                 },
                 "additionalProperties": false

@@ -300,7 +300,10 @@ export const RelayTicketResp = Schema.Struct({
   quota: RelayQuotaResp,
 });
 
-export const RelayPeerReq = Schema.Struct({ cnfPubX: Base64url32 });
+export const RelayPeerReq = Schema.Struct({
+  cnfPubX: Base64url32,
+  directTicketHash: Schema.optional(Sha256Hex),
+});
 
 export const RelayPeerResp = Schema.Struct({ account_id: AccountId });
 
