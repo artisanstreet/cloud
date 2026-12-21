@@ -47,11 +47,14 @@ const send_json = (ws: WebSocket, payload: unknown): void => {
   }
 };
 
-const close_quietly = (ws: WebSocket, code: number, reason: string): void => {
-  try {
-    ws.close(code, reason);
-  } catch {
-  }
+const close_socket = (socket: WebSocket, code: number, reason: string) => {
+  if (socket.readyState === 3 || code === 1006) return;
+  const send_status = code >= 1000 && code < 5000 && ![1004, 1005, 1015].includes(code);
+  Effect.runSync(
+    Effect.try(() => send_status ? socket.close(code, reason) : socket.close()).pipe(
+      Effect.catchAll(() => Effect.logWarning("Could not close a Relay room socket", code)),
+    ),
+  );
 };
 
 export class MachineRoom implements DurableObject {
@@ -191,7 +194,8 @@ export class MachineRoom implements DurableObject {
     this.handle_binary(ws, att, message);
   }
 
-  async webSocketClose(ws: WebSocket): Promise<void> {
+  async webSocketClose(ws: WebSocket, code: number, reason: string): Promise<void> {
+    close_socket(ws, code, reason);
     this.cleanup_socket(ws);
   }
 
@@ -501,7 +505,7 @@ export class MachineRoom implements DurableObject {
 
   private drop_socket(ws: WebSocket, code: number, reason: string): void {
     this.unindex_socket(ws);
-    close_quietly(ws, code, reason);
+    close_socket(ws, code, reason);
   }
 
   private find_forge(): WebSocket | null {
