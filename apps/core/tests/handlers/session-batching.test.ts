@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { api, bearer, setup_rig, signup, type Account, type TestRig } from "../helpers/http.ts";
+import { api, legacy_account, bearer, setup_rig, signup, type Account, type TestRig } from "../helpers/http.ts";
 import { MAX_ACCOUNTS, parse_session_cookie, serialize_session_cookie } from "../../src/http/session-cookie.ts";
 
 const cookie_of = (headers: Headers) => (headers.get("set-cookie") ?? "").split(";")[0]!;
@@ -215,7 +215,7 @@ describe("batched cookie session lookups and request-scoped memoization", () => 
     expect(me.result.json).toMatchObject({ email: "valid1@example.com" });
     expect(me.session_lookups).toBe(1);
 
-    // Sign-in completion prepends the new account and drops invalid tokens in one lookup
+    await legacy_account(rig, "newbie@example.com");
     const req = await api(rig.app, "POST", "/v1/auth/magic/request", { body: { email: "newbie@example.com" } });
     const { request_id, request_secret } = req.json as { request_id: string; request_secret: string };
     await api(rig.app, "POST", "/v1/auth/magic/consume", { body: { token: rig.token_for_email("newbie@example.com") } });

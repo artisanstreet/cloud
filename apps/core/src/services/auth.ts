@@ -10,7 +10,6 @@ import { AppConfigTag, DbTag, TxTag, db_run } from "./deps.ts";
 import { check_budget } from "./ratelimit.ts";
 import { record } from "./activity.ts";
 import { MailTag } from "./mail.ts";
-import insert_account from "../db/queries/accounts/insert-account.sql"
 import get_account_by_id from "../db/queries/accounts/get-account-by-id.sql"
 import get_account_by_email from "../db/queries/accounts/get-account-by-email.sql"
 import disable_account from "../db/queries/accounts/disable-account.sql"
@@ -37,7 +36,7 @@ import insert_recovery_code from "../db/queries/recovery/insert-recovery-code.sq
 import count_active_recovery_codes from "../db/queries/recovery/count-active-recovery-codes.sql"
 import consume_recovery_code from "../db/queries/recovery/consume-recovery-code.sql"
 import purge_recovery_codes from "../db/queries/deletion/purge-recovery-codes.sql"
-import insert_sign_in_method from "../db/queries/sign-in/insert-sign-in-method.sql"
+import email_eligible from "../db/queries/sign-in/email-eligible.sql";
 import get_sign_in_method from "../db/queries/sign-in/get-sign-in-method.sql"
 import touch_session from "../db/queries/sessions/touch-session.sql"
 import revoke_other_session from "../db/queries/sessions/revoke-other-session.sql"
@@ -89,28 +88,10 @@ export const request_magic_link = (opts: {
     if (opts.ip) yield* check_budget(`login:ip:${opts.ip}`, RATE_WINDOW_SECONDS, 20, now_ms);
     yield* check_budget("login:global", RATE_WINDOW_SECONDS, 200, now_ms);
 
-    const existing = yield* db_run(() => get_account_by_email.run(db, { email }));
-    if (!existing) {
-      const tx = yield* TxTag;
-      const account_id = new_id("acct");
-      yield* tx.transaction(
-        Effect.gen(function* () {
-          const { db: tx_db } = yield* DbTag;
-          yield* db_run(() =>
-            insert_account.run(tx_db, {
-              id: account_id,
-              email,
-              display_name: (opts.display_name ?? "").slice(0, 120),
-              avatar_url: null }),
-          );
-          yield* db_run(() => insert_sign_in_method.run(tx_db, { account_id, kind: "email", subject: email }));
-        }),
-      );
-    }
-    const account = existing ?? (yield* db_run(() => get_account_by_email.run(db, { email })));
-    if (!account) return yield* Effect.fail(bad_request("could not load account"));
-    if (account.deleted_at) return yield* Effect.fail(gone("account is deleted"));
-    const email_method = yield* db_run(() => get_sign_in_method.run(db, { account_id: account.id, kind: "email" }));
+    const account = yield* db_run(() => get_account_by_email.run(db, { email }));
+    const email_method = account && !account.deleted_at && account.legacy_email
+      ? yield* db_run(() => get_sign_in_method.run(db, { account_id: account.id, kind: "email" }))
+      : null;
 
     const request_secret = base64url_encode(random_bytes(32));
     const email_token = base64url_encode(random_bytes(32));
@@ -124,7 +105,7 @@ export const request_magic_link = (opts: {
         email,
         request_secret_hash: request_secret_hash,
         email_token_hash: email_token_hash,
-        totp_required: account.totp_enrolled_at != null || account.phone_enrolled,
+        totp_required: email_method != null && (account?.totp_enrolled_at != null || account?.phone_enrolled === true),
         requester_ip: opts.ip ?? null,
         expires_at: expires_at }),
     );
@@ -145,12 +126,12 @@ export const request_magic_link = (opts: {
             to: email,
             subject: "Sign in to Ast",
             text:
-              `Someone asked to sign in to your account with an email link, but email sign-in is off.\n` +
-              `Sign in with the provider you linked instead: ${approve_base}\n\n` +
+              `Someone requested an Artisan sign-in link, but email sign-in is off.\n` +
+              `Use a passkey or a linked provider, or create an account at ${approve_base}/auth\n\n` +
               `If you did not request this, ignore this message.`,
             confirm_url: approve_base },
     );
-    yield* record(account.id, "login.requested", { ip: opts.ip ?? null });
+    if (account && !account.deleted_at) yield* record(account.id, "login.requested", { ip: opts.ip ?? null });
     return { request_id: request_id, request_secret: request_secret, expires_at: expires_at };
   });
 
@@ -297,13 +278,12 @@ export const finalize_magic_link = (opts: {
 
     const totp_verified = account.totp_enrolled_at != null || account.phone_enrolled;
     const verify = totp_verified ? yield* factor_gate(account.id, row.id, opts) : Effect.void;
-    const email_method = yield* db_run(() =>
-      get_sign_in_method.run(db, { account_id: account.id, kind: "email" }),
-    );
-    if (!email_method) return yield* Effect.fail(forbidden("email sign-in is off"));
-
     const gate = Effect.gen(function* () {
       const { db: tx_db } = yield* DbTag;
+      const owner = yield* db_run(() => email_eligible.run(tx_db, { account_id: account.id }));
+      if (!owner?.legacy_email) return yield* Effect.fail(forbidden("email sign-in is off"));
+      const method = yield* db_run(() => get_sign_in_method.run(tx_db, { account_id: account.id, kind: "email" }));
+      if (!method) return yield* Effect.fail(forbidden("email sign-in is off"));
       yield* verify;
       const completed = yield* db_run(() => mark_login_completed.run(tx_db, { id: row.id }));
       if (!completed) return yield* Effect.fail(forbidden("already completed or expired"));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { api, setup_rig, signup } from "../helpers/http.ts";
+import { api, legacy_account, setup_rig, signup } from "../helpers/http.ts";
 
 describe("browser auth: AUTH_PUBLIC_BASE_URL approve + CORS + CSRF allowlist", () => {
   it("mails /approve on the auth origin when configured, legacy confirm otherwise", async () => {
@@ -7,12 +7,14 @@ describe("browser auth: AUTH_PUBLIC_BASE_URL approve + CORS + CSRF allowlist", (
       vars: {
         AUTH_PUBLIC_BASE_URL: "https://auth.example.invalid",
         DASHBOARD_PUBLIC_BASE_URL: "https://dashboard.example.invalid" } });
+    await legacy_account(rig, "approve@example.com");
     const r1 = await api(rig.app, "POST", "/v1/auth/magic/request", { body: { email: "approve@example.com" } });
     expect(r1.status).toBe(200);
     const mailed = rig.mail[rig.mail.length - 1]!;
     expect(mailed.confirm_url.startsWith("https://auth.example.invalid/auth/approve?token=")).toBe(true);
 
     const plain = await setup_rig();
+    await legacy_account(plain, "legacy@example.com");
     const r2 = await api(plain.app, "POST", "/v1/auth/magic/request", { body: { email: "legacy@example.com" } });
     expect(r2.status).toBe(200);
     const mailed_legacy = plain.mail[plain.mail.length - 1]!;
@@ -22,6 +24,7 @@ describe("browser auth: AUTH_PUBLIC_BASE_URL approve + CORS + CSRF allowlist", (
   it("email approve page POSTs consume; GET confirm never consumes and JSON is stable", async () => {
     const rig = await setup_rig({
       vars: { AUTH_PUBLIC_BASE_URL: "https://auth.example.invalid" } });
+    await legacy_account(rig, "g@example.com");
     const r1 = await api(rig.app, "POST", "/v1/auth/magic/request", { body: { email: "g@example.com" } });
     const { request_id, request_secret } = r1.json as { request_id: string; request_secret: string };
     const token = rig.token_for_email("g@example.com");

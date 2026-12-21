@@ -346,11 +346,15 @@ key material needed to decrypt both layers. It never signs in to the provider.
 
 ### Sign-in methods and Google/GitHub sign-in
 
-- An AST account always exists on its own; `email`, `google` and `github`
-  are sign-in methods linked to it. `GET /v1/account/sign-in-methods`
-  lists them; `POST /v1/account/sign-in-methods/email` turns email links
-  on; `POST /v1/account/sign-in-methods/:kind/remove` (`totpCode` when
-  enrolled) refuses to remove the last one (409).
+- Email links are available only to accounts that had email enabled when
+  legacy access was introduced and had no passkey. Requesting a link
+  never creates an account. A new address receives instructions to sign up.
+  The first passkey retires the email method permanently, including links
+  already approved. A new provider account cannot enable email.
+- `GET /v1/account/sign-in-methods` lists linked email and provider methods.
+  `POST /v1/account/sign-in-methods/email` can restore email access for an
+  eligible legacy account. Removing a sign-in method or a passkey returns
+  409 if the owner would have no way to sign back in.
 - Provider sign-in: `POST /v1/auth/oauth/start { provider }` (or
   `POST /v1/account/sign-in-methods/link { provider }` with a session)
   returns `flow_id`, `flow_secret`, `authorize_url`. The browser keeps the
@@ -382,9 +386,10 @@ iOS reports `https://<rp id>`. ES256, EdDSA and RS256 keys are accepted.
 - Requests last five minutes and work once. A failed attempt uses one up.
 - `finish` errors: 410 `gone` (request expired or used), 404 `not_found`
   (unknown or revoked passkey), 401 `unauthorized` (verification failed,
-  including a sign count that did not advance), 403 `forbidden` (the account
-  is disabled). Unlike an email or provider sign-in, a passkey does not
-  restore a disabled account. It does cancel a pending deletion.
+  including a sign count that did not advance). A verified passkey
+  restores a disabled passkey-only account and cancels a pending deletion.
+  An owner with a linked provider must use the provider to reactivate a
+  disabled account. A passkey in this case returns 403 `forbidden`.
 - With a session, `POST /v1/account/passkeys/options` returns the creation
   options. `user.id` is a random handle that stays the same for the account.
   `exclude` lists its credential ids.
@@ -400,7 +405,6 @@ iOS reports `https://<rp id>`. ES256, EdDSA and RS256 keys are accepted.
   TOTP is enrolled, `options` and `revoke` need a fresh `totp_code` in the
   body (403 `forbidden` otherwise). Without TOTP the body is `{}`. An account
   that only has phone approval needs a session that passed it.
-- Passkeys do not count as the sign-in method an account must keep.
 
 ### Desktop sign-in handoff
 

@@ -18,6 +18,7 @@ create table if not exists accounts (
   created_at timestamptz not null default now(),
   deletion_requested_at timestamptz,
   passkey_handle text unique,
+  legacy_email boolean not null default false,
   disabled_at timestamptz,
   deleted_at timestamptz,
   check (email <> '')

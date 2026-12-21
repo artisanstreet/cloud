@@ -1,7 +1,7 @@
 import { Data, Effect } from "effect";
 import { base64url_encode, decrypt_with_key, encrypt_with_key, random_bytes, sha256_bytes, sha256_hex } from "../crypto.ts";
 import { OAUTH_FLOW_TTL_SECONDS, RATE_WINDOW_SECONDS } from "../constants.ts";
-import { bad_request, conflict, gone, unauthorized } from "../errors.ts";
+import { bad_request, conflict, forbidden, gone, unauthorized } from "../errors.ts";
 import { new_id } from "../ids.ts";
 import { AppConfigTag, DbTag, TxTag, db_run } from "./deps.ts";
 import { check_budget } from "./ratelimit.ts";
@@ -19,6 +19,7 @@ import get_account_by_email from "../db/queries/accounts/get-account-by-email.sq
 import get_account_contact from "../db/queries/accounts/get-account-contact.sql";
 import lock_account from "../db/queries/accounts/lock-account.sql";
 import fill_account_avatar from "../db/queries/accounts/fill-account-avatar.sql";
+import email_eligible from "../db/queries/sign-in/email-eligible.sql";
 import insert_sign_in_method from "../db/queries/sign-in/insert-sign-in-method.sql";
 import list_sign_in_methods_by_account from "../db/queries/sign-in/list-sign-in-methods-by-account.sql";
 import get_account_by_sign_in from "../db/queries/sign-in/get-account-by-sign-in.sql";
@@ -96,11 +97,17 @@ export const list_methods = (account_id: string) =>
 
 export const enable_email = (account_id: string) =>
   Effect.gen(function* () {
-    const { db } = yield* DbTag;
-    const account = yield* db_run(() => get_account_contact.run(db, { id: account_id }));
-    if (!account || account.deleted_at) return yield* Effect.fail(gone("account is deleted"));
-    const added = yield* db_run(() =>
-      insert_sign_in_method.run(db, { account_id, kind: "email", subject: account.email }),
+    const tx = yield* TxTag;
+    const added = yield* tx.transaction(
+      Effect.gen(function* () {
+        const { db } = yield* DbTag;
+        const eligibility = yield* db_run(() => email_eligible.run(db, { account_id }));
+        if (!eligibility) return yield* Effect.fail(gone("account is deleted"));
+        if (!eligibility.legacy_email) return yield* Effect.fail(forbidden("email sign-in is off"));
+        return yield* db_run(() =>
+          insert_sign_in_method.run(db, { account_id, kind: "email", subject: eligibility.email }),
+        );
+      }),
     );
     if (added) yield* record(account_id, "sign_in.added", { detail: { kind: "email" } });
     return yield* list_methods(account_id);

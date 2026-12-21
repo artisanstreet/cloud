@@ -1,6 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 import { Cause, Effect, Exit } from "effect";
-import { api, setup_rig, signup, totp_code_at, totp_code_for } from "../helpers/http.ts";
+import { api, legacy_account, setup_rig, signup, totp_code_at, totp_code_for } from "../helpers/http.ts";
 import { TxTag } from "../../src/services/deps.ts";
 import { record } from "../../src/services/activity.ts";
 import { CoreError, forbidden } from "../../src/errors.ts";
@@ -8,6 +8,7 @@ import { CoreError, forbidden } from "../../src/errors.ts";
 describe("magic link sign-in", () => {
   it("scanner-safe: GET confirm page never consumes; explicit POST approves", async () => {
     const rig = await setup_rig();
+    await legacy_account(rig, "a@example.com");
     const r1 = await api(rig.app, "POST", "/v1/auth/magic/request", { body: { email: "a@example.com" } });
     expect(r1.status).toBe(200);
     const { request_id, request_secret } = r1.json as { request_id: string; request_secret: string };
@@ -51,6 +52,7 @@ describe("magic link sign-in", () => {
 
   it("cross-browser: email device approves, original session completes", async () => {
     const rig = await setup_rig();
+    await legacy_account(rig, "b@example.com");
     const r1 = await api(rig.app, "POST", "/v1/auth/magic/request", { body: { email: "b@example.com" } });
     const { request_id, request_secret } = r1.json as { request_id: string; request_secret: string };
     const token = rig.token_for_email("b@example.com");
@@ -73,6 +75,7 @@ describe("magic link sign-in", () => {
 
   it("finalize is single-use under concurrency", async () => {
     const rig = await setup_rig();
+    await legacy_account(rig, "c@example.com");
     const r1 = await api(rig.app, "POST", "/v1/auth/magic/request", { body: { email: "c@example.com" } });
     const { request_id, request_secret } = r1.json as { request_id: string; request_secret: string };
     await api(rig.app, "POST", "/v1/auth/magic/consume", { body: { token: rig.token_for_email("c@example.com") } });
