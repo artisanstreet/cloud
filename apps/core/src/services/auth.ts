@@ -117,14 +117,14 @@ export const request_magic_link = (opts: {
       email_method
         ? {
             to: email,
-            subject: "Sign in to Ast",
+            subject: "Sign in to Artisan",
             text:
-              `Approve this sign-in request (expires in 15 minutes):\n${confirm_url}\n\n` +
-              `If you did not request this, ignore this message.`,
+              `Use this link to finish signing in to Artisan. It works for 15 minutes.\n${confirm_url}\n\n` +
+              `If you didn't ask to sign in, you can ignore this email.`,
             confirm_url }
         : {
             to: email,
-            subject: "Sign in to Ast",
+            subject: "Sign in to Artisan",
             text:
               `Someone requested an Artisan sign-in link, but email sign-in is off.\n` +
               `Use a passkey or a linked provider, or create an account at ${approve_base}/auth\n\n` +
