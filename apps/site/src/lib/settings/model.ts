@@ -1,6 +1,7 @@
 import { Data, Option } from "effect";
 import type {
   DeletionStatusResp,
+  MachineInfo,
   MeResp,
   OauthProvider,
   SessionInfo,
@@ -15,6 +16,7 @@ export interface Snapshot {
   readonly me: MeResp;
   readonly methods: SignInMethodsResp;
   readonly sessions: ReadonlyArray<SessionInfo>;
+  readonly machines: ReadonlyArray<MachineInfo>;
   readonly deletion: DeletionStatusResp;
 }
 
@@ -26,7 +28,24 @@ export type Settings = Data.TaggedEnum<{
 
 export const Settings = Data.taggedEnum<Settings>();
 
-export type Section = "methods" | "security" | "sessions" | "danger";
+export type Section = "account" | "sessions" | "computers" | "methods" | "security" | "danger";
+
+export interface Enrollment {
+  readonly otpauth_url: string;
+  readonly recovery_codes: ReadonlyArray<string>;
+  readonly qr: ReadonlyArray<ReadonlyArray<boolean>>;
+}
+
+export type Asking = Data.TaggedEnum<{
+  Nothing: {};
+  Enroll: { readonly enrollment: Enrollment };
+  RemoveComputer: { readonly id: string };
+  RemoveMethod: { readonly kind: Kind };
+  TurnOffTwoStep: {};
+  Delete: {};
+}>;
+
+export const Asking = Data.taggedEnum<Asking>();
 
 export type Notice = Data.TaggedEnum<{
   Done: { readonly section: Section; readonly message: string };
@@ -60,7 +79,7 @@ export const method_rows = (resp: SignInMethodsResp): ReadonlyArray<MethodRow> =
 export const live_sessions = (sessions: Snapshot["sessions"], now: number): Snapshot["sessions"] =>
   sessions
     .filter((session) => session.revoked_at === null && Date.parse(session.expires_at) > now)
-    .toSorted((a, b) => Number(Boolean(b.is_current)) - Number(Boolean(a.is_current)) || Date.parse(b.created_at) - Date.parse(a.created_at));
+    .toSorted((a, b) => Number(b.is_current) - Number(a.is_current) || Date.parse(b.created_at) - Date.parse(a.created_at));
 
 export const session_title = (session: SessionInfo): string => {
   const browser = session.browser || "Browser";
@@ -71,8 +90,7 @@ export const session_title = (session: SessionInfo): string => {
   return `${browser}${device ? ` on ${device}` : ""}${location}`;
 };
 
-export const last_active = (seen: string | null | undefined, now: number): string => {
-  if (!seen) return "Last active unavailable";
+const elapsed = (seen: string, now: number): string => {
   const seconds = Math.max(0, Math.floor((now - Date.parse(seen)) / 1000));
   const units = [
     { seconds: 31_536_000, unit: "year" },
@@ -81,9 +99,32 @@ export const last_active = (seen: string | null | undefined, now: number): strin
     { seconds: 3_600, unit: "hour" },
     { seconds: 60, unit: "minute" },
   ] as const;
-  const selected = units.find((item) => seconds >= item.seconds);
-  return selected ? new Intl.RelativeTimeFormat(undefined, { numeric: "auto" }).format(-Math.floor(seconds / selected.seconds), selected.unit) : "Just now";
+  return Option.match(Option.fromNullishOr(units.find((item) => seconds >= item.seconds)), {
+    onNone: () => "just now",
+    onSome: (selected) =>
+      new Intl.RelativeTimeFormat("en", { numeric: "auto" }).format(
+        -Math.floor(seconds / selected.seconds),
+        selected.unit,
+      ),
+  });
 };
+
+export const session_detail = (session: SessionInfo, now: number): string =>
+  Option.match(Option.fromNullishOr(session.last_seen_at), {
+    onNone: () => `Signed in ${format_day(session.created_at)}`,
+    onSome: (seen) => `Active ${elapsed(seen, now)}`,
+  });
+
+export const live_machines = (machines: Snapshot["machines"]): Snapshot["machines"] =>
+  machines
+    .filter((machine) => machine.revoked_at === null)
+    .toSorted((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+
+export const machine_detail = (machine: MachineInfo, now: number): string =>
+  Option.match(Option.fromNullishOr(machine.last_seen_at), {
+    onNone: () => `Added ${format_day(machine.created_at)}`,
+    onSome: (seen) => `Last seen ${elapsed(seen, now)}`,
+  });
 
 export type Deletion = Data.TaggedEnum<{
   None: {};
@@ -121,8 +162,5 @@ export const link_notice_of = (url: URL): Option.Option<Notice> =>
       ),
   );
 
-export const format_when = (iso: string): string =>
-  new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
-
 export const format_day = (iso: string): string =>
-  new Intl.DateTimeFormat(undefined, { dateStyle: "long" }).format(new Date(iso));
+  new Intl.DateTimeFormat("en", { dateStyle: "long" }).format(new Date(iso));

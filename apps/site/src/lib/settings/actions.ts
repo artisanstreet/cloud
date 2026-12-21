@@ -1,7 +1,7 @@
 import { Effect, Option } from "effect";
 import { encode } from "uqr";
 import { CoreApi } from "@artisanstreet/core-client";
-import type { Kind, Snapshot } from "./model.ts";
+import type { Enrollment, Kind, Snapshot } from "./model.ts";
 
 export const load_snapshot = Effect.gen(function* () {
   const api = yield* CoreApi;
@@ -10,18 +10,13 @@ export const load_snapshot = Effect.gen(function* () {
       me: api.me,
       methods: api.sign_in_methods,
       sessions: api.sessions.pipe(Effect.map((list) => list.sessions)),
+      machines: api.machines.pipe(Effect.map((list) => list.machines)),
       deletion: api.deletion_status,
     },
     { concurrency: "unbounded" },
   );
   return snapshot;
 });
-
-export interface Enrollment {
-  readonly otpauth_url: string;
-  readonly recovery_codes: ReadonlyArray<string>;
-  readonly qr: ReadonlyArray<ReadonlyArray<boolean>>;
-}
 
 export const start_enrollment = Effect.gen(function* () {
   const api = yield* CoreApi;
@@ -79,3 +74,18 @@ export const revoke_session = (session_id: string) => Effect.gen(function* () {
   const api = yield* CoreApi;
   yield* api.revoke_session(session_id);
 });
+
+export const remove_computer = (machine_id: string) =>
+  Effect.gen(function* () {
+    const api = yield* CoreApi;
+    yield* api.revoke_machine(machine_id);
+  });
+
+export const sign_out = Effect.gen(function* () {
+  const api = yield* CoreApi;
+  yield* api.revoke_current_session;
+});
+
+export const sign_in_url = (path: string) => `/auth?${new URLSearchParams({ return_to: path })}`;
+
+export const open_sign_in = (path: string) => Effect.sync(() => window.location.assign(sign_in_url(path)));

@@ -4,8 +4,10 @@ import {
   Deletion,
   deletion_of,
   link_notice_of,
+  live_machines,
   live_sessions,
-  last_active,
+  machine_detail,
+  session_detail,
   session_title,
   method_rows,
   MethodRow,
@@ -28,11 +30,43 @@ const session = (id: string, created_at: string, overrides: { revoked_at?: strin
 
 describe("session descriptions", () => {
   it("formats known details and falls back when metadata is missing", () => {
-    const base = session("one", "2026-10-01T00:00:00Z");
+    const base = session("one", "2026-10-01T12:00:00Z");
+    const now = Date.parse("2026-10-31T12:00:00Z");
     expect(session_title({ ...base, browser: "Safari", device: "iPhone", country_code: "US" })).toBe("Safari on iPhone 🇺🇸");
     expect(session_title(base)).toBe("Browser");
-    expect(last_active("2026-10-31T11:29:00Z", Date.parse("2026-10-31T12:00:00Z"))).toBe("31 minutes ago");
-    expect(last_active(null, 0)).toBe("Last active unavailable");
+    expect(session_detail({ ...base, last_seen_at: "2026-10-31T11:29:00Z" }, now)).toBe("Active 31 minutes ago");
+    expect(session_detail({ ...base, last_seen_at: "2026-10-31T11:59:40Z" }, now)).toBe("Active just now");
+    expect(session_detail(base, now)).toBe("Signed in October 1, 2026");
+  });
+});
+
+describe("computers", () => {
+  const machine = (id: string, created_at: string, overrides: { revoked_at?: string; last_seen_at?: string } = {}) => ({
+    id: `mch_${id}`,
+    public_key: { kty: "OKP" as const, crv: "Ed25519" as const, x: "A".repeat(43) },
+    label: id,
+    created_at,
+    revoked_at: overrides.revoked_at ?? null,
+    last_seen_at: overrides.last_seen_at ?? null,
+    endpoints: [],
+    endpoints_at: null,
+  });
+
+  it("lists only computers that are still on the account, newest first", () => {
+    const live = live_machines([
+      machine("old", "2026-09-01T12:00:00Z"),
+      machine("removed", "2026-10-20T12:00:00Z", { revoked_at: "2026-10-21T12:00:00Z" }),
+      machine("new", "2026-10-30T12:00:00Z"),
+    ]);
+    expect(live.map((found) => found.id)).toEqual(["mch_new", "mch_old"]);
+  });
+
+  it("says when a computer was last seen, or when it was added if it never connected", () => {
+    const now = Date.parse("2026-10-31T12:00:00Z");
+    expect(machine_detail(machine("seen", "2026-09-01T12:00:00Z", { last_seen_at: "2026-10-29T12:00:00Z" }), now)).toBe(
+      "Last seen 2 days ago",
+    );
+    expect(machine_detail(machine("quiet", "2026-09-01T12:00:00Z"), now)).toBe("Added September 1, 2026");
   });
 });
 

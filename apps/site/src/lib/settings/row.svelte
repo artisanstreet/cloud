@@ -69,10 +69,14 @@
   }
 
   .detail {
-    overflow: hidden;
     color: var(--ink-dim);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+  }
+
+  .more {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-4);
   }
 
   .more:empty {
