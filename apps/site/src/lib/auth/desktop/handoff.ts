@@ -11,7 +11,7 @@ import {
   type Provider,
 } from "../sign-in/oauth.ts";
 
-const Port = Schema.Int.check(Schema.isBetween({ minimum: 1024, maximum: 65535 }));
+export const Port = Schema.Int.check(Schema.isBetween({ minimum: 1024, maximum: 65535 }));
 
 const is_port = Schema.is(Port);
 

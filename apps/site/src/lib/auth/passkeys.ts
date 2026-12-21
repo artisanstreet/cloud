@@ -17,7 +17,7 @@ const bytes = (value: string) => decode(value).pipe(Effect.map((value) => Uint8A
 const encode = Schema.encodeEffect(Schema.Uint8ArrayFromBase64Url);
 const encoded = (value: ArrayBuffer) => encode(new Uint8Array(value));
 
-export const creation_options = (options: PasskeyRegisterOptionsResp) =>
+export const creation_options = (options: Pick<PasskeyRegisterOptionsResp, "rp_id" | "rp_name" | "user" | "challenge" | "exclude">) =>
   Effect.gen(function* () {
     const challenge = yield* bytes(options.challenge);
     const id = yield* bytes(options.user.id);
@@ -44,7 +44,7 @@ export const creation_options = (options: PasskeyRegisterOptionsResp) =>
     } satisfies PublicKeyCredentialCreationOptions;
   });
 
-export const create_passkey = (options: PasskeyRegisterOptionsResp) =>
+export const create_passkey = (options: Pick<PasskeyRegisterOptionsResp, "rp_id" | "rp_name" | "user" | "challenge" | "exclude">) =>
   Effect.gen(function* () {
     const publicKey = yield* creation_options(options);
     const key = yield* Effect.tryPromise({
@@ -64,7 +64,7 @@ export const create_passkey = (options: PasskeyRegisterOptionsResp) =>
     } satisfies PasskeyAttestation;
   });
 
-export const use_passkey = (options: PasskeyOptionsResp) =>
+export const use_passkey = (options: Pick<PasskeyOptionsResp, "rp_id" | "challenge">) =>
   Effect.gen(function* () {
     const challenge = yield* bytes(options.challenge);
     const key = yield* Effect.tryPromise({
