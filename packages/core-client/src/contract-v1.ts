@@ -388,6 +388,7 @@ export const FleetPreferences = Schema.Struct({
   show_all_models: preference,
   notifications: preference,
   cache_warnings: preference,
+  remote_desktops: preference,
   lower_refresh_rate: preference,
   theme: preference,
   onboarding_complete: Schema.optionalKey(Schema.Literal("true")),

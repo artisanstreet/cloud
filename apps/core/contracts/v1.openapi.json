@@ -19964,6 +19964,12 @@
                           "title": "maxLength(131072)",
                           "maxLength": 131072
                         },
+                        "remote_desktops": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
                         "lower_refresh_rate": {
                           "type": "string",
                           "description": "a string at most 131072 character(s) long",
@@ -20378,6 +20384,12 @@
                           "maxLength": 131072
                         },
                         "cache_warnings": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "remote_desktops": {
                           "type": "string",
                           "description": "a string at most 131072 character(s) long",
                           "title": "maxLength(131072)",
@@ -20827,6 +20839,12 @@
                         "maxLength": 131072
                       },
                       "cache_warnings": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "remote_desktops": {
                         "type": "string",
                         "description": "a string at most 131072 character(s) long",
                         "title": "maxLength(131072)",

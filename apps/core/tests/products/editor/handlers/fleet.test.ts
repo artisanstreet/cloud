@@ -55,6 +55,7 @@ it("stores every setting the Editor shares across computers and returns it to th
     curated_models: "null",
     show_all_models: "false",
     notifications: "true",
+    remote_desktops: '{"keyboard":"Familiar","limit":"Ten","actual":true}',
     cache_warnings: "true",
     lower_refresh_rate: "false",
     theme: '"system"',

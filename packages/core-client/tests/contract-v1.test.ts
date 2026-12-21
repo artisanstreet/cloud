@@ -21,6 +21,7 @@ const skill_file = { path: "SKILL.md", content_base64: "aGk", sha256: "a".repeat
 describe("contract v1", () => {
   it("preserves cache warnings and diagnostic preferences when a fleet snapshot is saved again", () => {
     const preferences = {
+      remote_desktops: '{"keyboard":"Familiar","limit":"Ten","actual":true}',
       cache_warnings: "false",
       share_usage: "true",
       share_crashes: "false",

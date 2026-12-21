@@ -345,6 +345,7 @@ export const FleetPreferences = Schema.Struct({
   show_all_models: Schema.optional(Schema.String.pipe(Schema.maxLength(131072))),
   notifications: Schema.optional(Schema.String.pipe(Schema.maxLength(131072))),
   cache_warnings: Schema.optional(Schema.String.pipe(Schema.maxLength(131072))),
+  remote_desktops: Schema.optional(Schema.String.pipe(Schema.maxLength(131072))),
   lower_refresh_rate: Schema.optional(Schema.String.pipe(Schema.maxLength(131072))),
   theme: Schema.optional(Schema.String.pipe(Schema.maxLength(131072))),
   onboarding_complete: Schema.optional(Schema.Literal("true")),
