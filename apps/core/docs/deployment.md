@@ -43,7 +43,8 @@ for all inputs. Summary:
   never demonstrate or run prod and preview/dev with the same `.env`
   domains — the second custom-domain attach would move ownership.
 - Passkeys: `CORE_PASSKEY_RP_ID` defaults to the `AST_SITE_ORIGIN` hostname
-  and `CORE_PASSKEY_ORIGINS` (comma-separated) to `https://<rp id>`. Changing
+  and `CORE_PASSKEY_ORIGINS` (comma-separated) to `https://<rp id>` plus
+  `AST_SITE_ORIGIN` and `AST_EDITOR_ORIGIN` when they are under it. Changing
   the RP ID makes every registered passkey unusable. `APPLE_TEAM_ID` lets the
   site serve `/.well-known/apple-app-site-association`, which iOS requires;
   the file is a 404 while it is unset.
