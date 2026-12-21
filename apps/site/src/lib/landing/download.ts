@@ -6,7 +6,14 @@ export const all_downloads = "/editor/download";
 export const releases = latest;
 export const install_command = `curl -fsSL ${latest}/download/install.sh | sh`;
 
-const linux_file = "Artisan-Editor-linux-x86_64";
+const windows_command = "ae-windows-x86_64.exe";
+export const windows_server = {
+  href: `${latest}/download/${windows_command}`,
+  command: `.\\${windows_command} install --editor none --forge here`,
+} as const;
+
+const linux_folder = "Artisan-Editor-linux-x86_64";
+const linux_file = `${linux_folder}.tar.gz`;
 
 export const builds = [
   {
@@ -15,7 +22,7 @@ export const builds = [
     icon: "windows",
     title: "Artisan Editor for Windows (x86-64)",
     href: `${latest}/download/Artisan-Editor-x86_64.exe`,
-    needs: "A PC with a 64-bit Intel or AMD processor.",
+    needs: "Requires an x86-64-v3 processor (Intel or AMD with AVX2).",
     steps: "Open the downloaded file to start the Editor.",
     command: null,
   },
@@ -35,9 +42,9 @@ export const builds = [
     icon: "tux",
     title: "Artisan Editor for Linux (x86-64)",
     href: `${latest}/download/${linux_file}`,
-    needs: "A computer with a 64-bit Intel or AMD processor.",
-    steps: "Allow the downloaded file to run, then start it:",
-    command: `chmod +x ${linux_file} && ./${linux_file}`,
+    needs: "Requires Wayland and an x86-64-v3 processor (Intel or AMD with AVX2).",
+    steps: "Open a terminal in the download folder to extract and start the Editor.",
+    command: `tar -xzf ${linux_file} &&\n  ./${linux_folder}/artisan-editor`,
   },
 ] as const;
 
@@ -54,11 +61,26 @@ const every_download = {
 
 export const editor_download = (user_agent: string | null) =>
   Match.value(user_agent ?? "").pipe(
-    Match.when((ua) => /Android|Mobile|iPhone|iPad|iPod|CrOS|Windows Phone/i.test(ua), () => every_download),
-    Match.when((ua) => /Macintosh|Mac OS X/i.test(ua), () => mac),
-    Match.when((ua) => /\b(?:ARM\w*|aarch64|i[3-6]86|riscv\w*|ppc\w*)\b/i.test(ua), () => every_download),
-    Match.when((ua) => /\bWindows\b/i.test(ua), () => windows),
-    Match.when((ua) => /\bLinux\b/i.test(ua), () => linux),
+    Match.when(
+      (ua) => /Android|Mobile|iPhone|iPad|iPod|CrOS|Windows Phone/i.test(ua),
+      () => every_download,
+    ),
+    Match.when(
+      (ua) => /Macintosh|Mac OS X/i.test(ua),
+      () => mac,
+    ),
+    Match.when(
+      (ua) => /\b(?:ARM\w*|aarch64|i[3-6]86|riscv\w*|ppc\w*)\b/i.test(ua),
+      () => every_download,
+    ),
+    Match.when(
+      (ua) => /\bWindows\b/i.test(ua),
+      () => windows,
+    ),
+    Match.when(
+      (ua) => /\bLinux\b/i.test(ua),
+      () => linux,
+    ),
     Match.orElse(() => every_download),
   );
 

@@ -6,7 +6,7 @@
   import Header from "./header.svelte";
   import PlatformIcon from "./platform-icon.svelte";
   import type { LandingData } from "./data.ts";
-  import { builds, detected_build, install_command, releases } from "./download.ts";
+  import { builds, detected_build, install_command, releases, windows_server } from "./download.ts";
   import { remember_theme } from "./theme.ts";
 
   let { data }: { data: LandingData } = $props();
@@ -63,16 +63,29 @@
     <section class="card" aria-labelledby="server-heading">
       <Outline radius={18.4} responsive />
       <h2 id="server-heading">Servers and computers without a screen</h2>
-      <div class="row">
-        <div class="about">
-          <h3>Install script</h3>
-          <p>
-            For Linux with a 64-bit Intel or AMD processor, and for Macs with Apple silicon. Run this in a terminal. It
-            installs the <code>ae</code> command and sets up Artisan on that computer.
-          </p>
-          <pre><code>{install_command}</code></pre>
-        </div>
-      </div>
+      <ul>
+        <li class="row">
+          <div class="about">
+            <h3>Windows</h3>
+            <p>
+              Download <code>ae</code> for x86-64-v3 processors. In the download folder, run this in
+              PowerShell to install Forge without the desktop app.
+            </p>
+            <pre><code>{windows_server.command}</code></pre>
+          </div>
+          <a class="get" href={windows_server.href} aria-label="Download ae for Windows">Download</a>
+        </li>
+        <li class="row">
+          <div class="about">
+            <h3>Linux and Mac</h3>
+            <p>
+              For Linux on x86-64-v3 processors and Macs with Apple silicon. Run this in a terminal to
+              install <code>ae</code> and set up Artisan on this computer.
+            </p>
+            <pre><code>{install_command}</code></pre>
+          </div>
+        </li>
+      </ul>
     </section>
 
     <section class="card" aria-labelledby="browser-heading">
@@ -228,7 +241,8 @@
   pre {
     margin: 0.625rem 0 0;
     padding: 0.625rem 0.75rem;
-    overflow-x: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
     border-radius: 6.4px;
     background: var(--bg);
     color: var(--ink);
