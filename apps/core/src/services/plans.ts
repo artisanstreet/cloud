@@ -1,10 +1,10 @@
 import { Array, Match, Schema } from "effect";
 import {
+  PlanExtension,
   Subscription,
   type Allowance,
   type Capabilities,
   type LegacyPlanTier,
-  type PlanExtension,
 } from "../contracts/v1.ts";
 
 const GIB = 1024 ** 3;
@@ -21,7 +21,6 @@ const limited = (bytes: number, remote_desktop: boolean): Entitlements => ({
 });
 
 const FREE_BYTES = 10 * GIB;
-const INFINITE_BYTES = 100 * TIB;
 
 const extension_grants: Record<PlanExtension, { readonly bytes: number; readonly remote_desktop: boolean }> = {
   adr: { bytes: TIB, remote_desktop: true },
@@ -40,7 +39,7 @@ export const entitlements_of = (subscription: Subscription): Entitlements =>
     Match.discriminatorsExhaustive("kind")({
       free: () => limited(FREE_BYTES, false),
       plus: ({ extensions }) => with_extensions(extensions),
-      infinite: () => limited(INFINITE_BYTES, true),
+      infinite: () => with_extensions(PlanExtension.literals),
       staff: (): Entitlements => ({ allowance: { kind: "unlimited" }, capabilities: { remote_desktop: true } }),
     }),
   );

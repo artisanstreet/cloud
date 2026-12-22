@@ -256,7 +256,7 @@ describe("plan", () => {
   it("shows an infinity symbol for Staff and a rounded amount for everyone else", () => {
     expect(allowance_label({ kind: "unlimited" })).toEqual({ shown: "∞", spoken: "Unlimited" });
     expect(allowance_label({ kind: "limited", bytes: 10 * gib }).shown).toBe("10 GB");
-    expect(allowance_label({ kind: "limited", bytes: 100 * 1024 * gib }).shown).toBe("100 TB");
+    expect(allowance_label({ kind: "limited", bytes: 1024 * gib }).shown).toBe("1 TB");
   });
 
   it("describes this month's transfer from nothing to terabytes", () => {

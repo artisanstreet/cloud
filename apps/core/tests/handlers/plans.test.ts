@@ -77,9 +77,9 @@ const plans = [
   },
   {
     subscription: { kind: "infinite" },
-    allowance: { kind: "limited", bytes: 100 * TIB },
+    allowance: { kind: "limited", bytes: TIB },
     remote_desktop: true,
-    legacy: { plan: "ultra", bytes_limit: 100 * TIB },
+    legacy: { plan: "ultra", bytes_limit: TIB },
   },
   {
     subscription: { kind: "staff" },
@@ -154,7 +154,7 @@ describe("plans", () => {
     const account = await signup(rig, "spent@example.invalid");
     const forge = await enroll_machine(rig, { cookie: account.cookie }, "desktop");
     await assign(rig, account.account_id, { kind: "infinite" });
-    await report(rig, account, 100 * TIB);
+    await report(rig, account, TIB);
     expect((await connect(rig, account, forge)).issued.status).toBe(429);
     await assign(rig, account.account_id, { kind: "staff" });
     expect((await connect(rig, account, forge)).issued.status).toBe(200);
