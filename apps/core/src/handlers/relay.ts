@@ -7,6 +7,7 @@ import * as C from "../contracts/v1.ts";
 import { R } from "../contracts/registry.ts";
 import * as Relay from "../services/relay.ts";
 import { janitor } from "../services/janitor.ts";
+import { assign_subscription } from "../services/subscriptions.ts";
 import { AppConfigTag } from "../services/deps.ts";
 import {
   decode_request,
@@ -119,12 +120,24 @@ const relay_usage_handler = Effect.gen(function* () {
   return encode_ok(C.RelayQuotaResp, updated);
 });
 
-const janitor_run_handler = Effect.gen(function* () {
+const require_admin = Effect.gen(function* () {
   const req = yield* HttpServerRequest.HttpServerRequest;
   const cfg = yield* AppConfigTag;
   if (!cfg.admin_token || !constant_time_equal(get_header(req, "x-admin-token") ?? "", cfg.admin_token)) {
     return yield* Effect.fail(not_found("not found"));
   }
+  return cfg;
+});
+
+const plan_assign_handler = Effect.gen(function* () {
+  yield* require_admin;
+  const { json } = yield* read_json_body;
+  const input = yield* decode_request(C.PlanAssignReq, json);
+  return encode_ok(C.PlanAssignResp, yield* assign_subscription(input));
+});
+
+const janitor_run_handler = Effect.gen(function* () {
+  const cfg = yield* require_admin;
   const data = yield* janitor(cfg.now());
   return encode_ok(R.janitor_run.response_schema, data);
 });
@@ -136,4 +149,5 @@ export const router = HttpRouter.empty.pipe(
   register_route(R.relay_admit, relay_admit_handler),
   register_route(R.relay_usage, relay_usage_handler),
   register_route(R.janitor_run, janitor_run_handler),
+  register_route(R.plan_assign, plan_assign_handler),
 );

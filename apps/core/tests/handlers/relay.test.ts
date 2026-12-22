@@ -86,7 +86,7 @@ describe("relay opaque tickets and monthly quotas", () => {
 
     const confirmed = await ask_peer(rig, forge, client_keys.public_x);
     expect(confirmed.status).toBe(200);
-    expect(confirmed.json).toEqual({ account_id: acct.account_id });
+    expect(confirmed.json).toMatchObject({ account_id: acct.account_id });
     expect((await ask_peer(rig, forge, stranger_keys.public_x)).status).toBe(403);
     expect((await ask_peer(rig, other_forge, client_keys.public_x)).status).toBe(403);
   });
@@ -144,7 +144,7 @@ describe("machine to machine dialing", () => {
 
     const confirmed = await ask_peer(rig, mini, channel.public_x);
     expect(confirmed.status).toBe(200);
-    expect(confirmed.json).toEqual({ account_id: acct.account_id });
+    expect(confirmed.json).toMatchObject({ account_id: acct.account_id });
   });
 
   it("refuses to dial a revoked machine or one on another account", async () => {

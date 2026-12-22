@@ -2,7 +2,7 @@ import { Context, Data, Effect, Layer } from "effect";
 import { base64url_encode, random_bytes, sha256_hex } from "../crypto.ts";
 import { bad_request, CoreError, forbidden, unauthorized } from "../errors.ts";
 import { AppConfigTag, DbTag, db_run } from "./deps.ts";
-import { current_period, parse_plan, period_resets_at, plan_relay_limit_bytes, type PlanTier } from "./plans.ts";
+import { current_period, entitlements_of, is_exhausted, quota_of, subscription_of } from "./plans.ts";
 import get_machine_by_id from "../db/queries/machines/get-machine-by-id.sql";
 import insert_relay_ticket from "../db/queries/relay/insert-relay-ticket.sql";
 import redeem_relay_ticket from "../db/queries/relay/redeem-relay-ticket.sql";
@@ -96,14 +96,7 @@ export const disconnect_account = (account_id: string) =>
     yield* disconnect_machines(account_id, machines.map(({ id }) => id));
   });
 
-export interface QuotaSnapshot {
-  readonly plan: PlanTier;
-  readonly period: string;
-  readonly bytes_used: number;
-  readonly bytes_limit: number;
-  readonly bytes_remaining: number;
-  readonly resets_at: string;
-}
+export type QuotaSnapshot = ReturnType<typeof quota_of>;
 
 const to_number = (raw: string | number | bigint | null | undefined): number => {
   if (raw == null) return 0;
@@ -119,19 +112,8 @@ export const quota_for_account = (account_id: string): Effect.Effect<QuotaSnapsh
     const period = current_period(now_ms);
     const account_row = yield* db_run(() => get_account_plan.run(db, { account_id }));
     if (!account_row) return yield* Effect.fail(forbidden("account unavailable"));
-    const plan = parse_plan(account_row.plan);
     const usage_row = yield* db_run(() => get_monthly_usage.run(db, { account_id, period }));
-    const bytes_used = to_number(usage_row?.bytes_used);
-    const bytes_limit = plan_relay_limit_bytes(plan);
-    const bytes_remaining = Math.max(0, bytes_limit - bytes_used);
-    return {
-      plan,
-      period,
-      bytes_used,
-      bytes_limit,
-      bytes_remaining,
-      resets_at: period_resets_at(now_ms),
-    };
+    return quota_of(subscription_of(account_row), to_number(usage_row?.bytes_used), now_ms);
   });
 
 export const issue_relay_ticket = (opts: {
@@ -148,7 +130,7 @@ export const issue_relay_ticket = (opts: {
       return yield* Effect.fail(forbidden("machine not active in this account"));
     }
     const quota = yield* quota_for_account(opts.account_id);
-    if (quota.bytes_remaining <= 0) {
+    if (is_exhausted(quota.allowance, quota.bytes_used)) {
       return yield* Effect.fail(new CoreError("quota_exceeded", "monthly relay transfer quota exceeded"));
     }
     const ticket = `rtk_${base64url_encode(random_bytes(32))}`;
@@ -197,7 +179,7 @@ export const admit_relay_ticket = (opts: {
       return yield* Effect.fail(forbidden("machine revoked"));
     }
     const quota = yield* quota_for_account(redeemed.account_id);
-    if (quota.bytes_remaining <= 0) {
+    if (is_exhausted(quota.allowance, quota.bytes_used)) {
       return yield* Effect.fail(new CoreError("quota_exceeded", "monthly relay transfer quota exceeded"));
     }
     return {
@@ -206,6 +188,7 @@ export const admit_relay_ticket = (opts: {
       role: redeemed.role as "client" | "forge",
       cnf_pub_x: redeemed.cnf_pub_x,
       quota_remaining_bytes: quota.bytes_remaining,
+      allowance: quota.allowance,
     };
   });
 
@@ -224,7 +207,8 @@ export const verify_relay_peer = (opts: {
     if (!peer || peer.account_id !== opts.account_id) {
       return yield* Effect.fail(forbidden("unknown relay peer"));
     }
-    return { account_id: peer.account_id };
+    const { capabilities } = entitlements_of(subscription_of(peer));
+    return { account_id: peer.account_id, plus: capabilities.remote_desktop, capabilities };
   });
 
 export const record_relay_usage = (opts: {
@@ -241,8 +225,6 @@ export const record_relay_usage = (opts: {
     const period = current_period(now_ms);
     const account_row = yield* db_run(() => get_account_plan.run(db, { account_id: opts.account_id }));
     if (!account_row) return yield* Effect.fail(forbidden("account unavailable"));
-    const plan = parse_plan(account_row.plan);
-    const bytes_limit = plan_relay_limit_bytes(plan);
     const updated = yield* db_run(() =>
       add_monthly_usage.run(db, {
         account_id: opts.account_id,
@@ -250,13 +232,5 @@ export const record_relay_usage = (opts: {
         delta_bytes: String(opts.delta_bytes),
       }),
     );
-    const bytes_used = to_number(updated?.bytes_used);
-    return {
-      plan,
-      period,
-      bytes_used,
-      bytes_limit,
-      bytes_remaining: Math.max(0, bytes_limit - bytes_used),
-      resets_at: period_resets_at(now_ms),
-    };
+    return quota_of(subscription_of(account_row), to_number(updated?.bytes_used), now_ms);
   });

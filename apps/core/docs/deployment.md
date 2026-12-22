@@ -124,6 +124,10 @@ pools it via Hyperdrive.
 
 ## Rotation / ops
 
+- Plans: `POST /v1/admin/plan` with `x-admin-token` and
+  `{"account":"<email or account id>","subscription":{"kind":"staff"}}`.
+  The other kinds are `free`, `infinite` and `plus`, which also takes
+  `"extensions":["adr"]`. The change is recorded in the account's activity.
 - Grant keys: `POST /v1/admin/keys/rotate`; retired kids stay in JWKS for
   a 15-minute grace window (in-flight ≤300 s grants keep verifying).
 - Sessions/machines/vault: revoke via API; revocation list polling (60 s
