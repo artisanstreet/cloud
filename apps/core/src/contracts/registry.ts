@@ -57,6 +57,7 @@ export const R = {
   passwords_poll: reg({ method: "POST", path: "/v1/passwords/poll", summary: "Receive a one-time encrypted response", tags: ["passwords"], auth: "none", request_schema: P.Poll, response_schema: P.Reply }),
   version: reg({ method: "GET", path: "/v1/version", summary: "Protocol version", tags: ["meta"], auth: "none", response_schema: C.VersionResp }),
   telemetry: reg({ method: "POST", path: "/v1/telemetry", summary: "Forward opted-in usage events and crash reports", tags: ["telemetry"], auth: "none", request_schema: T.TelemetryBatch, response_schema: T.TelemetryReceipt }),
+  mcp_client_document: reg({ method: "GET", path: "/.well-known/mcp-client.json", summary: "OAuth client metadata that identifies Artisan to MCP servers", tags: ["meta"], auth: "none", response_schema: C.McpClientDocument }),
   openapi: reg({ method: "GET", path: "/v1/openapi.json", summary: "Machine-readable contracts", tags: ["meta"], auth: "none", response_schema: Schema.Unknown }),
   magic_request: reg({ method: "POST", path: "/v1/auth/magic/request", summary: "Request magic link", tags: ["auth"], auth: "none", request_schema: C.MagicRequest, response_schema: C.MagicRequestResp }),
   magic_status: reg({ method: "POST", path: "/v1/auth/magic/status", summary: "Poll login request", tags: ["auth"], auth: "none", request_schema: C.MagicStatusReq, response_schema: C.MagicStatusResp }),

@@ -555,6 +555,16 @@ export const SignInMethod = Schema.Struct({ kind: SignInKind, created_at: Rfc333
 export const SignInMethodsResp = Schema.Struct({ email: Email, methods: Schema.Array(SignInMethod) });
 export const SignInMethodRemoveReq = Schema.Struct({ totpCode: Schema.optional(Schema.String) });
 
+export const McpClientDocument = Schema.Struct({
+  client_id: Schema.String,
+  client_name: Schema.String,
+  client_uri: Schema.String,
+  redirect_uris: Schema.Array(Schema.String),
+  grant_types: Schema.Array(Schema.String),
+  response_types: Schema.Array(Schema.String),
+  token_endpoint_auth_method: Schema.Literal("none"),
+});
+
 export const VersionResp = Schema.Struct({
   api: Schema.String,
   contracts: Schema.String,
