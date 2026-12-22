@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ed25519 } from "@noble/curves/ed25519.js";
 import { base64urlnopad } from "@scure/base";
 import worker from "../../src/index.ts";
+import { Quota } from "../../src/admit.ts";
 import { MachineRoom, type RelayWorkerEnv } from "../../src/machine-room.ts";
 import { pop_message } from "../../src/crypto.ts";
 import {
@@ -114,7 +115,7 @@ const make_attachment = (
   machine_id: "mch_test",
   phase: "ready" as const,
   role,
-  quota_remaining_bytes: 1_000_000_000,
+  quota: Quota.Limited({ remaining: 1_000_000_000 }),
   ...overrides,
 });
 
@@ -502,7 +503,7 @@ describe("MachineRoom socket index and zero-copy forwarding", () => {
   });
 
   it("preserves CLOSE_POLICY on invalid binary header and CLOSE_QUOTA on quota exceeded", async () => {
-    const client = new FakeWebSocket(make_attachment("client-1", "client", { quota_remaining_bytes: 10 }));
+    const client = new FakeWebSocket(make_attachment("client-1", "client", { quota: Quota.Limited({ remaining: 10 }) }));
     const forge = new FakeWebSocket(make_attachment("forge-1", "forge"));
     const state = new FakeDurableObjectState([client, forge]);
     const room = new MachineRoom(state as unknown as DurableObjectState, {
