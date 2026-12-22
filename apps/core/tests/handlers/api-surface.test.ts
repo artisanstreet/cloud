@@ -48,4 +48,15 @@ describe("api-only surface", () => {
     expect(f.status).toBe(200);
     expect(f.headers.get("set-cookie")).toContain("ast_session=");
   });
+
+  it("identifies Artisan to MCP servers without a session, a redirect or a changed address", async () => {
+    const rig = await setup_rig();
+    const path = "/.well-known/mcp-client.json";
+    const res = await api(rig.app, "GET", path);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("application/json");
+    const document = res.json as { client_id: string; redirect_uris: string[] };
+    expect(document.client_id).toBe(`https://api.artisan.st${path}`);
+    expect(document.redirect_uris).toContain("http://127.0.0.1:33418/callback");
+  });
 });
