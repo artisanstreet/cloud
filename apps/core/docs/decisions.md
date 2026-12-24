@@ -112,6 +112,10 @@ Owner: Core. Coordinated via root; Relay/Rust contributors read
   single seat. A deletion retains only the revision and slot metadata.
   Account deletion cascades to all rows. Revocation blocks future access,
   without invalidating credentials already issued by an engine provider.
+- Providers replace refresh tokens on use, so two computers renewing one
+  shared login can sign each other out. One computer at a time reserves the
+  renewal of a revision, renews through the engine's own CLI and writes the
+  result; the others restore it. Core still performs no provider OAuth.
 - Account settings are stored once per account and every enrolled computer can
   write them. Conditional writes settle concurrent edits and tombstones stop an
   offline computer from restoring a removed setting. Core can decrypt them.

@@ -1,10 +1,12 @@
 import { Context, Data, Effect, Layer } from "effect";
 import { base64url_encode, random_bytes, sha256_hex } from "../crypto.ts";
 import { bad_request, CoreError, forbidden, unauthorized } from "../errors.ts";
+import type { Subscription } from "../contracts/v1.ts";
 import { AppConfigTag, DbTag, db_run } from "./deps.ts";
 import { current_period, entitlements_of, is_exhausted, quota_of, subscription_of } from "./plans.ts";
 import get_machine_by_id from "../db/queries/machines/get-machine-by-id.sql";
 import insert_relay_ticket from "../db/queries/relay/insert-relay-ticket.sql";
+import redeem_direct_ticket from "../db/queries/relay/redeem-direct-ticket.sql";
 import redeem_relay_ticket from "../db/queries/relay/redeem-relay-ticket.sql";
 import get_monthly_usage from "../db/queries/relay/get-monthly-usage.sql";
 import add_monthly_usage from "../db/queries/relay/add-monthly-usage.sql";
@@ -116,6 +118,14 @@ export const quota_for_account = (account_id: string): Effect.Effect<QuotaSnapsh
     return quota_of(subscription_of(account_row), to_number(usage_row?.bytes_used), now_ms);
   });
 
+const available_quota = (account_id: string) =>
+  quota_for_account(account_id).pipe(
+    Effect.filterOrFail(
+      (quota) => !is_exhausted(quota.allowance, quota.bytes_used),
+      () => new CoreError("quota_exceeded", "monthly relay transfer quota exceeded"),
+    ),
+  );
+
 export const issue_relay_ticket = (opts: {
   readonly account_id: string;
   readonly machine_id: string;
@@ -129,10 +139,7 @@ export const issue_relay_ticket = (opts: {
     if (!machine || machine.account_id !== opts.account_id || machine.revoked_at) {
       return yield* Effect.fail(forbidden("machine not active in this account"));
     }
-    const quota = yield* quota_for_account(opts.account_id);
-    if (is_exhausted(quota.allowance, quota.bytes_used)) {
-      return yield* Effect.fail(new CoreError("quota_exceeded", "monthly relay transfer quota exceeded"));
-    }
+    const quota = yield* available_quota(opts.account_id);
     const ticket = `rtk_${base64url_encode(random_bytes(32))}`;
     const token_hash = sha256_hex(ticket);
     const expires_at = new Date(cfg.now() + RELAY_TICKET_TTL_SECONDS * 1000).toISOString();
@@ -178,10 +185,7 @@ export const admit_relay_ticket = (opts: {
     if (!machine || machine.account_id !== redeemed.account_id || machine.revoked_at) {
       return yield* Effect.fail(forbidden("machine revoked"));
     }
-    const quota = yield* quota_for_account(redeemed.account_id);
-    if (is_exhausted(quota.allowance, quota.bytes_used)) {
-      return yield* Effect.fail(new CoreError("quota_exceeded", "monthly relay transfer quota exceeded"));
-    }
+    const quota = yield* available_quota(redeemed.account_id);
     return {
       account_id: redeemed.account_id,
       machine_id: redeemed.machine_id,
@@ -192,14 +196,36 @@ export const admit_relay_ticket = (opts: {
     };
   });
 
+const relay_peer = (account_id: string, subscription: Subscription) => {
+  const { capabilities } = entitlements_of(subscription);
+  return { account_id, plus: capabilities.remote_desktop, capabilities };
+};
+
 export const verify_relay_peer = (opts: {
   readonly account_id: string;
   readonly machine_id: string;
   readonly cnf_pub_x: string;
+  readonly direct_ticket_hash: string | undefined;
 }) =>
   Effect.gen(function* () {
     const { db } = yield* DbTag;
     const cfg = yield* AppConfigTag;
+    const token_hash = opts.direct_ticket_hash;
+    if (token_hash !== undefined) {
+      const now = new Date(cfg.now()).toISOString();
+      const redeemed = yield* db_run(() =>
+        redeem_direct_ticket.run(db, {
+          token_hash,
+          now,
+          account_id: opts.account_id,
+          machine_id: opts.machine_id,
+          cnf_pub_x: opts.cnf_pub_x,
+        }),
+      );
+      if (!redeemed) return yield* Effect.fail(forbidden("unknown direct peer"));
+      const quota = yield* available_quota(redeemed.account_id);
+      return relay_peer(redeemed.account_id, quota.subscription);
+    }
     const since = new Date(cfg.now() - RELAY_PEER_WINDOW_SECONDS * 1000).toISOString();
     const peer = yield* db_run(() =>
       find_relay_peer.run(db, { machine_id: opts.machine_id, cnf_pub_x: opts.cnf_pub_x, since }),
@@ -207,8 +233,7 @@ export const verify_relay_peer = (opts: {
     if (!peer || peer.account_id !== opts.account_id) {
       return yield* Effect.fail(forbidden("unknown relay peer"));
     }
-    const { capabilities } = entitlements_of(subscription_of(peer));
-    return { account_id: peer.account_id, plus: capabilities.remote_desktop, capabilities };
+    return relay_peer(peer.account_id, subscription_of(peer));
   });
 
 export const record_relay_usage = (opts: {

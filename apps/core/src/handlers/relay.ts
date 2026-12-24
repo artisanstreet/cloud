@@ -87,6 +87,7 @@ const relay_peer_handler = Effect.gen(function* () {
     account_id: principal.account_id,
     machine_id: principal.machine_id,
     cnf_pub_x: input.cnfPubX,
+    direct_ticket_hash: input.directTicketHash,
   });
   return encode_ok(C.RelayPeerResp, peer);
 });

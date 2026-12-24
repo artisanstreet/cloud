@@ -7,6 +7,7 @@ import {
   new_machine_keys,
   relay_internal,
   setup_rig,
+  sha256_hex_str,
   signup,
   type MachineKeys,
   type TestRig,
@@ -87,8 +88,83 @@ describe("relay opaque tickets and monthly quotas", () => {
     const confirmed = await ask_peer(rig, forge, client_keys.public_x);
     expect(confirmed.status).toBe(200);
     expect(confirmed.json).toMatchObject({ account_id: acct.account_id });
+    expect((await ask_peer(rig, forge, client_keys.public_x, sha256_hex_str(ticket))).status).toBe(403);
     expect((await ask_peer(rig, forge, stranger_keys.public_x)).status).toBe(403);
     expect((await ask_peer(rig, other_forge, client_keys.public_x)).status).toBe(403);
+  });
+});
+
+describe("direct channel admission", () => {
+  async function channel() {
+    const rig = await setup_rig();
+    const account = await signup(rig, "direct@example.invalid");
+    const forge = await enroll_machine(rig, account, "desktop");
+    const client = await new_machine_keys();
+    const issued = await api(rig.app, "POST", "/v1/relay/ticket", {
+      headers: bearer(account.token),
+      body: { machineId: forge.machine_id, cnfPubX: client.public_x },
+    });
+    expect(issued.status).toBe(200);
+    const { ticket, expires_at, quota } = issued.json as {
+      ticket: string;
+      expires_at: string;
+      quota: { bytes_limit: number };
+    };
+    const hash = sha256_hex_str(ticket);
+    const connect = () => ask_peer(rig, forge, client.public_x, hash);
+    return { rig, account, forge, client, ticket, hash, expires_at, quota, connect };
+  }
+
+  it("redeems a client ticket once for its own machine and channel key", async () => {
+    const { rig, account, forge, client, hash, ticket, connect } = await channel();
+    const laptop = await enroll_machine(rig, account, "laptop");
+    const other = await new_machine_keys();
+    expect((await ask_peer(rig, forge, client.public_x)).status).toBe(403);
+    expect((await ask_peer(rig, laptop, client.public_x, hash)).status).toBe(403);
+    expect((await ask_peer(rig, forge, other.public_x, hash)).status).toBe(403);
+    expect((await ask_peer(rig, forge, client.public_x, sha256_hex_str("unissued"))).status).toBe(403);
+    const attempts = await Promise.all([connect(), connect()]);
+    expect(attempts.map((a) => a.status).sort()).toEqual([200, 403]);
+    expect(attempts.find((a) => a.status === 200)?.json).toEqual({
+      account_id: account.account_id,
+      plus: false,
+      capabilities: { remote_desktop: false },
+    });
+    expect((await connect()).status).toBe(403);
+    expect((await ask_peer(rig, forge, client.public_x)).status).toBe(403);
+    const replay = await api(rig.app, "POST", "/internal/relay/admit", {
+      headers: relay_internal,
+      body: { ticket, accountId: account.account_id, machineId: forge.machine_id },
+    });
+    expect(replay.status).toBe(401);
+  });
+
+  it("refuses expired tickets and never admits a client with a serving ticket", async () => {
+    const { rig, forge, expires_at, connect } = await channel();
+    const serving = await ask_serving_ticket(rig, forge, {});
+    const { ticket } = serving.json as { ticket: string };
+    expect((await ask_peer(rig, forge, forge.keys.public_x, sha256_hex_str(ticket))).status).toBe(403);
+    rig.set_now(Date.parse(expires_at));
+    expect((await connect()).status).toBe(403);
+  });
+
+  it("checks the current quota again when the client connects", async () => {
+    const { rig, account, quota, connect } = await channel();
+    const usage = await api(rig.app, "POST", "/internal/relay/usage", {
+      headers: relay_internal,
+      body: { accountId: account.account_id, deltaBytes: quota.bytes_limit },
+    });
+    expect(usage.status).toBe(200);
+    expect((await connect()).status).toBe(429);
+  });
+
+  it("refuses an unused ticket after the account removes the machine", async () => {
+    const { rig, account, forge, connect } = await channel();
+    const removed = await api(rig.app, "POST", `/v1/machines/${forge.machine_id}/revoke`, {
+      headers: bearer(account.token),
+    });
+    expect(removed.status).toBe(200);
+    expect((await connect()).status).toBe(401);
   });
 });
 
@@ -243,7 +319,6 @@ describe("internal relay token fail-closed auth", () => {
     expect(quota.status).toBe(200);
     expect((quota.json as { bytes_used: number }).bytes_used).toBe(0);
 
-    // Ticket was not consumed by rejected requests and can still be admitted with the valid token.
     const admit_ok = await api(rig.app, "POST", "/internal/relay/admit", {
       headers: { "x-relay-internal-token": "expected-secret-token" },
       body: { ticket, accountId: acct.account_id, machineId: machine_id },
@@ -272,9 +347,14 @@ async function ask_serving_ticket(
   });
 }
 
-async function ask_peer(rig: TestRig, forge: { machine_id: string; keys: MachineKeys }, cnf_pub_x: string) {
+async function ask_peer(
+  rig: TestRig,
+  forge: { machine_id: string; keys: MachineKeys },
+  cnf_pub_x: string,
+  direct_ticket_hash?: string,
+) {
   const path = "/v1/relay/peer";
-  const body = JSON.stringify({ cnfPubX: cnf_pub_x });
+  const body = JSON.stringify({ cnfPubX: cnf_pub_x, directTicketHash: direct_ticket_hash });
   return api(rig.app, "POST", path, {
     headers: await machine_headers(forge.machine_id, forge.keys, "POST", path, body),
     raw_body: body,

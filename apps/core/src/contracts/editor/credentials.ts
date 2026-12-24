@@ -21,3 +21,4 @@ export const Write = Schema.Struct({
   credential: Schema.NullOr(credential),
 });
 export const Receipt = Schema.Struct({ revision });
+export const Lease = Schema.Struct({ granted: Schema.Boolean });
