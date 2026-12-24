@@ -13,12 +13,14 @@ import current from "../../db/queries/editor/credentials/read.sql";
 import create from "../../db/queries/editor/credentials/create.sql";
 import update from "../../db/queries/editor/credentials/update.sql";
 import remove from "../../db/queries/editor/credentials/remove.sql";
+import reserve from "../../db/queries/editor/credentials/renew.sql";
 
 type Read = typeof C.Read.Type;
 type Write = typeof C.Write.Type;
 const changed = () => conflict("engine credential has changed");
 const invalid = () => bad_request("invalid engine credential");
 const unavailable = () => internal("engine credential unavailable");
+const RENEWAL_MS = 120_000;
 
 const slot = (account_id: string, { engine, seat }: Read | Write) => ({
   account_id, engine, seat,
@@ -104,5 +106,23 @@ export const write = (principal: MachinePrincipal, input: Write) =>
       );
       if (!row) return yield* Effect.fail(changed());
       return { revision: row.revision };
+    }));
+  });
+
+export const renew = (principal: MachinePrincipal, input: Read) =>
+  Effect.gen(function* () {
+    const { now } = yield* AppConfigTag;
+    yield* check_budget("editor:credentials:renew:" + principal.account_id, 60, 60, now());
+    const at = now();
+    return yield* authorized(principal, Effect.gen(function* () {
+      const { db } = yield* DbTag;
+      const reserved = yield* db_run(() => reserve.run(db, {
+        ...slot(principal.account_id, input),
+        revision: input.revision,
+        machine_id: principal.machine_id,
+        now: new Date(at).toISOString(),
+        until: new Date(at + RENEWAL_MS).toISOString(),
+      }));
+      return { granted: reserved.length > 0 };
     }));
   });
