@@ -19,6 +19,19 @@ const bundle = (files: ReadonlyArray<unknown>) => ({
 const skill_file = { path: "SKILL.md", content_base64: "aGk", sha256: "a".repeat(64) };
 
 describe("contract v1", () => {
+  it("preserves cache warnings and diagnostic preferences when a fleet snapshot is saved again", () => {
+    const preferences = {
+      remote_desktops: '{"keyboard":"Familiar","limit":"Ten","actual":true}',
+      cache_warnings: "false",
+      share_usage: "true",
+      share_crashes: "false",
+      reduced_motion: "on",
+    };
+    const state = Schema.decodeUnknownSync(C.FleetState)({ revision: 7, preferences });
+    const write = Schema.encodeSync(C.FleetUpdate)({ initialize: false, preferences: state.preferences });
+    expect(write).toEqual({ initialize: false, preferences });
+  });
+
   it("accepts ids only with their own prefix and a Crockford ULID", () => {
     expect(decodes(C.MachineId, `mch_${ulid}`)).toBe(true);
     expect(decodes(C.MachineId, `acct_${ulid}`)).toBe(false);

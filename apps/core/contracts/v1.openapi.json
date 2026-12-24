@@ -17675,6 +17675,11 @@
                     "type": "string",
                     "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
                     "pattern": "^[A-Za-z0-9_-]{43}$"
+                  },
+                  "directTicketHash": {
+                    "type": "string",
+                    "description": "a string matching the pattern ^[0-9a-f]{64}$",
+                    "pattern": "^[0-9a-f]{64}$"
                   }
                 },
                 "additionalProperties": false
@@ -19959,6 +19964,12 @@
                           "title": "maxLength(131072)",
                           "maxLength": 131072
                         },
+                        "remote_desktops": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
                         "lower_refresh_rate": {
                           "type": "string",
                           "description": "a string at most 131072 character(s) long",
@@ -20373,6 +20384,12 @@
                           "maxLength": 131072
                         },
                         "cache_warnings": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "remote_desktops": {
                           "type": "string",
                           "description": "a string at most 131072 character(s) long",
                           "title": "maxLength(131072)",
@@ -20822,6 +20839,12 @@
                         "maxLength": 131072
                       },
                       "cache_warnings": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "remote_desktops": {
                         "type": "string",
                         "description": "a string at most 131072 character(s) long",
                         "title": "maxLength(131072)",

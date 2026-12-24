@@ -300,7 +300,10 @@ export const RelayTicketResp = Schema.Struct({
   quota: RelayQuotaResp,
 });
 
-export const RelayPeerReq = Schema.Struct({ cnfPubX: Base64url32 });
+export const RelayPeerReq = Schema.Struct({
+  cnfPubX: Base64url32,
+  directTicketHash: Schema.optional(Sha256Hex),
+});
 
 export const RelayPeerResp = Schema.Struct({ account_id: AccountId });
 
@@ -384,12 +387,16 @@ export const FleetPreferences = Schema.Struct({
   curated_models: preference,
   show_all_models: preference,
   notifications: preference,
+  cache_warnings: preference,
+  remote_desktops: preference,
   lower_refresh_rate: preference,
   theme: preference,
   onboarding_complete: Schema.optionalKey(Schema.Literal("true")),
   voice_enabled: toggle,
   speech_model: Schema.optionalKey(at_most(128)),
   telemetry: toggle,
+  share_usage: preference,
+  share_crashes: preference,
   speech_language: preference,
   artisan_system_prompt: preference,
   dark_mode: preference,
