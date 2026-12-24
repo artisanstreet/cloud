@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ed25519 } from "@noble/curves/ed25519.js";
 import { base64urlnopad } from "@scure/base";
+import worker from "../../src/index.ts";
 import { MachineRoom, type RelayWorkerEnv } from "../../src/machine-room.ts";
 import { pop_message } from "../../src/crypto.ts";
 import {
@@ -29,6 +30,10 @@ class FakeWebSocket {
   serialize_calls = 0;
   throw_on_send = false;
   closed = false;
+
+  get readyState(): number {
+    return this.closed ? 3 : 1;
+  }
 
   constructor(initial_attachment?: unknown) {
     if (initial_attachment !== undefined) {
@@ -132,13 +137,103 @@ describe("MachineRoom socket index and zero-copy forwarding", () => {
     vi.unstubAllGlobals();
   });
 
+  it("delivers the first Forge event after each hibernation and never revives a closed channel", async () => {
+    const first = new FakeWebSocket(make_attachment("first", "client"));
+    const second = new FakeWebSocket(make_attachment("second", "client"));
+    const forge = new FakeWebSocket(make_attachment("forge", "forge"));
+    const state = new FakeDurableObjectState([first, second, forge]);
+    const wake = () => new MachineRoom(state as unknown as DurableObjectState, {
+      MACHINE_ROOM: {} as DurableObjectNamespace,
+    });
+    const start = wake();
+    await start.webSocketMessage(first as unknown as WebSocket, make_frame_buffer(FrameKind.Open, 1, 0));
+    await start.webSocketMessage(first as unknown as WebSocket, make_frame_buffer(FrameKind.Open, 65535, 0));
+    await start.webSocketMessage(second as unknown as WebSocket, make_frame_buffer(FrameKind.Open, 422, 0));
+    const beat = make_frame_buffer(FrameKind.Noise, 65535);
+    const update = make_frame_buffer(FrameKind.Noise, 422);
+    const close = make_frame_buffer(FrameKind.Close, 1, 0);
+    const resumed = wake();
+    await resumed.webSocketMessage(forge as unknown as WebSocket, beat);
+    await resumed.webSocketMessage(forge as unknown as WebSocket, update);
+    await resumed.webSocketMessage(forge as unknown as WebSocket, close);
+    expect(first.sent.map(({ data }) => data)).toEqual([beat, close]);
+    expect(second.sent.map(({ data }) => data)).toEqual([update]);
+    await resumed.webSocketMessage(second as unknown as WebSocket, make_frame_buffer(FrameKind.Close, 422, 0));
+    const later = wake();
+    await later.webSocketMessage(forge as unknown as WebSocket, make_frame_buffer(FrameKind.Noise, 1));
+    await later.webSocketMessage(forge as unknown as WebSocket, update);
+    await later.webSocketMessage(forge as unknown as WebSocket, beat);
+    expect(first.sent.map(({ data }) => data)).toEqual([beat, close, beat]);
+    expect(second.sent.map(({ data }) => data)).toEqual([update]);
+  });
+
+  it("tells the Forge to stop a subscription when the client disconnect wakes the room", async () => {
+    const client = new FakeWebSocket(make_attachment("phone", "client"));
+    const forge = new FakeWebSocket(make_attachment("forge", "forge"));
+    const state = new FakeDurableObjectState([client, forge]);
+    const wake = () => new MachineRoom(state as unknown as DurableObjectState, {
+      MACHINE_ROOM: {} as DurableObjectNamespace,
+    });
+    await wake().webSocketMessage(client as unknown as WebSocket, make_frame_buffer(FrameKind.Open, 451, 0));
+    client.closed = true;
+    await wake().webSocketClose(client as unknown as WebSocket, 1000, "background");
+    expect(forge.sent).toHaveLength(2);
+    expect(forge.sent[1]!.data).toEqual(new Uint8Array(make_frame_buffer(FrameKind.Close, 451, 0)));
+  });
+
+  it("rejects an overlapping client channel without moving its subscription or closing its owner", async () => {
+    const phone = new FakeWebSocket(make_attachment("phone", "client"));
+    const desktop = new FakeWebSocket(make_attachment("desktop", "client"));
+    const forge = new FakeWebSocket(make_attachment("forge", "forge"));
+    const state = new FakeDurableObjectState([phone, desktop, forge]);
+    const wake = () => new MachineRoom(state as unknown as DurableObjectState, {
+      MACHINE_ROOM: {} as DurableObjectNamespace,
+    });
+    const open = make_frame_buffer(FrameKind.Open, 749, 0);
+    const update = make_frame_buffer(FrameKind.Noise, 749);
+    await wake().webSocketMessage(phone as unknown as WebSocket, open);
+    await wake().webSocketMessage(desktop as unknown as WebSocket, open);
+    expect(desktop.sent).toHaveLength(1);
+    expect(desktop.sent[0]!.data).toEqual(new Uint8Array(make_frame_buffer(FrameKind.Close, 749, 0)));
+    expect(forge.sent).toHaveLength(1);
+    await wake().webSocketMessage(forge as unknown as WebSocket, update);
+    expect(phone.sent.map(({ data }) => data)).toEqual([update]);
+    await wake().webSocketMessage(phone as unknown as WebSocket, make_frame_buffer(FrameKind.Close, 749, 0));
+    await wake().webSocketMessage(desktop as unknown as WebSocket, open);
+    await wake().webSocketMessage(forge as unknown as WebSocket, update);
+    expect(desktop.sent[1]!.data).toBe(update);
+  });
+
+  it("forgets the previous Forge's channels when a replacement wakes the room", async () => {
+    const phone = new FakeWebSocket(make_attachment("phone", "client"));
+    const desktop = new FakeWebSocket(make_attachment("desktop", "client"));
+    const old = new FakeWebSocket(make_attachment("previous", "forge"));
+    const replacement = new FakeWebSocket(make_attachment("next", "forge"));
+    const state = new FakeDurableObjectState([phone, desktop, old]);
+    const wake = () => new MachineRoom(state as unknown as DurableObjectState, {
+      MACHINE_ROOM: {} as DurableObjectNamespace,
+    });
+    const open = make_frame_buffer(FrameKind.Open, 12, 0);
+    await wake().webSocketMessage(phone as unknown as WebSocket, open);
+    old.closed = true;
+    state.sockets.push(replacement);
+    const update = make_frame_buffer(FrameKind.Noise, 12);
+    await wake().webSocketMessage(replacement as unknown as WebSocket, update);
+    expect(phone.sent).toHaveLength(0);
+    await wake().webSocketMessage(desktop as unknown as WebSocket, open);
+    phone.closed = true;
+    await wake().webSocketClose(phone as unknown as WebSocket, 1000, "");
+    expect(replacement.sent.map(({ data }) => data)).toEqual([open]);
+    await wake().webSocketMessage(replacement as unknown as WebSocket, update);
+    expect(desktop.sent[0]!.data).toBe(update);
+  });
+
   it("hydrates once after hibernation wake and performs zero scans or deserializations on subsequent frames", async () => {
     const clients = Array.from({ length: 64 }, (_, i) => new FakeWebSocket(make_attachment(`client-${i}`, "client")));
     const forge = new FakeWebSocket(make_attachment("forge-0", "forge"));
     const all_sockets = [...clients, forge];
     const state = new FakeDurableObjectState(all_sockets);
 
-    // Fresh MachineRoom over pre-existing sockets simulates Durable Object hibernation wake
     const room = new MachineRoom(state as unknown as DurableObjectState, {
       MACHINE_ROOM: {} as DurableObjectNamespace,
     });
@@ -147,16 +242,13 @@ describe("MachineRoom socket index and zero-copy forwarding", () => {
     const open_buf = make_frame_buffer(FrameKind.Open, 7, 0);
     await room.webSocketMessage(sender as unknown as WebSocket, open_buf);
 
-    // Exactly one hydration scan across all 65 pre-existing sockets
     expect(state.get_websockets_calls).toBe(1);
     for (const s of all_sockets) {
       expect(s.deserialize_calls).toBe(1);
     }
-    // Zero-copy forwarding: exact ArrayBuffer reference passed to forge.send
     expect(forge.sent).toHaveLength(1);
     expect(forge.sent[0]!.data).toBe(open_buf);
 
-    // Reset counters and verify steady-state binary traffic performs zero scans / deserializations
     state.get_websockets_calls = 0;
     for (const s of all_sockets) {
       s.deserialize_calls = 0;
@@ -188,15 +280,12 @@ describe("MachineRoom socket index and zero-copy forwarding", () => {
       MACHINE_ROOM: {} as DurableObjectNamespace,
     });
 
-    // Open channel 12
     await room.webSocketMessage(client as unknown as WebSocket, make_frame_buffer(FrameKind.Open, 12, 0));
     expect(forge.sent).toHaveLength(1);
 
-    // Client disconnects
-    client.closed = true;
-    await room.webSocketClose(client as unknown as WebSocket);
+    await room.webSocketClose(client as unknown as WebSocket, 1000, "background");
+    expect(client.closes).toEqual([{ code: 1000, reason: "background" }]);
 
-    // Forge receives synthetic Close frame for channel 12
     expect(forge.sent).toHaveLength(2);
     const close_frame = forge.sent[1]!.data as Uint8Array;
     expect(close_frame).toBeInstanceOf(Uint8Array);
@@ -204,9 +293,22 @@ describe("MachineRoom socket index and zero-copy forwarding", () => {
     expect(close_frame[1]).toBe(FrameKind.Close);
     expect(((close_frame[2] ?? 0) << 8) | (close_frame[3] ?? 0)).toBe(12);
 
-    // Subsequent forge frame for channel 12 must not reach the closed client
     await room.webSocketMessage(forge as unknown as WebSocket, make_frame_buffer(FrameKind.Noise, 12, 16));
     expect(client.sent).toHaveLength(0);
+  });
+
+  it("acknowledges an empty Close without sending a reserved status and skips transport loss", async () => {
+    const empty = new FakeWebSocket(make_attachment("empty", "client"));
+    const lost = new FakeWebSocket(make_attachment("lost", "client"));
+    const state = new FakeDurableObjectState([empty, lost]);
+    const room = new MachineRoom(state as unknown as DurableObjectState, {
+      MACHINE_ROOM: {} as DurableObjectNamespace,
+    });
+
+    await room.webSocketClose(empty as unknown as WebSocket, 1005, "");
+    await room.webSocketClose(lost as unknown as WebSocket, 1006, "");
+    expect(empty.closes).toEqual([{ code: undefined, reason: undefined }]);
+    expect(lost.closes).toEqual([]);
   });
 
   it("cleans up forge index on forge disconnect and reports forge_offline to clients", async () => {
@@ -221,9 +323,9 @@ describe("MachineRoom socket index and zero-copy forwarding", () => {
     expect(forge.sent).toHaveLength(1);
 
     forge.closed = true;
-    await room.webSocketClose(forge as unknown as WebSocket);
+    await room.webSocketClose(forge as unknown as WebSocket, 1006, "");
+    expect(forge.closes).toHaveLength(0);
 
-    // Client received presence(false)
     expect(client.sent).toHaveLength(1);
     expect(JSON.parse(client.sent[0]!.data as string)).toEqual({
       v: 1,
@@ -231,7 +333,6 @@ describe("MachineRoom socket index and zero-copy forwarding", () => {
       forge_online: false,
     });
 
-    // Next client binary frame gets forge_offline error and does not send to disconnected forge
     await room.webSocketMessage(client as unknown as WebSocket, make_frame_buffer(FrameKind.Noise, 5, 8));
     expect(forge.sent).toHaveLength(1);
     expect(JSON.parse(client.sent[1]!.data as string)).toMatchObject({
@@ -271,7 +372,6 @@ describe("MachineRoom socket index and zero-copy forwarding", () => {
     };
     const room = new MachineRoom(state as unknown as DurableObjectState, env);
 
-    // Authenticate new_forge: hello -> challenge
     await room.webSocketMessage(
       new_forge as unknown as WebSocket,
       JSON.stringify({ v: 1, ticket: "ticket_1234567890" }),
@@ -279,7 +379,6 @@ describe("MachineRoom socket index and zero-copy forwarding", () => {
     const challenge = JSON.parse(new_forge.sent[0]!.data as string) as { nonce: string };
     const sig = base64urlnopad.encode(ed25519.sign(pop_message("acct_test", "mch_test", challenge.nonce), priv));
 
-    // Authenticate new_forge: challenge -> ready (replaces old_forge)
     await room.webSocketMessage(
       new_forge as unknown as WebSocket,
       JSON.stringify({ v: 1, t: "authenticate", sig }),
@@ -287,13 +386,12 @@ describe("MachineRoom socket index and zero-copy forwarding", () => {
 
     expect(old_forge.closes).toEqual([{ code: CLOSE_REPLACED, reason: "forge-replaced" }]);
 
-    // Delayed webSocketClose for old_forge must NOT clobber new_forge
-    await room.webSocketClose(old_forge as unknown as WebSocket);
+    await room.webSocketClose(old_forge as unknown as WebSocket, CLOSE_REPLACED, "forge-replaced");
+    expect(old_forge.closes).toHaveLength(1);
 
     const buf = make_frame_buffer(FrameKind.Open, 9, 4);
     await room.webSocketMessage(client as unknown as WebSocket, buf);
     expect(old_forge.sent).toHaveLength(0);
-    // new_forge received challenge, ready, and now the binary frame
     expect(new_forge.sent[new_forge.sent.length - 1]!.data).toBe(buf);
   });
 
@@ -305,28 +403,23 @@ describe("MachineRoom socket index and zero-copy forwarding", () => {
       MACHINE_ROOM: {} as DurableObjectNamespace,
     });
 
-    // Open channel 3
     await room.webSocketMessage(client as unknown as WebSocket, make_frame_buffer(FrameKind.Open, 3, 4));
     expect(forge.sent).toHaveLength(1);
 
-    // Client send fails -> client is closed with 1011 and unindexed
     client.throw_on_send = true;
     await room.webSocketMessage(forge as unknown as WebSocket, make_frame_buffer(FrameKind.Noise, 3, 4));
     expect(client.closes).toEqual([{ code: 1011, reason: "send-failed" }]);
 
-    // Next forge frame for channel 3 does not attempt to send to client again
     client.throw_on_send = false;
     await room.webSocketMessage(forge as unknown as WebSocket, make_frame_buffer(FrameKind.Noise, 3, 4));
     expect(client.sent).toHaveLength(0);
 
-    // Forge send fails -> forge is closed with 1011 and unindexed
     const client2 = new FakeWebSocket(make_attachment("client-2", "client"));
     state.sockets.push(client2);
     forge.throw_on_send = true;
     await room.webSocketMessage(client2 as unknown as WebSocket, make_frame_buffer(FrameKind.Open, 4, 4));
     expect(forge.closes).toEqual([{ code: 1011, reason: "send-failed" }]);
 
-    // Subsequent client frame sees forge_offline instead of sending to stale forge
     forge.throw_on_send = false;
     await room.webSocketMessage(client2 as unknown as WebSocket, make_frame_buffer(FrameKind.Noise, 4, 4));
     expect(JSON.parse(client2.sent[0]!.data as string)).toMatchObject({
@@ -344,7 +437,6 @@ describe("MachineRoom socket index and zero-copy forwarding", () => {
       MACHINE_ROOM: {} as DurableObjectNamespace,
     });
 
-    // Hydrate and open channel 2
     await room.webSocketMessage(client as unknown as WebSocket, make_frame_buffer(FrameKind.Open, 2, 4));
     expect(forge.sent).toHaveLength(1);
 
@@ -354,7 +446,6 @@ describe("MachineRoom socket index and zero-copy forwarding", () => {
     expect(client.closes).toEqual([{ code: CLOSE_REVOKED, reason: "machine-revoked" }]);
     expect(forge.closes).toEqual([{ code: CLOSE_REVOKED, reason: "machine-revoked" }]);
 
-    // After kick, forge is no longer indexed
     const new_client = new FakeWebSocket(make_attachment("client-2", "client"));
     await room.webSocketMessage(new_client as unknown as WebSocket, make_frame_buffer(FrameKind.Open, 2, 4));
     expect(forge.sent).toHaveLength(1);
@@ -365,6 +456,51 @@ describe("MachineRoom socket index and zero-copy forwarding", () => {
     });
   });
 
+  it("closes only the removed computer's connections when Core asks over HTTP with the shared token", async () => {
+    const rooms = new Map<string, { room: MachineRoom; sockets: FakeWebSocket[] }>();
+    const env: RelayWorkerEnv = {
+      RELAY_INTERNAL_TOKEN: "shared-token",
+      MACHINE_ROOM: {
+        idFromName: (name: string) => name as unknown as DurableObjectId,
+        get: (id: DurableObjectId) => {
+          const name = id as unknown as string;
+          const existing = rooms.get(name);
+          const entry = existing ?? (() => {
+            const sockets = [
+              new FakeWebSocket(make_attachment(`${name}/client`, "client")),
+              new FakeWebSocket(make_attachment(`${name}/forge`, "forge")),
+            ];
+            const state = new FakeDurableObjectState(sockets);
+            return { room: new MachineRoom(state as unknown as DurableObjectState, env), sockets };
+          })();
+          rooms.set(name, entry);
+          return {
+            fetch: (input: RequestInfo | URL, init?: RequestInit) => entry.room.fetch(new Request(input, init)),
+          } as unknown as DurableObjectStub;
+        },
+      } as unknown as DurableObjectNamespace,
+    };
+    const kick = (machine: string, token: string) =>
+      worker.fetch(
+        new Request(`https://relay.editor.artisan.st/internal/kick/acct_one/${machine}`, {
+          method: "DELETE",
+          headers: { "x-relay-internal-token": token },
+        }),
+        env,
+      );
+    const closes = (name: string) => rooms.get(name)?.sockets.map((socket) => socket.closes) ?? [];
+    env.MACHINE_ROOM.get(env.MACHINE_ROOM.idFromName("acct_one/mch_kept"));
+    env.MACHINE_ROOM.get(env.MACHINE_ROOM.idFromName("acct_one/mch_removed"));
+
+    expect((await kick("mch_removed", "wrong-token")).status).toBe(404);
+    expect(closes("acct_one/mch_removed")).toEqual([[], []]);
+
+    expect((await kick("mch_removed", "shared-token")).status).toBe(200);
+    const revoked = [{ code: CLOSE_REVOKED, reason: "machine-revoked" }];
+    expect(closes("acct_one/mch_removed")).toEqual([revoked, revoked]);
+    expect(closes("acct_one/mch_kept")).toEqual([[], []]);
+  });
+
   it("preserves CLOSE_POLICY on invalid binary header and CLOSE_QUOTA on quota exceeded", async () => {
     const client = new FakeWebSocket(make_attachment("client-1", "client", { quota_remaining_bytes: 10 }));
     const forge = new FakeWebSocket(make_attachment("forge-1", "forge"));
@@ -373,13 +509,11 @@ describe("MachineRoom socket index and zero-copy forwarding", () => {
       MACHINE_ROOM: {} as DurableObjectNamespace,
     });
 
-    // Invalid header (channel_id 0)
     const bad_buf = new Uint8Array([1, FrameKind.Noise, 0, 0, 42]).buffer;
     const bad_client = new FakeWebSocket(make_attachment("client-bad", "client"));
     await room.webSocketMessage(bad_client as unknown as WebSocket, bad_buf);
     expect(bad_client.closes).toEqual([{ code: CLOSE_POLICY, reason: "channel_id 0 is reserved" }]);
 
-    // Quota exceeded (12 bytes > 10 quota_remaining_bytes)
     await room.webSocketMessage(client as unknown as WebSocket, make_frame_buffer(FrameKind.Noise, 1, 8));
     expect(client.closes).toEqual([{ code: CLOSE_QUOTA, reason: "quota-exceeded" }]);
   });
@@ -416,7 +550,6 @@ describe("MachineRoom socket index and zero-copy forwarding", () => {
     const upgrade_req = new Request("https://room.internal/ws?account=acct_test&machine=mch_test", {
       headers: { upgrade: "websocket" },
     });
-    // Node's Response rejects status 101, so stub Response for this upgrade check
     const orig_response = globalThis.Response;
     vi.stubGlobal(
       "Response",
@@ -455,7 +588,6 @@ describe("MachineRoom socket index and zero-copy forwarding", () => {
     expect(forge.sent[0]!.data).toBe(open_buf);
     expect(server_ws.sent[server_ws.sent.length - 1]!.data).toBe(reply_buf);
 
-    // webSocketError cleans up the socket and notifies forge
     server_ws.closed = true;
     await room.webSocketError(server_ws as unknown as WebSocket);
     expect(forge.sent).toHaveLength(2);

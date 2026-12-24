@@ -42,6 +42,9 @@ async function oauth_rig() {
 describe("OAuth sign-up", () => {
   it("prefills the form from the provider and creates an account whose only method is the provider", async () => {
     const { rig, fake } = await oauth_rig();
+    const unknown = await api(rig.app, "POST", "/v1/auth/magic/request", { body: { email: "ada@example.com" } });
+    expect(unknown.status).toBe(200);
+    expect(new URL(rig.mail.at(-1)!.confirm_url).searchParams.has("token")).toBe(false);
     const flow = await start(rig, "google");
     expect(new URL(flow.authorize_url).searchParams.get("redirect_uri")).toBe("http://test.invalid/auth/oauth/callback");
 
@@ -60,6 +63,11 @@ describe("OAuth sign-up", () => {
     const cookie = cookie_of(done.headers);
     const me = await api(rig.app, "GET", "/v1/me", { headers: { cookie } });
     expect(me.json).toMatchObject({ email: "ada@example.com", display_name: "Ada", avatar_url: "https://avatars.test/ada.png" });
+    expect(await methods(rig, cookie)).toEqual(["google"]);
+    const enable = await api(rig.app, "POST", "/v1/account/sign-in-methods/email", {
+      headers: { cookie, origin: "http://test.invalid" },
+    });
+    expect(enable.status, enable.text).toBe(403);
     expect(await methods(rig, cookie)).toEqual(["google"]);
 
     const again = await api(rig.app, "POST", "/v1/auth/oauth/signup", {

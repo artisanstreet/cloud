@@ -40,9 +40,9 @@ const me_body = {
   email: "ada@artisan.email",
   display_name: "Ada",
   avatar_url: null,
+  plan: "free",
   totp_enrolled: false,
   machines: [],
-  provider_connections: [],
   latest_config_version: null,
 };
 
@@ -150,7 +150,7 @@ describe("CoreApi requests", () => {
 
   it("asks for a desktop code with the challenge and refuses a malformed one without calling Core", async () => {
     const challenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
-    const { sent, run } = core([reply(200, { code: "dsk_code", expires_at: "2026-11-06T12:05:00Z" })]);
+    const { sent, run } = core([reply(200, { code: "k3JmP0zQx8Vn2LwYt5Rb7HcDs9Ge1UaFo4Ti6NpXm-A", expires_at: "2026-11-06T12:05:00Z" })]);
     const granted = await run((api) => api.desktop_grant(challenge));
     const refused = await run((api) => api.desktop_grant("short"));
     expect(Exit.isSuccess(granted)).toBe(true);
@@ -162,8 +162,8 @@ describe("CoreApi requests", () => {
 
   it("refuses request bodies with fields Core does not know", async () => {
     const { sent, run } = core([reply(200, {})]);
-    const grant = { audience: "ast-core", scope: ["machine:sync"], admin: true } as const;
-    const exit = await run((api) => api.issue_grant(grant));
+    const ticket = { machineId: machine_id, admin: true } as const;
+    const exit = await run((api) => api.issue_relay_ticket(ticket));
     expect(failure_of(exit)).toEqual(new InvalidRequest({ reason: "malformed request" }));
     expect(sent).toHaveLength(0);
   });
@@ -222,5 +222,52 @@ describe("CoreApi responses", () => {
     const exit = await run((api) => api.login_status(request_id, "secret"));
     expect(failure_of(exit)).toEqual(new ApiFailure({ status: 503, code: "busy", message: "busy", request_id: "" }));
     expect(sent).toHaveLength(1);
+  });
+});
+
+describe("passkey exchange", () => {
+  const signup = "k".repeat(43);
+  const challenge = "c".repeat(43);
+  const request = "pkreq_" + ulid;
+  const expires_at = finalized_body.expires_at;
+  const credential = { id: "aWQ", client_data_json: "e30", attestation_object: "AQID" };
+  const options = {
+    request_id: request, expires_at, challenge, rp_id: "artisan.test", rp_name: "Artisan",
+    user: { id: signup, name: "ada@example.com", display_name: "Ada" }, exclude: [],
+  };
+
+  it("keeps verification codes and attestations on their respective requests", async () => {
+    const { sent, run } = core([
+      reply(200, { request_id: signup, expires_at }),
+      reply(200, options),
+      reply(200, finalized_body),
+    ]);
+    const created = await run((api) => Effect.gen(function* () {
+      const { request_id } = yield* api.start_signup("ada@example.com");
+      const registration = yield* api.signup_options({ request_id, display_name: "Ada", code: "012345" });
+      return yield* api.finish_signup({ request_id: registration.request_id, username: "ada", credential });
+    }));
+    expect(Exit.isSuccess(created)).toBe(true);
+    expect(sent.map((call) => call.body)).toEqual([
+      { email: "ada@example.com" },
+      { request_id: signup, display_name: "Ada", code: "012345" },
+      { request_id: request, username: "ada", credential },
+    ]);
+    expect(sent.every((call) => call.credentials === "include")).toBe(true);
+  });
+
+  it("rejects malformed challenges before prompting and never retries a consumed assertion", async () => {
+    const { sent, run } = core([
+      reply(200, { ...options, challenge: "short" }),
+      reply(503, { error: { code: "busy", message: "busy" } }),
+    ]);
+    expect(failure_of(await run((api) => api.passkey_options))).toBeInstanceOf(DecodeFailure);
+    const assertion = {
+      id: "aWQ", client_data_json: "e30", authenticator_data: "AQID", signature: "AQID", user_handle: signup,
+    };
+    const attempted = await run((api) => api.finish_passkey(request, assertion));
+    expect(failure_of(attempted)).toBeInstanceOf(ApiFailure);
+    expect(sent).toHaveLength(2);
+    expect(sent[1]?.body).toEqual({ request_id: request, credential: assertion });
   });
 });

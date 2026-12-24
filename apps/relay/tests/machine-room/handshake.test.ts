@@ -383,7 +383,6 @@ describe("MachineRoom handshake bounds and expiry", () => {
       },
     );
 
-    // Authenticate a Forge and a client.
     await room.fetch(make_upgrade_request());
     const ready_forge = state.all_sockets()[0]!;
     await authenticate_socket(room, ready_forge, "ticket-forge-01", forge_kp.priv);
@@ -393,7 +392,6 @@ describe("MachineRoom handshake bounds and expiry", () => {
     await authenticate_socket(room, ready_client, "ticket-client-01", client_kp.priv);
     const client_messages_before = ready_client.sent.length;
 
-    // A second Forge enters challenge phase, then times out and closes without authenticating.
     await room.fetch(make_upgrade_request());
     const pending_forge = state.all_sockets()[2]!;
     await room.webSocketMessage(
@@ -402,11 +400,10 @@ describe("MachineRoom handshake bounds and expiry", () => {
     );
     vi.advanceTimersByTime(HANDSHAKE_TIMEOUT_MS);
     await room.alarm();
-    await room.webSocketClose(pending_forge as unknown as WebSocket);
+    await room.webSocketClose(pending_forge as unknown as WebSocket, CLOSE_AUTH, "handshake-timeout");
 
     expect(pending_forge.readyState).toBe(3);
     expect(ready_forge.readyState).toBe(1);
-    // Client must NOT have received a spurious presence: { forge_online: false } broadcast.
     expect(ready_client.sent.length).toBe(client_messages_before);
   });
 });

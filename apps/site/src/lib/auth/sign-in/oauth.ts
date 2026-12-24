@@ -7,6 +7,7 @@ import {
   type OauthFlowRef,
   type OauthStartResp,
 } from "@artisanstreet/core-client";
+import type { FinishProblem } from "./flow.ts";
 
 export type Provider = typeof OauthProvider.Type;
 
@@ -43,18 +44,27 @@ const remember = (pending: PendingFlow) =>
   });
 
 export const recall = Effect.gen(function* () {
-  const raw = yield* Effect.try({ try: () => sessionStorage.getItem(pending_key), catch: () => new FlowLost() });
+  const raw = yield* Effect.try({
+    try: () => sessionStorage.getItem(pending_key),
+    catch: () => new FlowLost(),
+  });
   const stored = yield* Effect.fromOption(Option.fromNullishOr(raw), () => new FlowLost());
   return yield* decode_pending(stored).pipe(Effect.mapError(() => new FlowLost()));
 });
 
-export const forget = Effect.try({ try: () => sessionStorage.removeItem(pending_key), catch: () => new FlowLost() }).pipe(
-  Effect.ignore,
-);
+export const forget = Effect.try({
+  try: () => sessionStorage.removeItem(pending_key),
+  catch: () => new FlowLost(),
+}).pipe(Effect.ignore);
 
 const follow = (provider: Provider, destination: string, started: OauthStartResp) =>
   Effect.gen(function* () {
-    yield* remember({ flow_id: started.flow_id, flow_secret: started.flow_secret, provider, destination });
+    yield* remember({
+      flow_id: started.flow_id,
+      flow_secret: started.flow_secret,
+      provider,
+      destination,
+    });
     yield* Effect.sync(() => window.location.assign(started.authorize_url));
   });
 
@@ -65,7 +75,11 @@ export const start_provider = (provider: Provider, destination: string) =>
     yield* follow(provider, destination, started);
   });
 
-export const link_provider = (provider: Provider, account: Option.Option<string>, destination: string) =>
+export const link_provider = (
+  provider: Provider,
+  account: Option.Option<string>,
+  destination: string,
+) =>
   Effect.gen(function* () {
     const api = yield* CoreApi;
     const started = yield* api.link_sign_in(provider, account);
@@ -80,7 +94,9 @@ export const provider_of = (url: PageUrl): Option.Option<Provider> =>
   Option.fromNullishOr(url.searchParams.get("provider")).pipe(Option.filter(is_provider));
 
 export const account_of = (url: PageUrl): Option.Option<string> =>
-  Option.fromNullishOr(url.searchParams.get("account")).pipe(Option.filter((id) => /^acct_[A-Za-z0-9]+$/.test(id)));
+  Option.fromNullishOr(url.searchParams.get("account")).pipe(
+    Option.filter((id) => /^acct_[A-Za-z0-9]+$/.test(id)),
+  );
 
 const with_params = (destination: string, params: Record<string, string>): string => {
   const url = new URL(destination);
@@ -137,10 +153,14 @@ export const landing_of = (pending: PendingFlow, outcome: OauthCallbackResp): La
   Match.value(outcome).pipe(
     Match.discriminatorsExhaustive("outcome")({
       signed_in: () => Landing.Enter({ destination: pending.destination }),
-      linked: ({ provider }) => Landing.Enter({ destination: with_params(pending.destination, { linked: provider }) }),
+      linked: ({ provider }) =>
+        Landing.Enter({ destination: with_params(pending.destination, { linked: provider }) }),
       linked_elsewhere: () =>
         Landing.Enter({
-          destination: with_params(pending.destination, { link_problem: "elsewhere", provider: pending.provider }),
+          destination: with_params(pending.destination, {
+            link_problem: "elsewhere",
+            provider: pending.provider,
+          }),
         }),
       second_factor_required: ({ phone }) => Landing.SecondFactor(phone ? { phone: true } : {}),
       signup_required: ({ email, display_name, avatar_url }) =>
@@ -160,9 +180,15 @@ export const ProviderReturn = Data.taggedEnum<ProviderReturn>();
 
 export const provider_return_of = (url: PageUrl): ProviderReturn => {
   const params = url.searchParams;
-  return Match.value({ code: params.get("code"), state: params.get("state"), error: params.get("error") }).pipe(
+  return Match.value({
+    code: params.get("code"),
+    state: params.get("state"),
+    error: params.get("error"),
+  }).pipe(
     Match.when({ error: Match.string }, () => ProviderReturn.Refused()),
-    Match.when({ code: Match.string, state: Match.string }, ({ code, state }) => ProviderReturn.Code({ code, state })),
+    Match.when({ code: Match.string, state: Match.string }, ({ code, state }) =>
+      ProviderReturn.Code({ code, state }),
+    ),
     Match.orElse(() => ProviderReturn.Malformed()),
   );
 };
@@ -209,7 +235,12 @@ export const leave_for = (destination: string) =>
 
 export type Callback = Data.TaggedEnum<{
   Working: {};
-  SecondFactor: { readonly pending: PendingFlow; readonly error: Option.Option<string>; readonly verifying: boolean };
+  SecondFactor: {
+    readonly pending: PendingFlow;
+    readonly phone: boolean;
+    readonly problem: Option.Option<FinishProblem>;
+    readonly verifying: boolean;
+  };
   Signup: {
     readonly pending: PendingFlow;
     readonly profile: Profile;

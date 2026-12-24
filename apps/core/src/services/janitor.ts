@@ -1,3 +1,4 @@
+import prune_signups from "../db/queries/signup/prune.sql";
 import prune_phone from "../db/queries/phone/prune.sql";
 import prune_links from "../db/queries/passwords/prune-links.sql";
 import prune_exchanges from "../db/queries/passwords/prune.sql";
@@ -30,6 +31,7 @@ export const janitor = (now_ms: number) =>
     const desktop_grants = yield* db_run(() => prune_desktop_grants.run(db, { before: day_ago }));
     const relay_tickets = yield* db_run(() => prune_relay_tickets.run(db, { before: day_ago }));
     const passkey_requests = yield* db_run(() => prune_passkey_requests.run(db, { before: now }));
+    yield* db_run(() => prune_signups.run(db, { before: now, cutoff: now }));
     yield* db_run(() => prune_phone.run(db, { before: now }));
     yield* db_run(() => prune_links.run(db, { before: now }));
     yield* db_run(() => prune_exchanges.run(db, { before: now }));

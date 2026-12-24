@@ -249,6 +249,29 @@ describe("refused ceremonies", () => {
   });
 });
 
+describe("migrating email accounts", () => {
+  it("retires approved and future links when the first passkey is saved", async () => {
+    const rig = await setup_rig();
+    const email = "owner@example.com";
+    const account = await signup(rig, email);
+    const { request_id, request_secret } = await ok<{ request_id: string; request_secret: string }>(
+      post(rig, "/v1/auth/magic/request", { email }),
+    );
+    await ok(post(rig, "/v1/auth/magic/consume", { token: rig.token_for_email(email) }));
+    const methods = () => ok(api(rig.app, "GET", "/v1/account/sign-in-methods", { headers: bearer(account.token) }));
+    expect(await methods()).toMatchObject({ legacy_email: true, methods: [{ kind: "email" }] });
+    const { authenticator } = await added(rig, account);
+    expect(await methods()).toMatchObject({ legacy_email: false, methods: [] });
+    const finish = await post(rig, "/v1/auth/magic/finalize", { requestId: request_id, requestSecret: request_secret });
+    expect(refusal(finish)).toEqual([403, "forbidden"]);
+    expect(finish.headers.get("set-cookie")).toBeNull();
+    expect(refusal(await post(rig, "/v1/account/sign-in-methods/email", {}, account))).toEqual([403, "forbidden"]);
+    await ok(post(rig, "/v1/auth/magic/request", { email }));
+    expect(new URL(rig.mail.at(-1)!.confirm_url).searchParams.has("token")).toBe(false);
+    expect((await sign_in(rig, authenticator)).status).toBe(200);
+  });
+});
+
 describe("revoking passkeys", () => {
   it("belongs to the owner and stops the passkey from signing in", async () => {
     const rig = await setup_rig();
@@ -261,9 +284,12 @@ describe("revoking passkeys", () => {
     expect(refusal(await post(rig, path, {}, other))).toEqual([404, "not_found"]);
     expect((await sign_in(rig, authenticator)).status).toBe(200);
 
+    expect(refusal(await post(rig, path, {}, account))).toEqual([409, "conflict"]);
+    const backup = await added(rig, account);
     expect(await ok(post(rig, path, {}, account))).toEqual({ revoked: true });
     expect(refusal(await post(rig, path, {}, account))).toEqual([404, "not_found"]);
-    expect(await listed(rig, account)).toEqual([]);
+    expect(await listed(rig, account)).toEqual([backup.passkey]);
+    expect((await sign_in(rig, backup.authenticator)).status).toBe(200);
     expect(refusal(await sign_in(rig, authenticator))).toEqual([404, "not_found"]);
   });
 
@@ -285,6 +311,7 @@ describe("second factor", () => {
     const T0 = Math.floor(rig.now() / 30_000) * 30_000;
     rig.set_now(T0);
     const account = await signup(rig, "ada@example.com");
+    await added(rig, account);
     const otpauth_url = await enroll_totp(rig, account);
     const options_path = "/v1/account/passkeys/options";
     expect(refusal(await post(rig, options_path, {}, account))).toEqual([403, "forbidden"]);
@@ -310,16 +337,14 @@ describe("second factor", () => {
 });
 
 describe("account lifecycle", () => {
-  it("refuses a disabled account until it signs in another way", async () => {
+  it("allows a passkey-only owner to reactivate a suspended account with a verified sign-in", async () => {
     const rig = await setup_rig();
     const account = await signup(rig, "ada@example.com");
     const { authenticator } = await added(rig, account);
     expect((await post(rig, "/v1/account/disable", {}, account)).status).toBe(200);
-    const refused = await sign_in(rig, authenticator);
-    expect(refusal(refused)).toEqual([403, "forbidden"]);
-    expect(refused.headers.get("set-cookie")).toBeNull();
-    await signup(rig, "ada@example.com");
-    expect((await sign_in(rig, authenticator)).status).toBe(200);
+    const opened = await sign_in(rig, authenticator);
+    expect(opened.status, opened.text).toBe(200);
+    expect(opened.json).toMatchObject({ account_id: account.account_id });
   });
 
   it("cancels a pending deletion on sign-in, and a completed deletion removes every passkey", async () => {

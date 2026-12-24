@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { editor_download } from "../../../src/lib/landing/download.ts";
+import { detected_build, editor_download } from "../../../src/lib/landing/download.ts";
 
 it.each([
   ["Mozilla/5.0 (Windows NT 10.0; Win64; x64)", "Windows", "Artisan-Editor-x86_64.exe"],
@@ -9,6 +9,7 @@ it.each([
   const download = editor_download(agent);
   expect(download.label).toBe(`Download for ${system}`);
   expect(download.href).toBe(`https://github.com/artisanstreet/editor/releases/latest/download/${asset}`);
+  expect(detected_build(download)?.system).toBe(system);
 });
 
 it.each([
@@ -19,6 +20,8 @@ it.each([
   "Mozilla/5.0 (X11; Linux aarch64)",
   "Mozilla/5.0 (Windows NT 10.0; ARM64)",
   null,
-])("offers the release page instead of an incompatible binary for %s", (agent) => {
-  expect(editor_download(agent).href).toBe("https://github.com/artisanstreet/editor/releases/latest");
+])("offers the downloads page instead of an incompatible binary for %s", (agent) => {
+  const download = editor_download(agent);
+  expect(download.href).toBe("/editor/download");
+  expect(detected_build(download)).toBeNull();
 });

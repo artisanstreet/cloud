@@ -260,6 +260,7 @@ export const RelayTicketResp = Schema.Struct({
 
 export const RelayPeerReq = Schema.Struct({
   cnfPubX: Base64url32,
+  directTicketHash: Schema.optional(Sha256Hex),
 });
 export const RelayPeerResp = Schema.Struct({
   account_id: AccountId,
@@ -343,12 +344,16 @@ export const FleetPreferences = Schema.Struct({
   curated_models: Schema.optional(Schema.String.pipe(Schema.maxLength(131072))),
   show_all_models: Schema.optional(Schema.String.pipe(Schema.maxLength(131072))),
   notifications: Schema.optional(Schema.String.pipe(Schema.maxLength(131072))),
+  cache_warnings: Schema.optional(Schema.String.pipe(Schema.maxLength(131072))),
+  remote_desktops: Schema.optional(Schema.String.pipe(Schema.maxLength(131072))),
   lower_refresh_rate: Schema.optional(Schema.String.pipe(Schema.maxLength(131072))),
   theme: Schema.optional(Schema.String.pipe(Schema.maxLength(131072))),
   onboarding_complete: Schema.optional(Schema.Literal("true")),
   voice_enabled: Schema.optional(Schema.Literal("true", "false")),
   speech_model: Schema.optional(Schema.String.pipe(Schema.maxLength(128))),
   telemetry: Schema.optional(Schema.Literal("true", "false")),
+  share_usage: Schema.optional(Schema.String.pipe(Schema.maxLength(131072))),
+  share_crashes: Schema.optional(Schema.String.pipe(Schema.maxLength(131072))),
   speech_language: Schema.optional(Schema.String.pipe(Schema.maxLength(131072))),
   artisan_system_prompt: Schema.optional(Schema.String.pipe(Schema.maxLength(131072))),
   dark_mode: Schema.optional(Schema.String.pipe(Schema.maxLength(131072))),
@@ -495,6 +500,21 @@ export const DesktopRedeemReq = Schema.Struct({
   verifier: Base64url32,
 });
 
+export const RemoteApproveReq = Schema.Struct({ challenge: Base64url32 });
+export const RemoteApproveResp = Schema.Struct({ expires_at: Rfc3339 });
+
+export const RemoteRedeemReq = Schema.Struct({ verifier: Base64url32 });
+export const RemoteRedeemResp = Schema.Union(
+  Schema.Struct({ outcome: Schema.Literal("pending") }),
+  Schema.Struct({
+    outcome: Schema.Literal("signed_in"),
+    session_id: SessionId,
+    account_id: AccountId,
+    expires_at: Rfc3339,
+    totp_verified: Schema.Boolean,
+  }),
+);
+
 const bounded_base64url = (max: number) => Base64url.pipe(Schema.maxLength(max));
 const CredentialId = bounded_base64url(1364);
 const ClientDataJson = bounded_base64url(8192);
@@ -534,6 +554,23 @@ export const PasskeyAttestation = Schema.Struct({
   attestation_object: bounded_base64url(65536),
 });
 export type PasskeyAttestation = typeof PasskeyAttestation.Type;
+export const SignupStartReq = Schema.Struct({ email: Email.pipe(Schema.maxLength(254)) });
+export const SignupStartResp = Schema.Struct({ request_id: Base64url32, expires_at: Rfc3339 });
+export const SignupUsernameReq = Schema.Struct({
+  request_id: Base64url32,
+  username: ProfileUsernameReq.fields.username,
+});
+export const SignupUsernameResp = Schema.Struct({ available: Schema.Boolean });
+export const SignupOptionsReq = Schema.Struct({
+  request_id: Base64url32,
+  display_name: ProfileNameReq.fields.displayName,
+  code: Schema.String.pipe(Schema.pattern(/^\d{6}$/)),
+});
+export const SignupFinishReq = Schema.Struct({
+  request_id: PasskeyRequestId,
+  username: ProfileUsernameReq.fields.username,
+  credential: PasskeyAttestation,
+});
 export const PasskeyRegisterReq = Schema.Struct({
   request_id: PasskeyRequestId,
   name: Schema.String.pipe(
@@ -552,7 +589,7 @@ export const PasskeyRegisterResp = Schema.Struct({ passkey: Passkey });
 export const PasskeyListResp = Schema.Struct({ passkeys: Schema.Array(Passkey) });
 
 export const SignInMethod = Schema.Struct({ kind: SignInKind, created_at: Rfc3339 });
-export const SignInMethodsResp = Schema.Struct({ email: Email, methods: Schema.Array(SignInMethod) });
+export const SignInMethodsResp = Schema.Struct({ email: Email, legacy_email: Schema.Boolean, methods: Schema.Array(SignInMethod) });
 export const SignInMethodRemoveReq = Schema.Struct({ totpCode: Schema.optional(Schema.String) });
 
 export const VersionResp = Schema.Struct({

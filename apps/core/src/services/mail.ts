@@ -36,7 +36,7 @@ const send_with_client = (
       return yield* Effect.fail(internal("mail delivery failed"));
     }
     if (!cfg.resend_api_key) return yield* Effect.fail(internal("mail delivery failed"));
-    const from = cfg.env.MAIL_FROM ?? "Ast <noreply@example.invalid>";
+    const from = cfg.env.MAIL_FROM ?? "Artisan <noreply@example.invalid>";
     const req = HttpClientRequest.post("https://api.resend.com/emails").pipe(
       HttpClientRequest.setHeader("Authorization", `Bearer ${cfg.resend_api_key}`),
       HttpClientRequest.setBody(HttpBody.unsafeJson({ from, to: [m.to], subject: m.subject, text: m.text })),

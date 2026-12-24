@@ -4,46 +4,34 @@
   let { children }: { children: Snippet } = $props();
 </script>
 
-<div class="well">
-  <p>{@render children()}</p>
-</div>
+<p>{@render children()}</p>
 
 <style>
-  .well {
-    padding: var(--sp-4);
-    border-radius: var(--field-radius);
-    background: var(--bg);
-    box-shadow: var(--shadow-inset);
-  }
-
   p {
     margin: 0;
-    font-size: 0.75rem;
-    line-height: 1.125rem;
-    color: var(--ink-dim);
+    padding: 8px;
+    color: var(--kit-muted);
+    font: var(--kit-caption);
+    background: var(--kit-well);
+    border-radius: var(--kit-radius-field);
+    box-shadow: var(--kit-sunken);
   }
 
-  .well :global(a),
-  .well :global(a:visited),
-  .well :global(button) {
+  p :global(a),
+  p :global(a:visited),
+  p :global(button) {
     padding: 0;
+    color: var(--kit-link);
     font: inherit;
-    color: var(--sky-accent);
-    text-decoration: underline;
-    text-underline-offset: 0.15em;
-    background: var(--sky-link-gradient);
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-    text-decoration-color: var(--sky-accent);
-    box-decoration-break: clone;
+    letter-spacing: inherit;
+    text-decoration: none;
+    background: none;
     border: 0;
     cursor: pointer;
+    -webkit-text-fill-color: currentColor;
   }
-  @media (forced-colors: active) {
-    .well :global(a),
-    .well :global(button) {
-      background: none;
-      -webkit-text-fill-color: currentColor;
-    }
+
+  p :global(:is(a, button):is(:hover, :focus-visible)) {
+    text-decoration: underline;
   }
 </style>

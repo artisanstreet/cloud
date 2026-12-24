@@ -1,6 +1,7 @@
 <script lang="ts" effect>
   import { Data, Effect } from "effect"
   import { Crypto, invalid } from "@artisanstreet/passwords"
+  import { match_of } from "@artisanstreet/passwords/matching"
   import { phone_recovery_hash } from "@artisanstreet/passwords/protocol"
   import type { Progress } from "@artisanstreet/passwords/api"
   import type { Session } from "@artisanstreet/passwords/session"
@@ -95,8 +96,8 @@
       </div>
     {:else if stage._tag==="Waiting"}
       <div class="form">
-        <p class="note">Open Passwords on your phone. Approve only if the codes match.</p>
-        <code>{stage.progress.id.slice(0,12)}</code>
+        <p class="note">Open Passwords on your phone and tap this number.</p>
+        <strong>{match_of(stage.progress.id).answer}</strong>
         <p class="note">This request expires in five minutes.</p>
         <div class="actions"><Button disabled={desk.busy} onclick={yield* desk.handle(poll)}>Check approval</Button></div>
       </div>
@@ -122,3 +123,7 @@
     {/if}
   </Section>
 {/if}
+
+<style>
+  strong { font: 500 20px/24px var(--font-sans); }
+</style>

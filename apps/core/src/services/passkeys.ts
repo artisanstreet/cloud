@@ -11,12 +11,14 @@ import { PASSKEY_REQUEST_TTL_SECONDS, RATE_WINDOW_SECONDS } from "../constants.t
 import type { PasskeyAssertion, PasskeyAttestation } from "../contracts/v1.ts";
 import { bad_request, conflict, forbidden, gone, not_found, unauthorized } from "../errors.ts";
 import { new_id } from "../ids.ts";
-import { AppConfigTag, DbTag, db_run } from "./deps.ts";
+import { AppConfigTag, DbTag, TxTag, db_run } from "./deps.ts";
 import { check_budget } from "./ratelimit.ts";
 import { record } from "./activity.ts";
 import { assert_second_factor, open_session, type SessionPrincipal } from "./auth.ts";
 import type { Requester } from "./sign-in.ts";
 import claim_passkey_user from "../db/queries/accounts/claim-passkey-user.sql";
+import count_methods from "../db/queries/sign-in/count-sign-in-methods.sql";
+import retire_email from "../db/queries/sign-in/retire-email.sql";
 import lock_account_status from "../db/queries/accounts/lock-account-status.sql";
 import get_by_credential from "../db/queries/passkeys/get-by-credential.sql";
 import insert_passkey from "../db/queries/passkeys/insert.sql";
@@ -28,12 +30,12 @@ import take_registration_request from "../db/queries/passkeys/take-registration-
 import take_sign_in_request from "../db/queries/passkeys/take-sign-in-request.sql";
 import use_passkey from "../db/queries/passkeys/use.sql";
 
-const RP_NAME = "Artisan Street";
+export const RP_NAME = "Artisan Street";
 const SUPPORTED_ALGORITHMS = [COSEALG.ES256, COSEALG.EdDSA, COSEALG.RS256];
 
 const unverified = (cause?: unknown) => unauthorized("passkey could not be verified", { cause });
 
-const log_rejection = (request_id: string) => (error: { readonly cause?: unknown }) =>
+export const log_rejection = (request_id: string) => (error: { readonly cause?: unknown }) =>
   Effect.logWarning("passkey verification failed").pipe(
     Effect.annotateLogs({
       request_id,
@@ -131,7 +133,7 @@ export const finish_sign_in = (opts: {
       const { db: tx_db } = yield* DbTag;
       const account = yield* db_run(() => lock_account_status.run(tx_db, { id: passkey.account_id }));
       if (!account) return yield* Effect.fail(not_found("unknown passkey"));
-      if (account.disabled_at) return yield* Effect.fail(forbidden("account is disabled"));
+      if (account.disabled_at && account.has_provider) return yield* Effect.fail(forbidden("sign in again with your linked provider"));
       const used = yield* db_run(() =>
         use_passkey.run(tx_db, {
           id: passkey.id,
@@ -180,7 +182,7 @@ const discard_attestation_statement = (attestation_object: string) =>
     ),
   );
 
-const verify_new_credential = (challenge: string, credential: PasskeyAttestation) =>
+export const verify_new_credential = (challenge: string, credential: PasskeyAttestation) =>
   Effect.gen(function* () {
     const { relying_party } = yield* AppConfigTag;
     const result = yield* Effect.tryPromise({
@@ -210,6 +212,27 @@ const verify_new_credential = (challenge: string, credential: PasskeyAttestation
     );
   });
 
+export const save_credential = (
+  account_id: string,
+  verified: Effect.Effect.Success<ReturnType<typeof verify_new_credential>>,
+  name: string,
+) =>
+  Effect.gen(function* () {
+    const { db } = yield* DbTag;
+    const added = yield* db_run(() =>
+      insert_passkey.run(db, {
+        id: new_id("pky"),
+        account_id,
+        credential_id: verified.id,
+        public_key: verified.publicKey,
+        sign_count: verified.counter,
+        name: name.trim(),
+      }),
+    );
+    if (!added) return yield* Effect.fail(conflict("passkey is already registered"));
+    return added;
+  });
+
 export const finish_registration = (opts: {
   readonly account_id: string;
   readonly request_id: string;
@@ -218,22 +241,22 @@ export const finish_registration = (opts: {
   readonly ip: string | null;
 }) =>
   Effect.gen(function* () {
-    const { db } = yield* DbTag;
     const { account_id } = opts;
+    const tx = yield* TxTag;
     const challenge = yield* take_registration_challenge(opts.request_id, account_id);
     const verified = yield* verify_new_credential(challenge, opts.credential).pipe(
       Effect.tapError(log_rejection(opts.request_id)),
     );
-    const passkey = yield* db_run(() =>
-      insert_passkey.run(db, {
-        id: new_id("pky"),
-        account_id,
-        credential_id: verified.id,
-        public_key: verified.publicKey,
-        sign_count: verified.counter,
-        name: opts.name.trim() }),
+    const passkey = yield* tx.transaction(
+      Effect.gen(function* () {
+        const { db } = yield* DbTag;
+        const owner = yield* db_run(() => lock_account_status.run(db, { id: account_id }));
+        if (!owner || owner.disabled_at) return yield* Effect.fail(forbidden("sign in again to add a passkey"));
+        const added = yield* save_credential(account_id, verified, opts.name);
+        yield* db_run(() => retire_email.run(db, { account_id }));
+        return added;
+      }),
     );
-    if (!passkey) return yield* Effect.fail(conflict("passkey is already registered"));
     yield* record(account_id, "passkey.added", { detail: { passkey_id: passkey.id, name: passkey.name }, ip: opts.ip });
     return { passkey };
   });
@@ -251,11 +274,21 @@ export const revoke_passkey = (
   ip: string | null,
 ) =>
   Effect.gen(function* () {
-    const { db } = yield* DbTag;
     const { account_id } = principal;
     yield* require_step_up(principal, totp_code);
-    const revoked = yield* db_run(() => revoke_by_id.run(db, { id, account_id }));
-    if (!revoked) return yield* Effect.fail(not_found("passkey not found"));
+    const tx = yield* TxTag;
+    const revoked = yield* tx.transaction(
+      Effect.gen(function* () {
+        const { db } = yield* DbTag;
+        const owner = yield* db_run(() => lock_account_status.run(db, { id: account_id }));
+        if (!owner || owner.disabled_at) return yield* Effect.fail(forbidden("sign in again to remove a passkey"));
+        const removed = yield* db_run(() => revoke_by_id.run(db, { id, account_id }));
+        if (!removed) return yield* Effect.fail(not_found("passkey not found"));
+        const { n } = yield* db_run(() => count_methods.run(db, { account_id }));
+        if (n === 0) return yield* Effect.fail(conflict("add another sign-in method before removing this passkey"));
+        return removed;
+      }),
+    );
     yield* record(account_id, "passkey.revoked", { detail: { passkey_id: revoked.id, name: revoked.name }, ip });
     return { revoked: true };
   });

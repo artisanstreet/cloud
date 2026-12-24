@@ -25,8 +25,9 @@ const computer = async (rig: TestRig, owner: Account, label: string) => {
   const read = (revision: number, slot = primary) => request("read", { ...slot, revision });
   const write = (previous: number, credential: string | null, slot = primary) =>
     request("write", { ...slot, previous, credential });
+  const renew = (revision: number, slot = primary) => request("renew", { ...slot, revision });
   const revoke = () => api(rig.app, "POST", "/v1/machines/" + machine_id + "/revoke", { headers: bearer(owner.token) });
-  return { list, key, read, write, request, revoke };
+  return { list, key, read, write, renew, request, revoke };
 };
 
 describe("background engine credentials", () => {
@@ -167,6 +168,35 @@ describe("background engine credentials", () => {
       expect(refused.text).not.toContain(credential);
     }
     expect((await second.read(1)).json).toEqual({ credential });
+    await rig.db.close();
+  });
+
+  it("lets one computer at a time renew a login until it saves the result or its reservation lapses", async () => {
+    const rig = await setup_rig();
+    const owner = await signup(rig, "renewal@example.org");
+    const desktop = await computer(rig, owner, "desktop");
+    const mini = await computer(rig, owner, "mini");
+    const granted = { granted: true };
+    const refused = { granted: false };
+    expect((await desktop.renew(1)).json).toEqual(refused);
+    expect((await desktop.write(0, encode("first"))).json).toEqual({ revision: 1 });
+    expect((await desktop.renew(1)).json).toEqual(granted);
+    expect((await mini.renew(1)).json).toEqual(refused);
+    expect((await desktop.renew(1)).json).toEqual(granted);
+    rig.set_now(rig.now() + 119_000);
+    expect((await mini.renew(1)).json).toEqual(refused);
+    rig.set_now(rig.now() + 1_000);
+    expect((await mini.renew(1)).json).toEqual(granted);
+    expect((await desktop.renew(1)).json).toEqual(refused);
+    expect((await mini.write(1, encode("renewed"))).json).toEqual({ revision: 2 });
+    expect((await desktop.renew(1)).json).toEqual(refused);
+    expect((await desktop.renew(2)).json).toEqual(granted);
+    expect((await mini.renew(2, backup)).json).toEqual(refused);
+    expect((await desktop.write(2, null)).json).toEqual({ revision: 3 });
+    expect((await mini.renew(3)).json).toEqual(refused);
+    expect((await mini.request("renew", { ...primary, revision: 3, machine_id: "other" })).status).toBe(400);
+    expect((await desktop.revoke()).status).toBe(200);
+    expect((await desktop.renew(3)).status).toBe(401);
     await rig.db.close();
   });
 });

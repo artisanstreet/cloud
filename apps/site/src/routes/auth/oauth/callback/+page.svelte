@@ -1,12 +1,13 @@
 <script lang="ts" effect>
   import { Effect, Option } from "effect";
-  import { type SecondFactor } from "@artisanstreet/core-client"
-  import Phone from "../../../../lib/auth/sign-in/phone.svelte"
+  import type { SecondFactor } from "@artisanstreet/core-client";
   import { page } from "$app/state";
-  import type { CoreFailure } from "@artisanstreet/core-client";
   import { friendly_error } from "../../../../lib/auth/sign-in/messages.ts";
-  import { second_factor } from "../../../../lib/auth/sign-in/state.ts";
-  import { FactorKind, Feedback, rejected_message } from "../../../../lib/auth/sign-in/view.ts";
+  import { finish_problem } from "../../../../lib/auth/sign-in/flow.ts";
+  import TwoStep from "../../../../lib/auth/sign-in/two-step.svelte";
+  import { Way } from "../../../../lib/auth/sign-in/two-step.ts";
+  import { Feedback } from "../../../../lib/auth/sign-in/view.ts";
+  import { name_missing } from "../../../../lib/auth/sign-up/draft.ts";
   import {
     Callback,
     exchange,
@@ -16,6 +17,7 @@
     Landing,
     leave_for,
     OauthProblem,
+    provider_names,
     provider_return_of,
     ProviderReturn,
     recall,
@@ -25,16 +27,13 @@
   import { Back, back_of, leave_for_editor, recall_handoff, Setback } from "../../../../lib/auth/desktop/handoff.ts";
   import FeedbackLabel from "../../../../lib/auth/feedback/feedback.svelte";
   import AuthCard from "../../../../lib/auth/shell/auth-card.svelte";
+  import Button from "../../../../lib/auth/shell/button.svelte";
   import Field from "../../../../lib/auth/shell/field.svelte";
   import Heading from "../../../../lib/auth/shell/heading.svelte";
   import Well from "../../../../lib/auth/shell/well.svelte";
 
-  let code = $state("");
-  let phone = $state(false);
-  let use_recovery = $state(false);
   let name = $state("");
-
-  const kind = $derived(use_recovery ? FactorKind.Recovery() : FactorKind.Authenticator());
+  let left_name = $state(false);
 
   const left = (destination: string) => leave_for(destination).pipe(Effect.as(Callback.Working()));
 
@@ -56,10 +55,8 @@
     Landing.$match({
       Enter: ({ destination }) => left(destination),
       Back: ({ problem }) => provider_back(pending, problem),
-      SecondFactor: (challenge) => Effect.sync(()=>{
-        phone=!!challenge.phone
-        return Callback.SecondFactor({pending,error:Option.none(),verifying:false})
-      }),
+      SecondFactor: ({ phone = false }) =>
+        Effect.succeed(Callback.SecondFactor({ pending, phone, problem: Option.none(), verifying: false })),
       Signup: ({ profile }) =>
         Effect.sync(() => {
           name = profile.display_name;
@@ -82,20 +79,20 @@
   let view: Callback = $state(Callback.Working());
   view = yield* arrive;
 
-  const code_problem = (failure: CoreFailure) =>
-    failure._tag === "ApiFailure" && failure.status === 403 ? rejected_message(kind) : friendly_error(failure);
-
-  const verify = (pending: PendingFlow,factor=second_factor(use_recovery,code)) =>
-    Effect.gen(function* () {
-      view = Callback.SecondFactor({ pending, error: Option.none(), verifying: true });
-      yield* finish_second_factor(pending, factor);
-    }).pipe(
-      Effect.catch((failure) =>
-        Effect.sync(() => {
-          view = Callback.SecondFactor({ pending, error: Option.some(code_problem(failure)), verifying: false });
-        }),
-      ),
-    );
+  const verify = (factor: SecondFactor) =>
+    Effect.suspend(() => {
+      if (!Callback.$is("SecondFactor")(view) || view.verifying) return Effect.void;
+      const { pending, phone } = view;
+      view = Callback.SecondFactor({ pending, phone, problem: Option.none(), verifying: true });
+      return finish_second_factor(pending, factor).pipe(
+        Effect.catch((failure) =>
+          Effect.sync(() => {
+            const problem = Option.some(finish_problem(failure, factor));
+            view = Callback.SecondFactor({ pending, phone, problem, verifying: false });
+          }),
+        ),
+      );
+    });
 
   const create = (pending: PendingFlow, profile: Profile) =>
     Effect.gen(function* () {
@@ -109,116 +106,107 @@
       ),
     );
 
-  const finish_phone=(factor:SecondFactor)=>Effect.suspend(()=>
-    Callback.$is("SecondFactor")(view) && !view.verifying?verify(view.pending,factor):Effect.void
-  )
-
-  const submit_code = Effect.suspend(() =>
-    Callback.$is("SecondFactor")(view) && !view.verifying ? verify(view.pending) : Effect.void,
-  );
-
   const submit_signup = Effect.suspend(() =>
-    Callback.$is("Signup")(view) && !view.creating ? create(view.pending, view.profile) : Effect.void,
+    Callback.$is("Signup")(view) && !view.creating && !name_missing(name) ? create(view.pending, view.profile) : Effect.void,
   );
 
   const feedback_of = (error: Option.Option<string>) =>
     Option.match(error, { onNone: () => Feedback.None(), onSome: (message) => Feedback.Error({ message }) });
-
-  const toggle_recovery = () => {
-    code = "";
-    use_recovery = !use_recovery;
-  };
 </script>
 
 <svelte:head>
   <title>Signing in | Artisan Street</title>
 </svelte:head>
 
+{#snippet to_sign_in()}
+  <Button href="/auth" tone="secondary">Back to sign-in</Button>
+{/snippet}
+
 <AuthCard>
   {#if Callback.$is("Working")(view)}
-    <Heading title="Signing you in" text="Finishing up with your provider." working />
-  {:else if Callback.$is("SecondFactor")(view) && phone}
-    <Phone id={view.pending.flow_id} secret={view.pending.flow_secret} submit={finish_phone} busy={view.verifying} problem={Option.isSome(view.error)} />
+    <Heading title="Finishing sign-in" text="This only takes a moment." />
+    <Button type="button" working working_text="Signing you in">Sign in</Button>
   {:else if Callback.$is("SecondFactor")(view)}
-    <Heading
-      title="Two-step verification"
-      text={use_recovery
-        ? "Enter one of your saved recovery codes."
-        : "Enter the 6-digit code from your authenticator app."}
+    <TwoStep
+      request={view.pending.flow_id}
+      secret={view.pending.flow_secret}
+      start={view.phone ? Way.Phone() : Way.Authenticator()}
+      busy={view.verifying}
+      problem={view.problem}
+      submit={verify}
     />
-    <form class="fields" method="dialog" novalidate onsubmit={yield* submit_code}>
-      <Field
-        id="callback-code"
-        label={use_recovery ? "Recovery code" : "Authenticator code"}
-        spaced={!use_recovery}
-        inputmode={use_recovery ? "text" : "numeric"}
-        autocomplete={use_recovery ? "off" : "one-time-code"}
-        placeholder={use_recovery ? "xxxx-xxxx-xxxx" : "123456"}
-        aria-describedby="callback-feedback"
-        busy={view.verifying}
-        bind:value={code}
-      />
-      <FeedbackLabel feedback={feedback_of(view.error)} id="callback-feedback" />
-    </form>
-    <Well>
-      {use_recovery ? "Have your authenticator?" : "Lost your authenticator?"}
-      <button type="button" onclick={toggle_recovery}>
-        {use_recovery ? "Use a code from it" : "Use a recovery code"}
-      </button>
-      instead.
-    </Well>
   {:else if Callback.$is("Signup")(view)}
     {@const avatar = view.profile.avatar_url}
-    {@const email = view.profile.email}
-    <Heading title="Create your account">
-      {#snippet text()}
-        We're going to create a new account using the email address <span class="email">{email}</span>. What should we call you?
-      {/snippet}
+    {@const open = !name_missing(name)}
+    <Heading title="Create your account" text={`${provider_names[view.pending.provider]} confirmed your email.`}>
       {#snippet leading()}
         {#if avatar !== null}
-          <img class="avatar" src={avatar} alt="" width="44" height="44" />
+          <img class="avatar" src={avatar} alt="" width="36" height="36" />
         {/if}
       {/snippet}
     </Heading>
-    <form class="fields" method="dialog" novalidate onsubmit={yield* submit_signup}>
-      <Field
-        id="callback-name"
-        label="Name"
-        autocomplete="name"
-        maxlength={120}
-        placeholder="Your name"
-        aria-describedby="callback-feedback"
-        busy={view.creating}
-        bind:value={name}
-      />
-      <FeedbackLabel feedback={feedback_of(view.error)} id="callback-feedback" />
+    <form method="dialog" novalidate onsubmit={yield* submit_signup}>
+      <div>
+        <Field id="callback-email" label="Email" named action={false} type="email" readonly value={view.profile.email} />
+      </div>
+      <div>
+        <Field
+          id="callback-name"
+          label="Display name"
+          named
+          action={false}
+          name="name"
+          autocomplete="name"
+          maxlength={80}
+          hint="Up to 80 characters"
+          invalid={left_name && !open}
+          busy={view.creating}
+          bind:value={name}
+          oninput={() => (left_name = false)}
+          onblur={() => (left_name = true)}
+          placeholder="Ada Lovelace"
+        />
+      </div>
+      <div>
+        <Button
+          type="submit"
+          tone={open ? "horizon" : "secondary"}
+          disabled={!open}
+          working={view.creating}
+          working_text="Creating your account"
+        >
+          Create account
+        </Button>
+        <FeedbackLabel feedback={feedback_of(view.error)} id="callback-feedback" />
+      </div>
     </form>
+    <Well>
+      By creating an account, you agree to our <a href="/terms">Terms of Service</a> and confirm you have read our
+      <a href="/privacy">Privacy Policy</a>.
+    </Well>
   {:else if Callback.$is("Lost")(view)}
     <Heading
       title="This sign-in can't finish here"
       text="This tab didn't start the sign-in, or it already finished."
+      alert
     />
-    <Well><a href="/auth">Start again</a> from the sign-in page.</Well>
+    {@render to_sign_in()}
   {:else if Callback.$is("Failed")(view)}
-    <Heading title="Sign-in didn't finish" />
-    <FeedbackLabel feedback={Feedback.Error({ message: view.message })} id="callback-feedback" />
-    <Well><a href="/auth">Back to sign-in</a></Well>
+    <Heading title="Sign-in didn't finish" text={view.message} alert />
+    {@render to_sign_in()}
   {/if}
 </AuthCard>
 
 <style>
-  .fields {
+  form {
     display: flex;
     flex-direction: column;
+    gap: 16px;
   }
 
   .avatar {
     flex: none;
-    border-radius: var(--field-radius);
-    box-shadow: var(--shadow-inset);
-  }
-
-  .email {
-    color: var(--ink);
+    border-radius: var(--kit-radius-field);
+    box-shadow: var(--kit-cast-key);
   }
 </style>

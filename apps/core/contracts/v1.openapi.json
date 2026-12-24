@@ -799,6 +799,194 @@
         }
       }
     },
+    "/v1/editor/credentials/renew": {
+      "post": {
+        "summary": "Reserve the renewal of one engine credential revision for this computer",
+        "tags": [
+          "editor"
+        ],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "granted"
+                  ],
+                  "properties": {
+                    "granted": {
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "$defs": {
+                  "Int": {
+                    "type": "integer",
+                    "description": "an integer",
+                    "title": "int"
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "engine",
+                  "seat",
+                  "revision"
+                ],
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "enum": [
+                      "claude",
+                      "codex",
+                      "opencode",
+                      "antigravity"
+                    ]
+                  },
+                  "seat": {
+                    "type": "string",
+                    "description": "a string matching the pattern ^(primary|[0-9a-f]{12})$",
+                    "pattern": "^(primary|[0-9a-f]{12})$"
+                  },
+                  "revision": {
+                    "$ref": "#/$defs/Int",
+                    "description": "a number between 1 and 2147483647",
+                    "title": "between(1, 2147483647)",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/editor/settings/key": {
       "post": {
         "summary": "Unlock this account’s settings on an enrolled computer",
@@ -12075,6 +12263,645 @@
         }
       }
     },
+    "/v1/auth/signup/start": {
+      "post": {
+        "summary": "Request an email verification code",
+        "tags": [
+          "auth"
+        ],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "request_id",
+                    "expires_at"
+                  ],
+                  "properties": {
+                    "request_id": {
+                      "type": "string",
+                      "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
+                      "pattern": "^[A-Za-z0-9_-]{43}$"
+                    },
+                    "expires_at": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "type": "object",
+                "required": [
+                  "email"
+                ],
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "description": "a string at most 254 character(s) long",
+                    "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+                    "title": "maxLength(254)",
+                    "maxLength": 254
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/signup/username": {
+      "post": {
+        "summary": "Check a username during registration",
+        "tags": [
+          "auth"
+        ],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "available"
+                  ],
+                  "properties": {
+                    "available": {
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "type": "object",
+                "required": [
+                  "request_id",
+                  "username"
+                ],
+                "properties": {
+                  "request_id": {
+                    "type": "string",
+                    "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
+                    "pattern": "^[A-Za-z0-9_-]{43}$"
+                  },
+                  "username": {
+                    "type": "string",
+                    "description": "a string matching the pattern ^[a-z0-9][a-z0-9_-]{0,31}$",
+                    "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/signup/options": {
+      "post": {
+        "summary": "Verify email and start passkey registration",
+        "tags": [
+          "auth"
+        ],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "request_id",
+                    "challenge",
+                    "rp_id",
+                    "rp_name",
+                    "user",
+                    "exclude",
+                    "expires_at"
+                  ],
+                  "properties": {
+                    "request_id": {
+                      "type": "string",
+                      "description": "a string matching the pattern ^pkreq_[0-9A-HJKMNP-TV-Z]{26}$",
+                      "pattern": "^pkreq_[0-9A-HJKMNP-TV-Z]{26}$"
+                    },
+                    "challenge": {
+                      "type": "string",
+                      "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
+                      "pattern": "^[A-Za-z0-9_-]{43}$"
+                    },
+                    "rp_id": {
+                      "type": "string"
+                    },
+                    "rp_name": {
+                      "type": "string"
+                    },
+                    "user": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "name",
+                        "display_name"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
+                          "pattern": "^[A-Za-z0-9_-]{43}$"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "display_name": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "exclude": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "description": "a string matching the pattern ^[A-Za-z0-9_-]+$",
+                        "pattern": "^[A-Za-z0-9_-]+$"
+                      }
+                    },
+                    "expires_at": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "type": "object",
+                "required": [
+                  "request_id",
+                  "display_name",
+                  "code"
+                ],
+                "properties": {
+                  "request_id": {
+                    "type": "string",
+                    "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
+                    "pattern": "^[A-Za-z0-9_-]{43}$"
+                  },
+                  "display_name": {
+                    "type": "string",
+                    "description": "a string at most 120 character(s) long",
+                    "title": "maxLength(120)",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "code": {
+                    "type": "string",
+                    "description": "a string matching the pattern ^\\d{6}$",
+                    "pattern": "^\\d{6}$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/signup/finish": {
+      "post": {
+        "summary": "Create the account, passkey and session together",
+        "tags": [
+          "auth"
+        ],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "session_id",
+                    "account_id",
+                    "expires_at",
+                    "totp_verified"
+                  ],
+                  "properties": {
+                    "session_id": {
+                      "type": "string",
+                      "description": "a string matching the pattern ^sess_[0-9A-HJKMNP-TV-Z]{26}$",
+                      "pattern": "^sess_[0-9A-HJKMNP-TV-Z]{26}$"
+                    },
+                    "account_id": {
+                      "type": "string",
+                      "description": "a string matching the pattern ^acct_[0-9A-HJKMNP-TV-Z]{26}$",
+                      "pattern": "^acct_[0-9A-HJKMNP-TV-Z]{26}$"
+                    },
+                    "expires_at": {
+                      "type": "string"
+                    },
+                    "totp_verified": {
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "type": "object",
+                "required": [
+                  "request_id",
+                  "username",
+                  "credential"
+                ],
+                "properties": {
+                  "request_id": {
+                    "type": "string",
+                    "description": "a string matching the pattern ^pkreq_[0-9A-HJKMNP-TV-Z]{26}$",
+                    "pattern": "^pkreq_[0-9A-HJKMNP-TV-Z]{26}$"
+                  },
+                  "username": {
+                    "type": "string",
+                    "description": "a string matching the pattern ^[a-z0-9][a-z0-9_-]{0,31}$",
+                    "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$"
+                  },
+                  "credential": {
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "client_data_json",
+                      "attestation_object"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "a string at most 1364 character(s) long",
+                        "pattern": "^[A-Za-z0-9_-]+$",
+                        "title": "maxLength(1364)",
+                        "maxLength": 1364
+                      },
+                      "client_data_json": {
+                        "type": "string",
+                        "description": "a string at most 8192 character(s) long",
+                        "pattern": "^[A-Za-z0-9_-]+$",
+                        "title": "maxLength(8192)",
+                        "maxLength": 8192
+                      },
+                      "attestation_object": {
+                        "type": "string",
+                        "description": "a string at most 65536 character(s) long",
+                        "pattern": "^[A-Za-z0-9_-]+$",
+                        "title": "maxLength(65536)",
+                        "maxLength": 65536
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/auth/passkey/options": {
       "post": {
         "summary": "Start passkey sign-in",
@@ -12728,6 +13555,374 @@
                     "title": "maxLength(256)",
                     "maxLength": 256
                   },
+                  "verifier": {
+                    "type": "string",
+                    "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
+                    "pattern": "^[A-Za-z0-9_-]{43}$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/remote/approve": {
+      "post": {
+        "summary": "Approve a sign-in waiting on another device",
+        "tags": [
+          "auth"
+        ],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "expires_at"
+                  ],
+                  "properties": {
+                    "expires_at": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "type": "object",
+                "required": [
+                  "challenge"
+                ],
+                "properties": {
+                  "challenge": {
+                    "type": "string",
+                    "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
+                    "pattern": "^[A-Za-z0-9_-]{43}$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/remote/redeem": {
+      "post": {
+        "summary": "Collect an approved sign-in",
+        "tags": [
+          "auth"
+        ],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "outcome"
+                      ],
+                      "properties": {
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "pending"
+                          ]
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "outcome",
+                        "session_id",
+                        "account_id",
+                        "expires_at",
+                        "totp_verified"
+                      ],
+                      "properties": {
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "signed_in"
+                          ]
+                        },
+                        "session_id": {
+                          "type": "string",
+                          "description": "a string matching the pattern ^sess_[0-9A-HJKMNP-TV-Z]{26}$",
+                          "pattern": "^sess_[0-9A-HJKMNP-TV-Z]{26}$"
+                        },
+                        "account_id": {
+                          "type": "string",
+                          "description": "a string matching the pattern ^acct_[0-9A-HJKMNP-TV-Z]{26}$",
+                          "pattern": "^acct_[0-9A-HJKMNP-TV-Z]{26}$"
+                        },
+                        "expires_at": {
+                          "type": "string"
+                        },
+                        "totp_verified": {
+                          "type": "boolean"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "type": "object",
+                "required": [
+                  "verifier"
+                ],
+                "properties": {
                   "verifier": {
                     "type": "string",
                     "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
@@ -16668,6 +17863,11 @@
                     "type": "string",
                     "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
                     "pattern": "^[A-Za-z0-9_-]{43}$"
+                  },
+                  "directTicketHash": {
+                    "type": "string",
+                    "description": "a string matching the pattern ^[0-9a-f]{64}$",
+                    "pattern": "^[0-9a-f]{64}$"
                   }
                 },
                 "additionalProperties": false
@@ -18946,6 +20146,18 @@
                           "title": "maxLength(131072)",
                           "maxLength": 131072
                         },
+                        "cache_warnings": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "remote_desktops": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
                         "lower_refresh_rate": {
                           "type": "string",
                           "description": "a string at most 131072 character(s) long",
@@ -18983,6 +20195,18 @@
                             "true",
                             "false"
                           ]
+                        },
+                        "share_usage": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "share_crashes": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
                         },
                         "speech_language": {
                           "type": "string",
@@ -19347,6 +20571,18 @@
                           "title": "maxLength(131072)",
                           "maxLength": 131072
                         },
+                        "cache_warnings": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "remote_desktops": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
                         "lower_refresh_rate": {
                           "type": "string",
                           "description": "a string at most 131072 character(s) long",
@@ -19384,6 +20620,18 @@
                             "true",
                             "false"
                           ]
+                        },
+                        "share_usage": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
+                        },
+                        "share_crashes": {
+                          "type": "string",
+                          "description": "a string at most 131072 character(s) long",
+                          "title": "maxLength(131072)",
+                          "maxLength": 131072
                         },
                         "speech_language": {
                           "type": "string",
@@ -19778,6 +21026,18 @@
                         "title": "maxLength(131072)",
                         "maxLength": 131072
                       },
+                      "cache_warnings": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "remote_desktops": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
                       "lower_refresh_rate": {
                         "type": "string",
                         "description": "a string at most 131072 character(s) long",
@@ -19815,6 +21075,18 @@
                           "true",
                           "false"
                         ]
+                      },
+                      "share_usage": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
+                      },
+                      "share_crashes": {
+                        "type": "string",
+                        "description": "a string at most 131072 character(s) long",
+                        "title": "maxLength(131072)",
+                        "maxLength": 131072
                       },
                       "speech_language": {
                         "type": "string",
@@ -20162,6 +21434,7 @@
                   "type": "object",
                   "required": [
                     "email",
+                    "legacy_email",
                     "methods"
                   ],
                   "properties": {
@@ -20169,6 +21442,9 @@
                       "type": "string",
                       "description": "a string matching the pattern ^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
                       "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+                    },
+                    "legacy_email": {
+                      "type": "boolean"
                     },
                     "methods": {
                       "type": "array",
@@ -21738,6 +23014,7 @@
                   "type": "object",
                   "required": [
                     "email",
+                    "legacy_email",
                     "methods"
                   ],
                   "properties": {
@@ -21745,6 +23022,9 @@
                       "type": "string",
                       "description": "a string matching the pattern ^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
                       "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+                    },
+                    "legacy_email": {
+                      "type": "boolean"
                     },
                     "methods": {
                       "type": "array",
@@ -21943,6 +23223,7 @@
                   "type": "object",
                   "required": [
                     "email",
+                    "legacy_email",
                     "methods"
                   ],
                   "properties": {
@@ -21950,6 +23231,9 @@
                       "type": "string",
                       "description": "a string matching the pattern ^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
                       "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+                    },
+                    "legacy_email": {
+                      "type": "boolean"
                     },
                     "methods": {
                       "type": "array",

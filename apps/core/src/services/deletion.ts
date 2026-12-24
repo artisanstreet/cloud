@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import { forbidden, gone } from "../errors.ts";
 import { AppConfigTag, DbTag, db_run } from "./deps.ts";
 import { record } from "./activity.ts";
+import { disconnect_machines } from "./relay.ts";
 import upsert_deletion_request from "../db/queries/deletion/upsert-deletion-request.sql";
 import get_deletion_request from "../db/queries/deletion/get-deletion-request.sql";
 import list_due_deletion_requests from "../db/queries/deletion/list-due-deletion-requests.sql";
@@ -62,12 +63,13 @@ const purge_account = (account_id: string) =>
     yield* db_run(() => purge_activity.run(db, { account_id }));
     yield* db_run(() => purge_sessions.run(db, { account_id }));
     yield* db_run(() => purge_enrollments.run(db, { account_id }));
-    yield* db_run(() => purge_machines.run(db, { account_id }));
+    const machines = yield* db_run(() => purge_machines.run(db, { account_id }));
     yield* db_run(() => purge_config_bundles.run(db, { account_id }));
     yield* db_run(() => purge_recovery_codes.run(db, { account_id }));
     yield* db_run(() => complete_deletion_request.run(db, { account_id }));
     yield* db_run(() => purge_deletion_request.run(db, { account_id }));
     yield* db_run(() => delete_account.run(db, { id: account_id }));
+    yield* disconnect_machines(account_id, machines.map(({ id }) => id));
   });
 
 export const purge_due_accounts = (now: string) =>

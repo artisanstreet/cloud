@@ -1,9 +1,8 @@
+import { route_id, upgrade_fleet } from "./fleet.ts";
 import { constant_time_equal } from "./crypto.ts";
 import { MachineRoom, type RelayWorkerEnv } from "./machine-room.ts";
 
 export { MachineRoom };
-
-const ID_RE = /^[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$/;
 
 const room_stub = (env: RelayWorkerEnv, account: string, machine: string) => {
   const id = env.MACHINE_ROOM.idFromName(`${account}/${machine}`);
@@ -44,10 +43,26 @@ export default {
       return Response.json({ ok: true, service: "artisan-relay", v: 2 });
     }
 
+    if (request.method === "GET" && parts.length === 3 && parts[0] === "v1" && parts[1] === "fleet") {
+      const account = parts[2] ?? "";
+      if (!route_id.test(account)) return Response.json({ error: "invalid route" }, { status: 400 });
+      const origin = request.headers.get("origin");
+      if (origin && !browser_origins.has(origin)) return Response.json({ error: "forbidden origin" }, { status: 403 });
+      if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") {
+        return Response.json({ error: "upgrade required" }, { status: 426 });
+      }
+      return upgrade_fleet((machine) => {
+        const url = new URL("https://room.internal/ws");
+        url.searchParams.set("account", account);
+        url.searchParams.set("machine", machine);
+        return room_stub(env, account, machine).fetch(url, { headers: { upgrade: "websocket" } });
+      });
+    }
+
     if (request.method === "GET" && parts.length === 4 && parts[0] === "v1" && parts[1] === "route") {
       const account = parts[2] ?? "";
       const machine = parts[3] ?? "";
-      if (!ID_RE.test(account) || !ID_RE.test(machine)) {
+      if (!route_id.test(account) || !route_id.test(machine)) {
         return Response.json({ error: "invalid route" }, { status: 400 });
       }
       const origin = request.headers.get("origin");
@@ -70,7 +85,7 @@ export default {
       }
       const account = parts[2] ?? "";
       const machine = parts[3] ?? "";
-      if (!ID_RE.test(account) || !ID_RE.test(machine)) {
+      if (!route_id.test(account) || !route_id.test(machine)) {
         return Response.json({ error: "invalid route" }, { status: 400 });
       }
       const stub = room_stub(env, account, machine);

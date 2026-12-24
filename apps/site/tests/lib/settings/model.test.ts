@@ -4,17 +4,28 @@ import {
   Deletion,
   deletion_of,
   link_notice_of,
+  live_machines,
   live_sessions,
-  last_active,
+  machine_detail,
+  session_detail,
   session_title,
-  method_rows,
+  credentials_of,
   MethodRow,
   Notice,
 } from "../../../src/lib/settings/model.ts";
 
-const session = (id: string, created_at: string, overrides: { revoked_at?: string; expires_at?: string } = {}) => ({
+const session = (
+  id: string,
+  created_at: string,
+  overrides: { revoked_at?: string; expires_at?: string } = {},
+) => ({
   id: `sess_${id}` as never,
+  is_current: false,
   device_name: "",
+  browser: null,
+  device: null,
+  country_code: null,
+  last_seen_at: null,
   totp_verified_at: null,
   created_at,
   expires_at: overrides.expires_at ?? "2026-12-01T00:00:00Z",
@@ -23,34 +34,90 @@ const session = (id: string, created_at: string, overrides: { revoked_at?: strin
 
 describe("session descriptions", () => {
   it("formats known details and falls back when metadata is missing", () => {
-    const base = session("one", "2026-10-01T00:00:00Z");
-    expect(session_title({ ...base, browser: "Safari", device: "iPhone", country_code: "US" })).toBe("Safari on iPhone 🇺🇸");
+    const base = session("one", "2026-10-01T12:00:00Z");
+    const now = Date.parse("2026-10-31T12:00:00Z");
+    expect(
+      session_title({ ...base, browser: "Safari", device: "iPhone", country_code: "US" }),
+    ).toBe("Safari on iPhone 🇺🇸");
     expect(session_title(base)).toBe("Browser");
-    expect(last_active("2026-10-31T11:29:00Z", Date.parse("2026-10-31T12:00:00Z"))).toBe("31 minutes ago");
-    expect(last_active(null, 0)).toBe("Last active unavailable");
+    expect(session_detail({ ...base, last_seen_at: "2026-10-31T11:29:00Z" }, now)).toBe(
+      "Active 31 minutes ago",
+    );
+    expect(session_detail({ ...base, last_seen_at: "2026-10-31T11:59:40Z" }, now)).toBe(
+      "Active just now",
+    );
+    expect(session_detail(base, now)).toBe("Signed in October 1, 2026");
   });
 });
 
-describe("method_rows", () => {
+describe("computers", () => {
+  const machine = (
+    id: string,
+    created_at: string,
+    overrides: { revoked_at?: string; last_seen_at?: string } = {},
+  ) => ({
+    id: `mch_${id}`,
+    public_key: { kty: "OKP" as const, crv: "Ed25519" as const, x: "A".repeat(43) },
+    label: id,
+    created_at,
+    revoked_at: overrides.revoked_at ?? null,
+    last_seen_at: overrides.last_seen_at ?? null,
+    endpoints: [],
+    endpoints_at: null,
+  });
+
+  it("lists only computers that are still on the account, newest first", () => {
+    const live = live_machines([
+      machine("old", "2026-09-01T12:00:00Z"),
+      machine("removed", "2026-10-20T12:00:00Z", { revoked_at: "2026-10-21T12:00:00Z" }),
+      machine("new", "2026-10-30T12:00:00Z"),
+    ]);
+    expect(live.map((found) => found.id)).toEqual(["mch_new", "mch_old"]);
+  });
+
+  it("says when a computer was last seen, or when it was added if it never connected", () => {
+    const now = Date.parse("2026-10-31T12:00:00Z");
+    expect(
+      machine_detail(
+        machine("seen", "2026-09-01T12:00:00Z", { last_seen_at: "2026-10-29T12:00:00Z" }),
+        now,
+      ),
+    ).toBe("Last seen 2 days ago");
+    expect(machine_detail(machine("quiet", "2026-09-01T12:00:00Z"), now)).toBe(
+      "Added September 1, 2026",
+    );
+  });
+});
+
+describe("credentials_of", () => {
   it("lists every method in a fixed order and only lets you remove one while another remains", () => {
-    const single = method_rows({
-      email: "ada@example.com",
-      methods: [{ kind: "github", created_at: "2026-10-01T00:00:00Z" }],
-    });
-    expect(single).toEqual([
-      MethodRow.Unlinked({ kind: "email" }),
+    const single = credentials_of(
+      {
+        email: "ada@example.com",
+        methods: [{ kind: "github", created_at: "2026-10-01T00:00:00Z" }],
+      },
+      [],
+    );
+    expect(single.rows).toEqual([
+      MethodRow.Retired({ kind: "email" }),
       MethodRow.Unlinked({ kind: "google" }),
       MethodRow.Linked({ kind: "github", since: "2026-10-01T00:00:00Z", removable: false }),
     ]);
 
-    const both = method_rows({
-      email: "ada@example.com",
-      methods: [
-        { kind: "github", created_at: "2026-10-01T00:00:00Z" },
-        { kind: "email", created_at: "2026-09-01T00:00:00Z" },
-      ],
-    });
-    expect(both.filter(MethodRow.$is("Linked")).map((row) => row.removable)).toEqual([true, true]);
+    const both = credentials_of(
+      {
+        email: "ada@example.com",
+        methods: [
+          { kind: "github", created_at: "2026-10-01T00:00:00Z" },
+          { kind: "email", created_at: "2026-09-01T00:00:00Z" },
+        ],
+      },
+      [],
+    );
+    expect(both.rows.filter(MethodRow.$is("Linked")).map((row) => row.removable)).toEqual([
+      true,
+      true,
+    ]);
   });
 });
 
@@ -73,7 +140,10 @@ describe("live_sessions", () => {
     const now = Date.parse("2026-10-31T12:00:00Z");
     const current = { ...session("current", "2026-10-01T00:00:00Z"), is_current: true };
     const newer = { ...session("new", "2026-10-30T00:00:00Z"), is_current: false };
-    expect(live_sessions([newer, current], now).map((found) => found.id)).toEqual(["sess_current", "sess_new"]);
+    expect(live_sessions([newer, current], now).map((found) => found.id)).toEqual([
+      "sess_current",
+      "sess_new",
+    ]);
   });
 });
 
@@ -82,9 +152,9 @@ describe("deletion_of", () => {
     const base = { requested_at: null, purge_after: null, completed_at: null };
     expect(deletion_of({ ...base, status: "none" })).toEqual(Deletion.None());
     expect(deletion_of({ ...base, status: "cancelled" })).toEqual(Deletion.None());
-    expect(deletion_of({ ...base, status: "pending", purge_after: "2026-11-30T00:00:00Z" })).toEqual(
-      Deletion.Scheduled({ purge_after: "2026-11-30T00:00:00Z" }),
-    );
+    expect(
+      deletion_of({ ...base, status: "pending", purge_after: "2026-11-30T00:00:00Z" }),
+    ).toEqual(Deletion.Scheduled({ purge_after: "2026-11-30T00:00:00Z" }));
   });
 });
 
@@ -93,11 +163,19 @@ describe("link_notice_of", () => {
 
   it("reports how a provider link went", () => {
     expect(link_notice_of(at("?linked=github"))).toEqual(
-      Option.some(Notice.Done({ section: "methods", message: "GitHub is linked. You can sign in with it now." })),
+      Option.some(
+        Notice.Done({
+          section: "methods",
+          message: "GitHub is linked. You can sign in with it now.",
+        }),
+      ),
     );
     expect(link_notice_of(at("?link_problem=elsewhere&provider=google"))).toEqual(
       Option.some(
-        Notice.Failed({ section: "methods", message: "That Google account already signs in to another Artisan account." }),
+        Notice.Failed({
+          section: "methods",
+          message: "That Google account already signs in to another Artisan account.",
+        }),
       ),
     );
   });
@@ -107,4 +185,47 @@ describe("link_notice_of", () => {
     expect(link_notice_of(at("?linked=apple"))).toEqual(Option.none());
     expect(link_notice_of(at("?provider=github"))).toEqual(Option.none());
   });
+});
+
+const passkey = {
+  id: "pky_first",
+  name: "Laptop",
+  created_at: "2026-12-21T00:00:00Z",
+  last_used_at: null,
+};
+const legacy = {
+  email: "casey@example.test",
+  methods: [{ kind: "email" as const, created_at: "2026-10-01T00:00:00Z" }],
+};
+
+it("does not restore email after adding the first key, even during a stale method reload", () => {
+  expect(credentials_of(legacy, []).legacy).toBe(true);
+  const single = credentials_of({ ...legacy, legacy_email: true }, [passkey]);
+  expect(single.rows[0]).toEqual(MethodRow.Retired({ kind: "email" }));
+  expect(single.removable).toBe(false);
+  expect(credentials_of({ ...legacy, legacy_email: false }, []).legacy).toBe(false);
+});
+
+it("allows either a provider or the key to go when both are available", () => {
+  const linked = credentials_of(
+    {
+      email: legacy.email,
+      methods: [{ kind: "github", created_at: "2026-10-01T00:00:00Z" }],
+    },
+    [passkey],
+  );
+  expect(linked.removable).toBe(true);
+  expect(linked.rows.filter(MethodRow.$is("Linked")).map((method) => method.removable)).toEqual([
+    true,
+  ]);
+});
+
+it("uses positive eligibility to offer a legacy email link and counts every passkey separately", () => {
+  const available = credentials_of({ ...legacy, methods: [], legacy_email: true }, []);
+  expect(available.rows[0]).toEqual(MethodRow.Unlinked({ kind: "email" }));
+  const keys = credentials_of({ ...legacy, methods: [] }, [
+    passkey,
+    { ...passkey, id: "pky_second" },
+  ]);
+  expect(keys.removable).toBe(true);
 });

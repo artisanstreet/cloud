@@ -88,18 +88,26 @@ export const parse_relying_party = (opts: {
   readonly id: string | null;
   readonly origins: string | null;
   readonly site_origin: string | null;
+  readonly editor_origin: string | null;
   readonly core_env: string;
 }): RelyingParty => {
   const site_host = opts.site_origin === null ? "localhost" : new URL(opts.site_origin).hostname;
   const id = opts.id?.toLowerCase() ?? (domain_name.test(site_host) ? site_host : "localhost");
   if (!domain_name.test(id)) throw new Error("CORE_PASSKEY_RP_ID must be a bare domain like artisan.st");
-  const origins = (opts.origins ?? `https://${id}`)
+  const covers = (origin: string) => {
+    const host = new URL(origin).hostname;
+    return host === id || host.endsWith(`.${id}`);
+  };
+  if (opts.origins === null) {
+    const configured = [opts.site_origin, opts.editor_origin].filter(
+      (origin): origin is string => origin !== null && covers(origin),
+    );
+    return { id, origins: [...new Set([`https://${id}`, ...configured])] };
+  }
+  const origins = opts.origins
     .split(",")
     .map((origin) => normalize_browser_origin(origin, "CORE_PASSKEY_ORIGINS", opts.core_env));
-  const outside = origins.filter((origin) => {
-    const host = new URL(origin).hostname;
-    return host !== id && !host.endsWith(`.${id}`);
-  });
+  const outside = origins.filter((origin) => !covers(origin));
   if (outside.length > 0) throw new Error(`CORE_PASSKEY_RP_ID ${id} does not cover ${outside.join(", ")}`);
   return { id, origins };
 };
@@ -174,6 +182,7 @@ export function config_from_env(
       id: trim_or_null(env.CORE_PASSKEY_RP_ID),
       origins: trim_or_null(env.CORE_PASSKEY_ORIGINS),
       site_origin: raw_site ? normalize_browser_origin(raw_site, "SITE_PUBLIC_BASE_URL", core_env) : auth_public_base_url,
+      editor_origin: parsed_editor,
       core_env,
     }),
     master_key: load_master_key(env),

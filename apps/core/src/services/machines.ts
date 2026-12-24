@@ -7,7 +7,7 @@ import { new_id } from "../ids.ts";
 import { AppConfigTag, DbTag, db_run } from "./deps.ts";
 import { check_budget } from "./ratelimit.ts";
 import { record } from "./activity.ts";
-import { RelayKickTag } from "./relay.ts";
+import { disconnect_machines } from "./relay.ts";
 import get_account_by_id from "../db/queries/accounts/get-account-by-id.sql"
 import insert_enrollment from "../db/queries/enrollments/insert-enrollment.sql"
 import get_enrollment_by_id from "../db/queries/enrollments/get-enrollment-by-id.sql"
@@ -314,11 +314,10 @@ export const publish_endpoints = (machine_id: string, endpoints: ReadonlyArray<M
 export const revoke_machine_by_id = (account_id: string, machine_id: string) =>
   Effect.gen(function* () {
     const { db } = yield* DbTag;
-    const relay_kick = yield* RelayKickTag;
     const done = yield* db_run(() => revoke_machine.run(db, { id: machine_id, account_id }));
     if (!done) return yield* Effect.fail(forbidden("no such machine in this account"));
     yield* record(account_id, "machine.revoked", {});
-    yield* relay_kick.kick(account_id, machine_id);
+    yield* disconnect_machines(account_id, [machine_id]);
     return { revoked: true };
   });
 

@@ -299,7 +299,8 @@ entries and 64 MiB; a push that would exceed either returns 413.
 
 ### Background engine credentials
 
-Forge sends JSON by POST to `/v1/editor/credentials/{list,key,read,write}`.
+Forge sends JSON by POST to
+`/v1/editor/credentials/{list,key,read,write,renew}`.
 Each request requires a fresh machine proof over the exact path and body.
 Core derives ownership from the active enrollment, checks the machine and
 account inside the transaction, and marks every response `no-store`.
@@ -318,6 +319,12 @@ belonging to one account can use these credentials independently of Passwords.
   A null credential removes the envelope and retains its revision so offline
   computers cannot recreate it with an old write. Stale reads and writes
   return 409. Writes share a budget of 60 requests per account per minute.
+- `renew` takes `engine`, `seat` and the current `revision`. It returns
+  `granted: true` when this computer may renew that revision with the
+  engine's provider, and `false` when the revision is stale, removed or
+  reserved by another computer. A reservation lasts two minutes, the holder
+  can extend it, and the next write releases it. Renewals have their own
+  budget of 60 requests per account per minute.
 
 Supported engines are `claude`, `codex`, `opencode` and `antigravity`.
 Use `primary` for the main seat. Claude and Codex also support a 12-character
@@ -346,11 +353,15 @@ key material needed to decrypt both layers. It never signs in to the provider.
 
 ### Sign-in methods and Google/GitHub sign-in
 
-- An AST account always exists on its own; `email`, `google` and `github`
-  are sign-in methods linked to it. `GET /v1/account/sign-in-methods`
-  lists them; `POST /v1/account/sign-in-methods/email` turns email links
-  on; `POST /v1/account/sign-in-methods/:kind/remove` (`totpCode` when
-  enrolled) refuses to remove the last one (409).
+- Email links are available only to accounts that had email enabled when
+  legacy access was introduced and had no passkey. Requesting a link
+  never creates an account. A new address receives instructions to sign up.
+  The first passkey retires the email method permanently, including links
+  already approved. A new provider account cannot enable email.
+- `GET /v1/account/sign-in-methods` lists linked email and provider methods.
+  `POST /v1/account/sign-in-methods/email` can restore email access for an
+  eligible legacy account. Removing a sign-in method or a passkey returns
+  409 if the owner would have no way to sign back in.
 - Provider sign-in: `POST /v1/auth/oauth/start { provider }` (or
   `POST /v1/account/sign-in-methods/link { provider }` with a session)
   returns `flow_id`, `flow_secret`, `authorize_url`. The browser keeps the
@@ -363,6 +374,24 @@ key material needed to decrypt both layers. It never signs in to the provider.
   (then `POST /v1/auth/oauth/signup { displayName }`), `linked`,
   `linked_elsewhere`, `email_taken`, `no_verified_email`. A provider
   without client credentials answers 503 `unavailable`.
+
+### Creating a passkey account
+
+- POST `/v1/auth/signup/start` accepts an email and always returns a request
+  identifier and expiry. A six-digit code verifies the address for this
+  request only. It expires in 15 minutes or after five incorrect attempts.
+- POST `/v1/auth/signup/username` accepts the pending request identifier
+  and username. Availability is advisory until the account is created.
+- POST `/v1/auth/signup/options` accepts the request identifier, code and
+  display name. It consumes the code and returns passkey creation options
+  with a new request identifier. A verified existing address returns 409
+  and opens no session.
+- POST `/v1/auth/signup/finish` accepts the new identifier, username and
+  attestation. The account, first passkey and session are committed together.
+  A name conflict returns 409 and allows another username with the same
+  credential until the challenge expires. A second account claiming the
+  address returns 403. Failed attestation, expiration and success consume
+  the request. The response matches `/v1/auth/passkey/finish`.
 
 ### Passkeys
 
@@ -382,9 +411,10 @@ iOS reports `https://<rp id>`. ES256, EdDSA and RS256 keys are accepted.
 - Requests last five minutes and work once. A failed attempt uses one up.
 - `finish` errors: 410 `gone` (request expired or used), 404 `not_found`
   (unknown or revoked passkey), 401 `unauthorized` (verification failed,
-  including a sign count that did not advance), 403 `forbidden` (the account
-  is disabled). Unlike an email or provider sign-in, a passkey does not
-  restore a disabled account. It does cancel a pending deletion.
+  including a sign count that did not advance). A verified passkey
+  restores a disabled passkey-only account and cancels a pending deletion.
+  An owner with a linked provider must use the provider to reactivate a
+  disabled account. A passkey in this case returns 403 `forbidden`.
 - With a session, `POST /v1/account/passkeys/options` returns the creation
   options. `user.id` is a random handle that stays the same for the account.
   `exclude` lists its credential ids.
@@ -400,7 +430,6 @@ iOS reports `https://<rp id>`. ES256, EdDSA and RS256 keys are accepted.
   TOTP is enrolled, `options` and `revoke` need a fresh `totp_code` in the
   body (403 `forbidden` otherwise). Without TOTP the body is `{}`. An account
   that only has phone approval needs a session that passed it.
-- Passkeys do not count as the sign-in method an account must keep.
 
 ### Desktop sign-in handoff
 
@@ -424,6 +453,27 @@ iOS reports `https://<rp id>`. ES256, EdDSA and RS256 keys are accepted.
   leaves the code usable; wrong, expired, reused or unknown codes and
   deleted or disabled accounts all answer the same 401
   `invalid or expired sign-in`.
+
+### Sign-in approved from another device
+
+- A device without a usable browser (the `ae` CLI, a server reached over
+  SSH) keeps a random `verifier` (32 bytes, base64url, 43 chars) and shows a
+  link to the auth site carrying `challenge = base64url(sha256(verifier))`.
+  Nothing is stored until someone approves.
+- The link can be opened on any device. After a normal web sign-in, the
+  auth site calls `POST /v1/auth/remote/approve { challenge }` with its
+  cookie session (same origin checks as other cookie mutations) and receives
+  `{ expires_at }`. The approval lasts 120 s. An account with a second
+  factor needs a session that passed it (403 otherwise). Budgeted per
+  account. Approving the same challenge again replaces the earlier
+  approval until it is collected.
+- The waiting device polls `POST /v1/auth/remote/redeem { verifier }` (no
+  auth, budgeted per IP). Until an approval exists the answer is
+  `{ outcome: "pending" }`. Once approved it answers
+  `{ outcome: "signed_in", ...MagicFinalizeResp }` plus the `ast_session`
+  cookie, exactly once. Expired or already collected approvals and deleted
+  or disabled accounts answer 401 `unauthorized`. Activity records
+  `login.remote_approved` and `login.remote`.
 
 ### Config sync (checksum-based invalidation)
 

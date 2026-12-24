@@ -1,4 +1,4 @@
-import { Effect, Layer } from "effect";
+import { Effect, Layer, Option } from "effect";
 import { FetchHttpClient } from "@effect/platform";
 import type { AppEnv, Db, R2Like } from "../db.ts";
 import { AppConfigTag, config_from_env, DbTag, TxTag, type TxRunner } from "../services/deps.ts";
@@ -7,11 +7,12 @@ import { internal } from "../errors.ts";
 import { StorageTag } from "../services/storage.ts";
 import { OauthLive, OauthTag, type OauthClient } from "../services/oauth.ts";
 import { TelemetrySinkLive, TelemetrySinkTag, type TelemetrySink } from "../services/telemetry.ts";
-import { relay_kick_fetcher, relay_kick_noop, RelayKickTag } from "../services/relay.ts";
+import { relay_kick_fetcher, relay_kick_noop, RelayKickTag, type RelayFetcher } from "../services/relay.ts";
 
-export interface RelayFetcher {
-  fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;
-}
+export type { RelayFetcher };
+
+const relay_over_http: RelayFetcher = { fetch: (input, init) => fetch(input, init) };
+const RELAY_BINDING_ORIGIN = "https://relay.internal";
 
 export interface RequestContext {
   readonly db: Db;
@@ -44,9 +45,17 @@ export function make_service_layers(ctx: RequestContext): Layer.Layer<ServiceEnv
   const oauth_layer = ctx.oauth
     ? Layer.succeed(OauthTag, ctx.oauth)
     : OauthLive.pipe(Layer.provide(Layer.mergeAll(config_layer, FetchHttpClient.layer)));
-  const relay_kick_layer = ctx.relay_fetcher
-    ? relay_kick_fetcher(ctx.relay_fetcher, cfg.relay_internal_token)
-    : relay_kick_noop;
+  const relay_kick_layer = Option.fromNullable(cfg.relay_internal_token).pipe(
+    Option.flatMap((token) =>
+      Option.fromNullable(ctx.relay_fetcher).pipe(
+        Option.map((binding) => relay_kick_fetcher(binding, cfg.relay_origin ?? RELAY_BINDING_ORIGIN, token)),
+        Option.orElse(() =>
+          Option.fromNullable(cfg.relay_origin).pipe(Option.map((origin) => relay_kick_fetcher(relay_over_http, origin, token))),
+        ),
+      ),
+    ),
+    Option.getOrElse(() => relay_kick_noop),
+  );
   const telemetry_layer = ctx.telemetry_sink
     ? Layer.succeed(TelemetrySinkTag, ctx.telemetry_sink)
     : TelemetrySinkLive.pipe(Layer.provide(FetchHttpClient.layer));

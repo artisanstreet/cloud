@@ -1,0 +1,132 @@
+[data-kit] {
+  --kit-ink: light-dark(oklch(0 0 0 / 1), oklch(1 0 0 / 1));
+  --kit-ink-dim: light-dark(oklch(0.446 0.03 256.802 / 1), oklch(0.709 0 0 / 1));
+  --kit-bg: light-dark(oklch(1 0 0 / 1), oklch(0.1757 0 0 / 1));
+  --kit-well: var(--kit-bg);
+  --kit-ok: light-dark(oklch(0.45 0.13 163 / 1), oklch(0.696 0.17 162.48 / 1));
+  --kit-err: light-dark(oklch(0.505 0.213 27.518 / 1), oklch(0.704 0.191 22.216 / 1));
+  --kit-tint: light-dark(oklch(0.21 0.034 264.665 / 1), oklch(0.1 0.03 265 / 1));
+  --kit-ring: light-dark(oklch(0.623 0.214 259.815 / 1), oklch(0.707 0.165 254.624 / 1));
+  --kit-rim-top: light-dark(oklch(0.21 0.034 264.665 / 0.1), oklch(0 0 0 / 0.4));
+  --kit-rim-bottom: light-dark(oklch(0.21 0.034 264.665 / 0.16), oklch(0 0 0 / 0.64));
+  --kit-glint-top: light-dark(oklch(1 0 0 / 0.92), oklch(1 0 0 / 0.18));
+  --kit-glint-bottom: light-dark(oklch(1 0 0 / 0.35), oklch(1 0 0 / 0.045));
+  --kit-rule-shade: light-dark(oklch(0.21 0.034 264.665 / 0.08), oklch(0 0 0 / 0.55));
+  --kit-rule-light: light-dark(oklch(1 0 0 / 0.9), oklch(1 0 0 / 0.07));
+  --kit-rest: 0 0.5px 1px 0px light-dark(oklch(from var(--kit-tint) l c h / 0.06), oklch(from var(--kit-tint) l c h / 0.12)),
+    0 1px 2px 0px light-dark(oklch(from var(--kit-tint) l c h / 0.05), oklch(from var(--kit-tint) l c h / 0.1)),
+    0 2px 4px 0px light-dark(oklch(from var(--kit-tint) l c h / 0.04), oklch(from var(--kit-tint) l c h / 0.08)),
+    0 4px 8px 0px light-dark(oklch(from var(--kit-tint) l c h / 0.03), oklch(from var(--kit-tint) l c h / 0.06)),
+    0 8px 16px 0px light-dark(oklch(from var(--kit-tint) l c h / 0.02), oklch(from var(--kit-tint) l c h / 0.04));
+  --kit-press: 0 0.5px 1px 0px light-dark(oklch(from var(--kit-tint) l c h / 0.08), oklch(from var(--kit-tint) l c h / 0.16)),
+    0 1px 2px 0px light-dark(oklch(from var(--kit-tint) l c h / 0.05), oklch(from var(--kit-tint) l c h / 0.1));
+  --kit-sunken: inset 0 1px 1px -0.5px light-dark(oklch(from var(--kit-tint) l c h / 0.08), oklch(from var(--kit-tint) l c h / 0.18)),
+    inset 0 3px 3px -1.5px light-dark(oklch(from var(--kit-tint) l c h / 0.06), oklch(from var(--kit-tint) l c h / 0.12)),
+    inset 0 6px 6px -3px light-dark(oklch(from var(--kit-tint) l c h / 0.04), oklch(from var(--kit-tint) l c h / 0.08));
+  --kit-overlay:
+    0 1px 2px light-dark(oklch(from var(--kit-tint) l c h / 0.04), oklch(from var(--kit-tint) l c h / 0.12)),
+    0 4px 8px light-dark(oklch(from var(--kit-tint) l c h / 0.04), oklch(from var(--kit-tint) l c h / 0.12)),
+    0 12px 24px light-dark(oklch(from var(--kit-tint) l c h / 0.05), oklch(from var(--kit-tint) l c h / 0.12)),
+    0 28px 56px light-dark(oklch(from var(--kit-tint) l c h / 0.04), oklch(from var(--kit-tint) l c h / 0.1));
+  --kit-horizon: rgb(198 219 240) 0%, rgb(111 155 203) 25%, rgb(51 89 154) 58%, rgb(29 50 112) 92%;
+  --kit-frame: light-dark(oklch(0.967 0.003 264.542), oklch(0.1394 0 0));
+  --kit-inner: light-dark(oklch(0.955 0.003 264.542), color-mix(in oklch, oklch(0.21 0 0), white 6%));
+  --kit-muted: light-dark(oklch(0.47 0.03 260), oklch(0.709 0 0));
+  --kit-link: light-dark(oklch(0.497 0.106 256.73), oklch(0.676 0.075 250.22));
+  --kit-danger: oklch(0.637 0.237 25.331);
+  --kit-success: oklch(0.696 0.17 162.48);
+  --kit-selection: light-dark(oklch(0.932 0.032 255.585), oklch(0.379 0.146 265.522));
+  --kit-line-shade: light-dark(oklch(0.21 0.034 264.665 / 0.08), oklch(0 0 0 / 0.22));
+  --kit-line-light: light-dark(oklch(1 0 0 / 0.9), oklch(1 0 0 / 0.08));
+  --kit-cast-rest:
+    0 1.5px 4px -1px light-dark(oklch(0 0 0 / 0.05), oklch(0 0 0 / 0.085)),
+    0 5px 12px -2px light-dark(oklch(0 0 0 / 0.06), oklch(0 0 0 / 0.102));
+  --kit-cast-key:
+    0 1.5px 3.5px -1px light-dark(oklch(0 0 0 / 0.06), oklch(0 0 0 / 0.102)),
+    0 4px 9px -1px light-dark(oklch(0 0 0 / 0.06), oklch(0 0 0 / 0.102));
+  --kit-focus: 0 0 0 4px var(--kit-ring);
+  --kit-radius-shell: 18.4px;
+  --kit-radius-panel: 10.4px;
+  --kit-radius-field: 6.4px;
+  --kit-radius-well: 9px;
+  --kit-radius-button: 6px;
+  --kit-sans: "Artisan Neo", var(--font-sans);
+  --kit-caption: 400 12px/16px var(--kit-sans);
+  --kit-label: 400 14px/20px var(--kit-sans);
+  --kit-title: 600 14px/20px var(--kit-sans);
+  --kit-field-name: 500 13.12px/20px var(--kit-sans);
+  --kit-button-label: 500 14px/14px var(--kit-sans);
+  --kit-digit: 500 20px/24px "Artisan Neo Mono", var(--font-mono);
+  --kit-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
+  color-scheme: light dark;
+  color: var(--kit-ink);
+  font: var(--kit-label);
+  letter-spacing: normal;
+  text-rendering: geometricPrecision;
+}
+
+[data-kit] :where(input, button) {
+  text-rendering: inherit;
+}
+
+[data-kit="light"] {
+  color-scheme: only light;
+}
+
+[data-kit="dark"] {
+  color-scheme: dark;
+}
+
+[data-kit] ::selection {
+  background: var(--kit-selection);
+}
+
+[data-kit] .kit-outline {
+  position: relative;
+  isolation: isolate;
+  border-radius: var(--outline-radius);
+}
+
+[data-kit] .kit-outline::before,
+[data-kit] .kit-outline::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 1px solid transparent;
+  border-radius: inherit;
+  pointer-events: none;
+  mask: linear-gradient(black 0 0) padding-box, linear-gradient(black 0 0) border-box;
+  mask-composite: exclude;
+}
+
+[data-kit] .kit-outline[data-invalid] {
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+  transition: outline-color 250ms ease-in-out;
+}
+
+[data-kit] .kit-outline[data-invalid="true"] {
+  outline-color: var(--kit-danger);
+}
+
+[data-kit] .kit-outline::before {
+  background: linear-gradient(var(--kit-rim-top), var(--kit-rim-bottom)) border-box;
+  transition: opacity 250ms ease-in-out;
+}
+
+[data-kit] .kit-outline[data-invalid="true"]::before {
+  opacity: 0;
+}
+
+[data-kit] .kit-outline::after {
+  inset: 1px;
+  border-radius: calc(var(--outline-radius) - 1px);
+  background: linear-gradient(var(--kit-glint-top), var(--kit-glint-bottom)) border-box;
+}
+
+@media (prefers-contrast: more) {
+  [data-kit] .kit-outline::before {
+    border-color: var(--kit-ink);
+  }
+}

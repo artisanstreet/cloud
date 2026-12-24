@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { api, setup_rig, signup } from "../helpers/http.ts";
+import { api, legacy_account, setup_rig, signup } from "../helpers/http.ts";
 
 // API-only surface: no SPA shell, no static assets, no HTML pages. Every
 // unknown, root, asset, or legacy UI path returns JSON 404 with the shared
@@ -26,6 +26,7 @@ describe("api-only surface", () => {
     expect((ok.json as { status: string }).status).toBe("confirmation_required");
     expect(ok.headers.get("content-type")).toContain("application/json");
 
+    await legacy_account(rig, "surface-fresh@example.com");
     const fresh = await api(rig.app, "POST", "/v1/auth/magic/request", { body: { email: "surface-fresh@example.com" } });
     const { request_id: fresh_id, request_secret: fresh_secret } = fresh.json as { request_id: string; request_secret: string };
     const fresh_token = rig.token_for_email("surface-fresh@example.com");
@@ -37,6 +38,7 @@ describe("api-only surface", () => {
 
   it("same-browser/new-tab completion works through the JSON API", async () => {
     const rig = await setup_rig();
+    await legacy_account(rig, "span@example.com");
     const r1 = await api(rig.app, "POST", "/v1/auth/magic/request", { body: { email: "span@example.com" } });
     const { request_id, request_secret } = r1.json as { request_id: string; request_secret: string };
     const token = rig.token_for_email("span@example.com");

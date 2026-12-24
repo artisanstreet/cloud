@@ -26,7 +26,50 @@ export interface RelayWorkerEnv {
   readonly RELAY_BROWSER_ORIGINS?: string;
 }
 
+type Channels = number | Uint8Array;
+
+interface ForgeSocket {
+  readonly socket: WebSocket;
+  readonly id: string;
+}
+
+interface Routes {
+  readonly forge_id: string;
+  readonly channels: Channels;
+}
+
+const add_channel = (channels: Channels | undefined, id: number): Channels => {
+  if (channels === undefined) return id;
+  const bits = typeof channels === "number" ? new Uint8Array(65536 / 8) : channels.slice();
+  if (typeof channels === "number") bits[channels >> 3] |= 1 << (channels & 7);
+  bits[id >> 3] |= 1 << (id & 7);
+  return bits;
+};
+
+const remove_channel = (channels: Channels, id: number): Channels | undefined => {
+  if (typeof channels === "number") return channels === id ? undefined : channels;
+  const bits = channels.slice();
+  bits[id >> 3] &= ~(1 << (id & 7));
+  return bits.some(Boolean) ? bits : undefined;
+};
+
+function* channel_ids(channels: Channels) {
+  if (typeof channels === "number") {
+    yield channels;
+    return;
+  }
+  for (const [byte, mask] of channels.entries()) {
+    for (let remaining = mask; remaining !== 0; remaining &= remaining - 1) {
+      yield byte * 8 + 31 - Math.clz32(remaining & -remaining);
+    }
+  }
+}
+
+const channel_close = (channel_id: number) =>
+  encode_binary_frame({ kind: FrameKind.Close, channel_id, payload: new Uint8Array(0) });
+
 interface SocketAttachment {
+  readonly routes?: Routes;
   readonly conn_id: string;
   readonly account_id: string;
   readonly machine_id: string;
@@ -41,17 +84,21 @@ interface SocketAttachment {
 const is_socket_open = (ws: WebSocket): boolean => ws.readyState !== 2 && ws.readyState !== 3;
 
 const send_json = (ws: WebSocket, payload: unknown): void => {
-  try {
-    ws.send(JSON.stringify(payload));
-  } catch {
-  }
+  Effect.runSync(
+    Effect.try(() => ws.send(JSON.stringify(payload))).pipe(
+      Effect.catchAll(() => Effect.logWarning("Could not send a Relay control frame")),
+    ),
+  );
 };
 
-const close_quietly = (ws: WebSocket, code: number, reason: string): void => {
-  try {
-    ws.close(code, reason);
-  } catch {
-  }
+const close_socket = (socket: WebSocket, code: number, reason: string) => {
+  if (socket.readyState === 3 || code === 1006) return;
+  const send_status = code >= 1000 && code < 5000 && ![1004, 1005, 1015].includes(code);
+  Effect.runSync(
+    Effect.try(() => send_status ? socket.close(code, reason) : socket.close()).pipe(
+      Effect.catchAll(() => Effect.logWarning("Could not close a Relay room socket", code)),
+    ),
+  );
 };
 
 export class MachineRoom implements DurableObject {
@@ -64,10 +111,10 @@ export class MachineRoom implements DurableObject {
   private flush_seq = 0;
   private applied_flush_seq = 0;
   private readonly channel_owners = new Map<number, string>();
-  private next_forge_channel = 1;
+  private readonly cleaned = new WeakSet<WebSocket>();
   private readonly sockets_by_id = new Map<string, WebSocket>();
   private readonly attachments = new WeakMap<WebSocket, SocketAttachment>();
-  private forge_socket: WebSocket | null = null;
+  private forge_socket: ForgeSocket | null = null;
   private index_hydrated = false;
 
   constructor(state: DurableObjectState, env: RelayWorkerEnv) {
@@ -191,8 +238,9 @@ export class MachineRoom implements DurableObject {
     this.handle_binary(ws, att, message);
   }
 
-  async webSocketClose(ws: WebSocket): Promise<void> {
+  async webSocketClose(ws: WebSocket, code: number, reason: string): Promise<void> {
     this.cleanup_socket(ws);
+    close_socket(ws, code, reason);
   }
 
   async webSocketError(ws: WebSocket): Promise<void> {
@@ -277,8 +325,9 @@ export class MachineRoom implements DurableObject {
     }
     if (att.role === "forge") {
       const replaced = this.find_forge();
-      if (replaced && replaced !== ws) {
-        this.drop_socket(replaced, CLOSE_REPLACED, "forge-replaced");
+      if (replaced && replaced.socket !== ws) {
+        this.channel_owners.clear();
+        this.drop_socket(replaced.socket, CLOSE_REPLACED, "forge-replaced");
       }
     }
     if (this.count_authenticated(ws) >= MAX_CLIENTS + 1) {
@@ -327,19 +376,21 @@ export class MachineRoom implements DurableObject {
         send_json(ws, { v: 1, t: "error", code: "forge_offline", message: "forge is offline" });
         return;
       }
-      if (kind === FrameKind.Open) {
-        this.channel_owners.set(channel_id, att.conn_id);
-      } else if (this.channel_owners.get(channel_id) !== att.conn_id) {
-        this.channel_owners.set(channel_id, att.conn_id);
+      const owner = this.channel_owners.get(channel_id);
+      if (owner !== undefined && owner !== att.conn_id) {
+        this.forward(ws, channel_close(channel_id));
+        return;
       }
       if (kind === FrameKind.Close) {
-        this.channel_owners.delete(channel_id);
+        this.release_channel(ws, channel_id);
+      } else if (owner === undefined) {
+        const forge_id = forge.id;
+        const previous = att.routes?.forge_id === forge_id ? att.routes.channels : undefined;
+        const routes = { forge_id, channels: add_channel(previous, channel_id) };
+        this.save_attachment(ws, { ...att, routes });
+        this.channel_owners.set(channel_id, att.conn_id);
       }
-      try {
-        forge.send(raw);
-      } catch {
-        this.drop_socket(forge, 1011, "send-failed");
-      }
+      this.forward(forge.socket, raw);
       return;
     }
 
@@ -350,14 +401,25 @@ export class MachineRoom implements DurableObject {
       this.channel_owners.delete(channel_id);
       return;
     }
-    if (kind === FrameKind.Close) {
-      this.channel_owners.delete(channel_id);
-    }
-    try {
-      target.send(raw);
-    } catch {
-      this.drop_socket(target, 1011, "send-failed");
-    }
+    if (kind === FrameKind.Close) this.release_channel(target, channel_id);
+    this.forward(target, raw);
+  }
+
+  private forward(ws: WebSocket, frame: ArrayBuffer | Uint8Array): void {
+    Effect.runSync(
+      Effect.try(() => ws.send(frame)).pipe(
+        Effect.catchAll(() => Effect.sync(() => this.drop_socket(ws, 1011, "send-failed"))),
+      ),
+    );
+  }
+
+  private release_channel(ws: WebSocket, channel_id: number): void {
+    this.channel_owners.delete(channel_id);
+    const att = this.get_attachment(ws);
+    if (!att?.routes) return;
+    const channels = remove_channel(att.routes.channels, channel_id);
+    const routes = channels === undefined ? undefined : { forge_id: att.routes.forge_id, channels };
+    this.save_attachment(ws, { ...att, routes });
   }
 
   private record_bytes(account_id: string, delta: number, fallback_quota_remaining: number | undefined): boolean {
@@ -421,6 +483,8 @@ export class MachineRoom implements DurableObject {
   }
 
   private cleanup_socket(ws: WebSocket): void {
+    if (this.cleaned.has(ws)) return;
+    this.cleaned.add(ws);
     this.ensure_index_hydrated();
     const att = this.get_attachment(ws);
     this.unindex_socket(ws);
@@ -433,15 +497,12 @@ export class MachineRoom implements DurableObject {
       return;
     }
     const forge = this.find_forge();
-    for (const [channel_id, owner_id] of this.channel_owners.entries()) {
-      if (owner_id !== att.conn_id) continue;
+    if (!forge || !att.routes || att.routes.forge_id !== forge.id) return;
+    for (const channel_id of channel_ids(att.routes.channels)) {
+      const owner = this.channel_owners.get(channel_id);
+      if (owner !== undefined && owner !== att.conn_id) continue;
       this.channel_owners.delete(channel_id);
-      if (forge) {
-        try {
-          forge.send(encode_binary_frame({ kind: FrameKind.Close, channel_id, payload: new Uint8Array(0) }));
-        } catch {
-        }
-      }
+      this.forward(forge.socket, channel_close(channel_id));
     }
   }
 
@@ -469,6 +530,13 @@ export class MachineRoom implements DurableObject {
       const att = this.get_attachment(ws);
       if (att && is_socket_open(ws)) this.index_socket(ws, att);
     }
+    if (!this.forge_socket) return;
+    const forge_id = this.forge_socket.id;
+    for (const [owner, socket] of this.sockets_by_id) {
+      const routes = this.get_attachment(socket)?.routes;
+      if (routes?.forge_id !== forge_id) continue;
+      for (const channel of channel_ids(routes.channels)) this.channel_owners.set(channel, owner);
+    }
   }
 
   private get_attachment(ws: WebSocket): SocketAttachment | null {
@@ -484,7 +552,7 @@ export class MachineRoom implements DurableObject {
     this.attachments.set(ws, att);
     this.sockets_by_id.set(att.conn_id, ws);
     if (att.phase === "ready" && att.role === "forge") {
-      this.forge_socket = ws;
+      this.forge_socket = { socket: ws, id: att.conn_id };
     }
   }
 
@@ -494,17 +562,17 @@ export class MachineRoom implements DurableObject {
     if (att && this.sockets_by_id.get(att.conn_id) === ws) {
       this.sockets_by_id.delete(att.conn_id);
     }
-    if (this.forge_socket === ws) {
+    if (this.forge_socket?.socket === ws) {
       this.forge_socket = null;
     }
   }
 
   private drop_socket(ws: WebSocket, code: number, reason: string): void {
     this.unindex_socket(ws);
-    close_quietly(ws, code, reason);
+    close_socket(ws, code, reason);
   }
 
-  private find_forge(): WebSocket | null {
+  private find_forge(): ForgeSocket | null {
     this.ensure_index_hydrated();
     return this.forge_socket;
   }

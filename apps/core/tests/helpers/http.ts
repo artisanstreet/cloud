@@ -1,3 +1,5 @@
+import legacy from "./legacy.sql";
+import { new_id } from "../../src/ids.ts";
 import { PGlite } from "@electric-sql/pglite";
 import { readFile as read_file } from "node:fs/promises";
 import { fileURLToPath as file_url_to_path } from "node:url";
@@ -157,8 +159,11 @@ export interface Account {
   cookie: string;
 }
 
-// Full magic-link sign-in through the HTTP boundary.
+export const legacy_account = (rig: TestRig, email: string) =>
+  legacy.run(rig.db as unknown as Db, { id: new_id("acct"), email });
+
 export async function signup(rig: TestRig, email: string): Promise<Account> {
+  await legacy_account(rig, email);
   const q1 = await api(rig.app, "POST", "/v1/auth/magic/request", { body: { email } });
   if (q1.status !== 200) throw new Error(`request failed: ${q1.text}`);
   const { request_id, request_secret } = q1.json as { request_id: string; request_secret: string };
