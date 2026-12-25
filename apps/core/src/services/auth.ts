@@ -42,7 +42,8 @@ import get_sign_in_method from "../db/queries/sign-in/get-sign-in-method.sql"
 import touch_session from "../db/queries/sessions/touch-session.sql"
 import revoke_other_session from "../db/queries/sessions/revoke-other-session.sql"
 import { browser_of, country_code_of, device_of } from "./session-device.ts";
-import { parse_plan, type PlanTier } from "./plans.ts";
+import { subscription_of } from "./plans.ts";
+import type { Subscription } from "../contracts/v1.ts";
 
 export interface SessionPrincipal {
   readonly session_id: string;
@@ -50,7 +51,7 @@ export interface SessionPrincipal {
   readonly email: string;
   readonly display_name: string;
   readonly avatar_url: string | null;
-  readonly plan: PlanTier;
+  readonly subscription: Subscription;
   readonly totp_enrolled: boolean;
   readonly phone_enrolled: boolean;
   readonly totp_verified_at: string | null;
@@ -438,7 +439,7 @@ export const require_session = (raw_token: string) =>
       email: row.email,
       display_name: row.display_name,
       avatar_url: row.avatar_url,
-      plan: parse_plan(row.plan),
+      subscription: subscription_of(row),
       totp_enrolled: row.totp_enrolled_at != null,
       phone_enrolled: row.phone_enrolled,
       totp_verified_at: row.totp_verified_at,
@@ -472,7 +473,7 @@ export const resolve_sessions = (raw_tokens: ReadonlyArray<string>) =>
         email: row.email,
         display_name: row.display_name,
         avatar_url: row.avatar_url,
-        plan: parse_plan(row.plan),
+        subscription: subscription_of(row),
         totp_enrolled: row.totp_enrolled_at != null,
         phone_enrolled: row.phone_enrolled,
         totp_verified_at: row.totp_verified_at,

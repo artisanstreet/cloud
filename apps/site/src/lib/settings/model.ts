@@ -1,13 +1,16 @@
-import { Data, Option } from "effect";
+import { Data, Match, Option } from "effect";
 import type {
+  Allowance,
   DeletionStatusResp,
   MachineInfo,
   MeResp,
   OauthProvider,
   Passkey,
+  RelayQuotaResp,
   SessionInfo,
   SignInKind,
   SignInMethodsResp,
+  Subscription,
 } from "@artisanstreet/core-client";
 
 export type Provider = OauthProvider;
@@ -15,6 +18,7 @@ export type Kind = SignInKind;
 
 export interface Snapshot {
   readonly me: MeResp;
+  readonly quota: RelayQuotaResp;
   readonly methods: SignInMethodsResp;
   readonly passkeys: ReadonlyArray<Passkey>;
   readonly sessions: ReadonlyArray<SessionInfo>;
@@ -165,6 +169,50 @@ export const deletion_of = (resp: DeletionStatusResp): Deletion =>
   resp.status === "pending" && resp.purge_after !== null
     ? Deletion.Scheduled({ purge_after: resp.purge_after })
     : Deletion.None();
+
+export const plan_name = (subscription: Subscription): string =>
+  Match.value(subscription).pipe(
+    Match.discriminatorsExhaustive("kind")({
+      free: () => "Free",
+      plus: () => "Plus",
+      infinite: () => "Infinite",
+      staff: () => "Staff",
+    }),
+  );
+
+const extension_names: Record<Extract<Subscription, { kind: "plus" }>["extensions"][number], string> = {
+  adr: "ADR with remote desktop",
+};
+
+export const plan_detail = (subscription: Subscription): string =>
+  Match.value(subscription).pipe(
+    Match.discriminatorsExhaustive("kind")({
+      free: () => "The free plan",
+      plus: ({ extensions }) =>
+        `Includes ${new Intl.ListFormat("en").format(extensions.map((extension) => extension_names[extension]))}`,
+      infinite: () => "Includes every Artisan app and remote desktop",
+      staff: () => "Includes everything, without limits",
+    }),
+  );
+
+const byte_units = ["bytes", "KB", "MB", "GB", "TB"] as const;
+
+export const format_bytes = (bytes: number): string => {
+  const step = Math.min(byte_units.length - 1, Math.floor(Math.log2(Math.max(1, bytes)) / 10));
+  const amount = new Intl.NumberFormat("en", { maximumFractionDigits: 1 }).format(bytes / 1024 ** step);
+  return `${amount} ${byte_units[step]}`;
+};
+
+export const allowance_label = (allowance: Allowance): { readonly shown: string; readonly spoken: string } =>
+  Match.value(allowance).pipe(
+    Match.discriminatorsExhaustive("kind")({
+      limited: ({ bytes }) => ({ shown: format_bytes(bytes), spoken: `${format_bytes(bytes)} a month` }),
+      unlimited: () => ({ shown: "∞", spoken: "Unlimited" }),
+    }),
+  );
+
+export const usage_detail = (quota: RelayQuotaResp): string =>
+  `${format_bytes(quota.bytes_used)} used this month, resets ${format_day(quota.resets_at)}`;
 
 const provider_names: Record<Provider, string> = { google: "Google", github: "GitHub" };
 

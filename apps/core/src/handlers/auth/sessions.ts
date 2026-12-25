@@ -5,6 +5,7 @@ import * as C from "../../contracts/v1.ts";
 import { R } from "../../contracts/registry.ts";
 import * as Auth from "../../services/auth.ts";
 import * as Machines from "../../services/machines.ts";
+import { legacy_plan_of } from "../../services/plans.ts";
 import { editor_config_version } from "../../products/editor/me.ts";
 import {
   cookie_without_account,
@@ -28,7 +29,8 @@ const me_handler = Effect.gen(function* () {
     email: s.email,
     display_name: s.display_name,
     avatar_url: s.avatar_url,
-    plan: s.plan,
+    plan: legacy_plan_of(s.subscription),
+    subscription: s.subscription,
     totp_enrolled: s.totp_enrolled,
     machines: machines.machines.map((m) => ({
       id: m.id,
@@ -87,7 +89,8 @@ const signed_in_accounts_handler = Effect.gen(function* () {
       email: principal.email,
       display_name: principal.display_name,
       avatar_url: principal.avatar_url,
-      plan: principal.plan,
+      plan: legacy_plan_of(principal.subscription),
+      subscription: principal.subscription,
     })),
   });
 });

@@ -1,5 +1,5 @@
-import { Effect, Match } from "effect";
-import { admit_ticket, report_usage, type CoreClientConfig, type CoreFetcher } from "./admit.ts";
+import { Effect, Equal, Match } from "effect";
+import { admit_ticket, Quota, report_usage, UsageOutcome, type CoreClientConfig, type CoreFetcher } from "./admit.ts";
 import { pop_message, random_nonce, verify_ed25519 } from "./crypto.ts";
 import {
   CLOSE_AUTH,
@@ -77,9 +77,37 @@ interface SocketAttachment {
   readonly role?: "client" | "forge";
   readonly cnf_pub_x?: string;
   readonly nonce?: string;
-  readonly quota_remaining_bytes?: number;
+  readonly quota?: Quota;
+  readonly unreported_bytes?: number;
   readonly handshake_deadline_ms?: number;
 }
+
+const spend = (quota: Quota, bytes: number): Quota =>
+  Quota.$match(quota, {
+    Limited: ({ remaining }) => Quota.Limited({ remaining: Math.max(0, remaining - bytes) }),
+    Unlimited: () => quota,
+  });
+
+const refund = (quota: Quota, bytes: number): Quota =>
+  Quota.$match(quota, {
+    Limited: ({ remaining }) => Quota.Limited({ remaining: remaining + bytes }),
+    Unlimited: () => quota,
+  });
+
+const covers = (quota: Quota, bytes: number): boolean =>
+  Quota.$match(quota, { Limited: ({ remaining }) => bytes <= remaining, Unlimited: () => true });
+
+const is_spent = Quota.$match({ Limited: ({ remaining }) => remaining <= 0, Unlimited: () => false });
+
+const tightest = (held: Quota, admitted: Quota): Quota =>
+  Quota.$is("Limited")(held) && Quota.$is("Limited")(admitted) && held.remaining < admitted.remaining
+    ? held
+    : admitted;
+
+const wire_bytes = Quota.$match({
+  Limited: ({ remaining }) => remaining,
+  Unlimited: () => Number.MAX_SAFE_INTEGER,
+});
 
 const is_socket_open = (ws: WebSocket): boolean => ws.readyState !== 2 && ws.readyState !== 3;
 
@@ -106,7 +134,9 @@ export class MachineRoom implements DurableObject {
   private readonly core_cfg: CoreClientConfig;
   private pending_bytes = 0;
   private pending_account_id: string | null = null;
-  private quota_remaining_bytes: number | null = null;
+  private postponed_bytes = 0;
+  private tally_socket: WebSocket | null = null;
+  private quota: Quota | null = null;
   private in_flight_bytes = 0;
   private flush_seq = 0;
   private applied_flush_seq = 0;
@@ -282,14 +312,10 @@ export class MachineRoom implements DurableObject {
         this.drop_socket(ws, code, admitted.left.reason);
         return;
       }
-      const admitted_quota = Math.max(0, admitted.right.quota_remaining_bytes);
-      const adjusted_admitted = Math.max(0, admitted_quota - this.in_flight_bytes);
-      if (this.quota_remaining_bytes === null || (this.pending_bytes === 0 && this.in_flight_bytes === 0)) {
-        this.set_quota_remaining(adjusted_admitted);
-      } else {
-        this.set_quota_remaining(Math.min(this.quota_remaining_bytes, adjusted_admitted));
-      }
-      const effective_quota = this.quota_remaining_bytes ?? adjusted_admitted;
+      const available = spend(admitted.right.quota, this.in_flight_bytes);
+      const settled = this.pending_bytes === 0 && this.in_flight_bytes === 0;
+      const quota = this.quota === null || settled ? available : tightest(this.quota, available);
+      this.set_quota(quota);
       const nonce = random_nonce();
       const deadline_ms = Date.now() + HANDSHAKE_TIMEOUT_MS;
       const next: SocketAttachment = {
@@ -297,7 +323,7 @@ export class MachineRoom implements DurableObject {
         phase: "challenge",
         role: admitted.right.role,
         cnf_pub_x: admitted.right.cnf_pub_x,
-        quota_remaining_bytes: effective_quota,
+        quota,
         nonce,
         handshake_deadline_ms: deadline_ms,
       };
@@ -334,7 +360,7 @@ export class MachineRoom implements DurableObject {
       this.drop_socket(ws, 1013, "room-full");
       return;
     }
-    const effective_quota = this.quota_remaining_bytes ?? att.quota_remaining_bytes ?? 0;
+    const quota = this.quota ?? att.quota ?? Quota.Limited({ remaining: 0 });
     const ready: SocketAttachment = {
       conn_id: att.conn_id,
       account_id: att.account_id,
@@ -342,7 +368,7 @@ export class MachineRoom implements DurableObject {
       phase: "ready",
       role: att.role,
       cnf_pub_x: att.cnf_pub_x,
-      quota_remaining_bytes: effective_quota,
+      quota,
     };
     this.save_attachment(ws, ready);
     this.pending_account_id = att.account_id;
@@ -352,7 +378,7 @@ export class MachineRoom implements DurableObject {
       t: "ready",
       role: att.role,
       forge_online,
-      quota_remaining_bytes: effective_quota,
+      quota_remaining_bytes: wire_bytes(quota),
     });
     if (att.role === "forge") {
       this.broadcast_presence(true);
@@ -366,9 +392,7 @@ export class MachineRoom implements DurableObject {
       return;
     }
     const { kind, channel_id } = validated.header;
-    if (!this.record_bytes(att.account_id, raw.byteLength, att.quota_remaining_bytes)) {
-      return;
-    }
+    if (!this.record_bytes(ws, att, raw.byteLength)) return;
 
     if (att.role === "client") {
       const forge = this.find_forge();
@@ -385,9 +409,10 @@ export class MachineRoom implements DurableObject {
         this.release_channel(ws, channel_id);
       } else if (owner === undefined) {
         const forge_id = forge.id;
-        const previous = att.routes?.forge_id === forge_id ? att.routes.channels : undefined;
+        const current = this.get_attachment(ws) ?? att;
+        const previous = current.routes?.forge_id === forge_id ? current.routes.channels : undefined;
         const routes = { forge_id, channels: add_channel(previous, channel_id) };
-        this.save_attachment(ws, { ...att, routes });
+        this.save_attachment(ws, { ...current, routes });
         this.channel_owners.set(channel_id, att.conn_id);
       }
       this.forward(forge.socket, raw);
@@ -422,21 +447,36 @@ export class MachineRoom implements DurableObject {
     this.save_attachment(ws, { ...att, routes });
   }
 
-  private record_bytes(account_id: string, delta: number, fallback_quota_remaining: number | undefined): boolean {
-    this.pending_account_id = account_id;
-    if (this.quota_remaining_bytes === null) {
-      this.quota_remaining_bytes = Math.max(0, fallback_quota_remaining ?? 0);
-    }
-    if (this.pending_bytes + delta > this.quota_remaining_bytes) {
+  private record_bytes(ws: WebSocket, att: SocketAttachment, delta: number): boolean {
+    this.pending_account_id = att.account_id;
+    const quota = this.quota ?? att.quota ?? Quota.Limited({ remaining: 0 });
+    this.quota = quota;
+    if (!covers(quota, this.pending_bytes + delta)) {
       this.flush_usage_background();
       this.close_all_quota_exceeded();
       return false;
     }
     this.pending_bytes += delta;
-    if (this.pending_bytes >= USAGE_FLUSH_BYTES) {
+    this.save_tally(this.find_forge()?.socket ?? ws);
+    if (this.pending_bytes - this.postponed_bytes >= USAGE_FLUSH_BYTES) {
       this.flush_usage_background();
     }
     return true;
+  }
+
+  private save_tally(holder: WebSocket | null): void {
+    if (this.tally_socket !== null && this.tally_socket !== holder) {
+      this.write_tally(this.tally_socket, 0);
+    }
+    this.tally_socket = holder;
+    if (holder !== null) this.write_tally(holder, this.pending_bytes);
+  }
+
+  private write_tally(ws: WebSocket, unreported_bytes: number): void {
+    const att = this.get_attachment(ws);
+    if (att && is_socket_open(ws) && att.unreported_bytes !== unreported_bytes) {
+      this.save_attachment(ws, { ...att, unreported_bytes });
+    }
   }
 
   private flush_usage_background(): void {
@@ -444,34 +484,45 @@ export class MachineRoom implements DurableObject {
     const account_id = this.pending_account_id;
     const delta_bytes = this.pending_bytes;
     this.pending_bytes = 0;
+    this.postponed_bytes = 0;
+    this.save_tally(this.tally_socket);
     this.in_flight_bytes += delta_bytes;
     const seq = ++this.flush_seq;
-    if (this.quota_remaining_bytes !== null) {
-      this.set_quota_remaining(this.quota_remaining_bytes - delta_bytes);
-    }
+    if (this.quota !== null) this.set_quota(spend(this.quota, delta_bytes));
     this.state.waitUntil(
       (async () => {
-        const updated = await Effect.runPromise(report_usage(this.core_cfg, { account_id, delta_bytes }));
+        const outcome = await Effect.runPromise(report_usage(this.core_cfg, { account_id, delta_bytes }));
         this.in_flight_bytes = Math.max(0, this.in_flight_bytes - delta_bytes);
-        if (updated !== null && seq > this.applied_flush_seq) {
-          this.applied_flush_seq = seq;
-          this.set_quota_remaining(updated.bytes_remaining - this.in_flight_bytes);
-        }
-        if (this.quota_remaining_bytes !== null && this.quota_remaining_bytes <= 0) {
-          this.close_all_quota_exceeded();
-        }
+        UsageOutcome.$match(outcome, {
+          Recorded: ({ quota }) => this.apply_reported_quota(seq, quota),
+          Unrecorded: () => this.postpone(delta_bytes),
+          Unknown: () => undefined,
+        });
+        if (this.quota !== null && is_spent(this.quota)) this.close_all_quota_exceeded();
       })(),
     );
   }
 
-  private set_quota_remaining(remaining: number): void {
-    const clamped = Math.max(0, remaining);
-    this.quota_remaining_bytes = clamped;
+  private apply_reported_quota(seq: number, quota: Quota): void {
+    if (seq <= this.applied_flush_seq) return;
+    this.applied_flush_seq = seq;
+    this.set_quota(spend(quota, this.in_flight_bytes));
+  }
+
+  private postpone(delta_bytes: number): void {
+    this.pending_bytes += delta_bytes;
+    this.postponed_bytes += delta_bytes;
+    if (this.quota !== null) this.set_quota(refund(this.quota, delta_bytes));
+    this.save_tally(this.find_forge()?.socket ?? this.tally_socket);
+  }
+
+  private set_quota(quota: Quota): void {
+    this.quota = quota;
     for (const ws of this.state.getWebSockets()) {
       const att = this.get_attachment(ws);
-      if (!is_socket_open(ws) || att?.quota_remaining_bytes === undefined) continue;
-      if (att.quota_remaining_bytes === clamped) continue;
-      this.save_attachment(ws, { ...att, quota_remaining_bytes: clamped });
+      if (!is_socket_open(ws) || att?.quota === undefined) continue;
+      if (Equal.equals(att.quota, quota)) continue;
+      this.save_attachment(ws, { ...att, quota });
     }
   }
 
@@ -528,7 +579,12 @@ export class MachineRoom implements DurableObject {
     this.index_hydrated = true;
     for (const ws of this.state.getWebSockets()) {
       const att = this.get_attachment(ws);
-      if (att && is_socket_open(ws)) this.index_socket(ws, att);
+      if (!att || !is_socket_open(ws)) continue;
+      this.index_socket(ws, att);
+      if (!att.unreported_bytes) continue;
+      this.pending_account_id = att.account_id;
+      this.pending_bytes += att.unreported_bytes;
+      this.tally_socket = ws;
     }
     if (!this.forge_socket) return;
     const forge_id = this.forge_socket.id;

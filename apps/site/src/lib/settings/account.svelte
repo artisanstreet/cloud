@@ -28,6 +28,7 @@
     turn_off_totp,
   } from "./actions.ts";
   import {
+    allowance_label,
     Asking,
     Deletion,
     deletion_of,
@@ -41,9 +42,12 @@
     MethodRow,
     Notice,
     notice_in,
+    plan_detail,
+    plan_name,
     session_detail,
     session_title,
     Settings,
+    usage_detail,
     type Kind,
     type Section as SectionKey,
   } from "./model.ts";
@@ -198,6 +202,21 @@
                 {/snippet}
               </Row>
               {@render feedback("account")}
+            </Section>
+          </section>
+
+          <section aria-labelledby="plan-heading">
+            <h2 id="plan-heading">Plan</h2>
+            <Section>
+              <Row title={plan_name(me.subscription)} detail={plan_detail(me.subscription)} />
+              <Row title="ADR transfer" detail={usage_detail(snapshot.quota)}>
+                {#snippet action()}
+                  {@const allowance = allowance_label(snapshot.quota.allowance)}
+                  <span class="allowance" data-kind={snapshot.quota.allowance.kind} role="img" aria-label={allowance.spoken}>
+                    {allowance.shown}
+                  </span>
+                {/snippet}
+              </Row>
             </Section>
           </section>
 
@@ -637,6 +656,15 @@
     background: var(--bg);
     box-shadow: var(--shadow-inset);
   }
+
+  .allowance {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+
+  .allowance[data-kind="unlimited"] {font-size: 1.5rem;}
 
   .portrait {
     display: grid;

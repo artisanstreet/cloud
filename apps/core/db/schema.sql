@@ -10,8 +10,8 @@ create table if not exists accounts (
   username text,
   phone text,
   avatar_url text,
-  plan text not null default 'free'
-    check (plan in ('free', 'go', 'pro', 'ultra')),
+  plan text not null default 'free',
+  plan_extensions text[] not null default '{}',
   totp_secret_enc bytea,
   totp_pending_secret_enc bytea,
   totp_enrolled_at timestamptz,
@@ -21,7 +21,10 @@ create table if not exists accounts (
   legacy_email boolean not null default false,
   disabled_at timestamptz,
   deleted_at timestamptz,
-  check (email <> '')
+  check (email <> ''),
+  constraint accounts_plan_check check (plan in ('free', 'plus', 'infinite', 'staff')),
+  constraint accounts_plan_extensions_check
+    check (plan_extensions <@ array['adr'] and (plan = 'plus') = (cardinality(plan_extensions) > 0))
 );
 
 create unique index if not exists accounts_username_unique on accounts (username);

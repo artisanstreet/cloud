@@ -102,6 +102,7 @@ export const R = {
   relay_admit: reg({ method: "POST", path: "/internal/relay/admit", summary: "Redeem opaque relay ticket", tags: ["relay"], auth: "internal", request_schema: C.RelayAdmitReq, response_schema: C.RelayAdmitResp }),
   relay_usage: reg({ method: "POST", path: "/internal/relay/usage", summary: "Record relayed byte delta", tags: ["relay"], auth: "internal", request_schema: C.RelayUsageReq, response_schema: C.RelayQuotaResp }),
   janitor_run: reg({ method: "POST", path: "/v1/admin/janitor", summary: "Run maintenance", tags: ["admin"], auth: "admin", response_schema: Schema.Unknown }),
+  plan_assign: reg({ method: "POST", path: "/v1/admin/plan", summary: "Assign a plan to an account", tags: ["admin"], auth: "admin", request_schema: C.PlanAssignReq, response_schema: C.PlanAssignResp }),
   bundle_publish: reg({ method: "POST", path: "/v1/config/bundles", summary: "Publish config bundle", tags: ["config"], auth: "session", request_schema: C.BundlePublishReq, response_schema: C.BundleInfo }),
   bundle_latest: reg({ method: "GET", path: "/v1/config/bundles/latest", summary: "Latest bundle + manifest", tags: ["config"], auth: "either", response_schema: C.BundleLatestResp }),
   bundle_manifest: reg({ method: "GET", path: "/v1/config/bundles/:version/manifest", summary: "Manifest bytes from R2", tags: ["config"], auth: "machine", response_schema: Schema.Unknown }),

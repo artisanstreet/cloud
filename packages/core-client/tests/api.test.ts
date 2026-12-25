@@ -41,6 +41,7 @@ const me_body = {
   display_name: "Ada",
   avatar_url: null,
   plan: "free",
+  subscription: { kind: "free" },
   totp_enrolled: false,
   machines: [],
   latest_config_version: null,

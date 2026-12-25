@@ -9,6 +9,7 @@ export const load_snapshot = Effect.gen(function* () {
   const snapshot: Snapshot = yield* Effect.all(
     {
       me: api.me,
+      quota: api.relay_quota,
       methods: api.sign_in_methods,
       passkeys: api.passkeys.pipe(Effect.map((list) => list.passkeys)),
       sessions: api.sessions.pipe(Effect.map((list) => list.sessions)),

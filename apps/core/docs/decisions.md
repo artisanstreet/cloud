@@ -84,6 +84,19 @@ Owner: Core. Coordinated via root; Relay/Rust contributors read
   monthly quota. Core issues no JWTs and serves no JWKS or revocation
   list; revoking a machine asks Relay to drop its connections.
 
+## Plans
+
+- An account is on Free, Plus, Infinite or Staff. Plus holds a set of
+  extensions, ADR being the first. `services/plans.ts` is the only place
+  that turns a subscription into an ADR allowance and capabilities.
+- Staff is internal and has no limits; its traffic is still recorded. No
+  account route accepts a plan. An operator assigns one with
+  `POST /v1/admin/plan` and the `x-admin-token` header.
+- Released apps read `plan` as free, go, pro or ultra, and `bytes_limit` as
+  a number. Responses keep both beside `subscription` and `allowance`: Plus
+  reads as pro, Infinite and Staff as ultra, and no limit as
+  `Number.MAX_SAFE_INTEGER`.
+
 ## Engine credentials and configuration
 
 - Each Artisan account has private engine credential storage from its first

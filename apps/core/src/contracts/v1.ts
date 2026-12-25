@@ -17,8 +17,28 @@ export const EventId = Schema.String.pipe(Schema.pattern(id_pattern("evt")));
 export type AccountId = typeof AccountId.Type;
 export type MachineId = typeof MachineId.Type;
 
-export const PlanTier = Schema.Literal("free", "go", "pro", "ultra");
-export type PlanTier = typeof PlanTier.Type;
+export const LegacyPlanTier = Schema.Literal("free", "go", "pro", "ultra");
+export type LegacyPlanTier = typeof LegacyPlanTier.Type;
+
+export const PlanExtension = Schema.Literal("adr");
+export type PlanExtension = typeof PlanExtension.Type;
+
+export const Subscription = Schema.Union(
+  Schema.Struct({ kind: Schema.Literal("free") }),
+  Schema.Struct({ kind: Schema.Literal("plus"), extensions: Schema.NonEmptyArray(PlanExtension) }),
+  Schema.Struct({ kind: Schema.Literal("infinite") }),
+  Schema.Struct({ kind: Schema.Literal("staff") }),
+);
+export type Subscription = typeof Subscription.Type;
+
+export const Allowance = Schema.Union(
+  Schema.Struct({ kind: Schema.Literal("limited"), bytes: Schema.Number }),
+  Schema.Struct({ kind: Schema.Literal("unlimited") }),
+);
+export type Allowance = typeof Allowance.Type;
+
+export const Capabilities = Schema.Struct({ remote_desktop: Schema.Boolean });
+export type Capabilities = typeof Capabilities.Type;
 
 export const Rfc3339 = Schema.String.pipe(
   Schema.filter((s) => !Number.isNaN(Date.parse(s)), {
@@ -136,7 +156,8 @@ export const SignedInAccount = Schema.Struct({
   email: Email,
   display_name: Schema.String,
   avatar_url: Schema.NullOr(Schema.String),
-  plan: PlanTier,
+  plan: LegacyPlanTier,
+  subscription: Subscription,
 });
 export const SignedInAccountsResp = Schema.Struct({ accounts: Schema.Array(SignedInAccount) });
 
@@ -164,7 +185,8 @@ export const MeResp = Schema.Struct({
   email: Email,
   display_name: Schema.String,
   avatar_url: Schema.NullOr(Schema.String),
-  plan: PlanTier,
+  plan: LegacyPlanTier,
+  subscription: Subscription,
   totp_enrolled: Schema.Boolean,
   machines: Schema.Array(MeMachine),
   latest_config_version: Schema.NullOr(Schema.Number),
@@ -239,7 +261,9 @@ export const MachineInfo = Schema.Struct({
 export const MachineListResp = Schema.Struct({ machines: Schema.Array(MachineInfo) });
 
 export const RelayQuotaResp = Schema.Struct({
-  plan: PlanTier,
+  plan: LegacyPlanTier,
+  subscription: Subscription,
+  allowance: Allowance,
   period: Schema.String.pipe(Schema.pattern(/^\d{4}-\d{2}$/)),
   bytes_used: Schema.Number,
   bytes_limit: Schema.Number,
@@ -264,6 +288,8 @@ export const RelayPeerReq = Schema.Struct({
 });
 export const RelayPeerResp = Schema.Struct({
   account_id: AccountId,
+  plus: Schema.Boolean,
+  capabilities: Capabilities,
 });
 
 export const RelayAdmitReq = Schema.Struct({
@@ -277,6 +303,19 @@ export const RelayAdmitResp = Schema.Struct({
   role: Schema.Literal("client", "forge"),
   cnf_pub_x: Base64url32,
   quota_remaining_bytes: Schema.Number,
+  allowance: Allowance,
+});
+
+export const PlanAssignReq = Schema.Struct({
+  account: Schema.Union(AccountId, Email),
+  subscription: Subscription,
+});
+export const PlanAssignResp = Schema.Struct({
+  account_id: AccountId,
+  email: Email,
+  subscription: Subscription,
+  allowance: Allowance,
+  capabilities: Capabilities,
 });
 
 export const RelayUsageReq = Schema.Struct({

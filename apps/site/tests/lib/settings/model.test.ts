@@ -1,6 +1,7 @@
 import { Option } from "effect";
 import { describe, expect, it } from "vitest";
 import {
+  allowance_label,
   Deletion,
   deletion_of,
   link_notice_of,
@@ -12,6 +13,9 @@ import {
   credentials_of,
   MethodRow,
   Notice,
+  plan_detail,
+  plan_name,
+  usage_detail,
 } from "../../../src/lib/settings/model.ts";
 
 const session = (
@@ -228,4 +232,36 @@ it("uses positive eligibility to offer a legacy email link and counts every pass
     { ...passkey, id: "pky_second" },
   ]);
   expect(keys.removable).toBe(true);
+});
+
+describe("plan", () => {
+  const gib = 1024 ** 3;
+  const quota = (bytes_used: number) => ({
+    plan: "ultra" as const,
+    subscription: { kind: "staff" as const },
+    allowance: { kind: "unlimited" as const },
+    period: "2026-12",
+    bytes_used,
+    bytes_limit: Number.MAX_SAFE_INTEGER,
+    bytes_remaining: Number.MAX_SAFE_INTEGER,
+    resets_at: "2027-01-01T12:00:00Z",
+  });
+
+  it("names Plus by what was added to it", () => {
+    const plus = { kind: "plus" as const, extensions: ["adr"] as const };
+    expect(plan_name(plus)).toBe("Plus");
+    expect(plan_detail(plus)).toBe("Includes ADR with remote desktop");
+  });
+
+  it("shows an infinity symbol for Staff and a rounded amount for everyone else", () => {
+    expect(allowance_label({ kind: "unlimited" })).toEqual({ shown: "∞", spoken: "Unlimited" });
+    expect(allowance_label({ kind: "limited", bytes: 10 * gib }).shown).toBe("10 GB");
+    expect(allowance_label({ kind: "limited", bytes: 1024 * gib }).shown).toBe("1 TB");
+  });
+
+  it("describes this month's transfer from nothing to terabytes", () => {
+    expect(usage_detail(quota(0))).toBe("0 bytes used this month, resets January 1, 2027");
+    expect(usage_detail(quota(1.25 * gib))).toBe("1.3 GB used this month, resets January 1, 2027");
+    expect(usage_detail(quota(2048 * gib))).toBe("2 TB used this month, resets January 1, 2027");
+  });
 });

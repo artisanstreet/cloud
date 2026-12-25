@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Effect } from "effect";
 import { ed25519 } from "@noble/curves/ed25519.js";
 import { base64urlnopad } from "@scure/base";
-import { report_usage, type CoreFetcher } from "../../src/admit.ts";
+import { Quota, report_usage, UsageOutcome, type CoreFetcher } from "../../src/admit.ts";
 import { pop_message } from "../../src/crypto.ts";
 import { MachineRoom, type RelayWorkerEnv } from "../../src/machine-room.ts";
 import { CLOSE_QUOTA, encode_binary_frame, FrameKind, MAX_FRAME_BYTES } from "../../src/protocol.ts";
@@ -200,24 +200,15 @@ describe("report_usage", () => {
     const res = await Effect.runPromise(
       report_usage({ fetcher }, { account_id: "acct_01TEST", delta_bytes: 10 * 1024 * 1024 }),
     );
-    expect(res).toEqual({ bytes_remaining: 5 * 1024 * 1024 });
+    expect(res).toEqual(UsageOutcome.Recorded({ quota: Quota.Limited({ remaining: 5 * 1024 * 1024 }) }));
   });
 
-  it("returns null on non-positive delta or transient Core failure", async () => {
-    const failingFetcher: CoreFetcher = {
-      async fetch() {
-        return new Response("unavailable", { status: 503 });
-      },
-    };
-    const zero = await Effect.runPromise(
-      report_usage({ fetcher: failingFetcher }, { account_id: "acct_01TEST", delta_bytes: 0 }),
-    );
-    expect(zero).toBeNull();
-
-    const failed = await Effect.runPromise(
-      report_usage({ fetcher: failingFetcher }, { account_id: "acct_01TEST", delta_bytes: 1024 }),
-    );
-    expect(failed).toBeNull();
+  it("separates usage Core failed to record from usage whose outcome is unknown", async () => {
+    const answer = (fetch: CoreFetcher["fetch"]) =>
+      Effect.runPromise(report_usage({ fetcher: { fetch } }, { account_id: "acct_01TEST", delta_bytes: 1024 }));
+    expect(await answer(async () => new Response("unavailable", { status: 503 }))).toEqual(UsageOutcome.Unrecorded());
+    expect(await answer(async () => new Response("gone", { status: 403 }))).toEqual(UsageOutcome.Unknown());
+    expect(await answer(() => Promise.reject(new Error("connection lost")))).toEqual(UsageOutcome.Unknown());
   });
 });
 
@@ -476,5 +467,115 @@ describe("MachineRoom quota enforcement", () => {
     expect(forgeWs.closeCode).toBe(CLOSE_QUOTA);
     expect(forwardedBytes).toBe(QUOTA_LIMIT_BYTES);
     expect(coreBytesUsed).toBe(QUOTA_LIMIT_BYTES);
+  });
+
+  const MIB = 1024 * 1024;
+  const FRAME_BYTES = MAX_FRAME_BYTES;
+  const frame = to_array_buffer(
+    encode_binary_frame({ kind: FrameKind.Noise, channel_id: 1, payload: new Uint8Array(FRAME_BYTES - 4) }),
+  );
+
+  const open_room = async (core: {
+    readonly limit_bytes: number;
+    readonly allowance?: { readonly kind: "limited"; readonly bytes: number } | { readonly kind: "unlimited" };
+    refusing?: boolean;
+  }) => {
+    const forge_peer = make_peer("forge", "rtk_forge_open_room_123");
+    const client_peer = make_peer("client", "rtk_client_open_room_123");
+    const reports: number[] = [];
+    const used = () => reports.reduce((sum, bytes) => sum + bytes, 0);
+    const env: RelayWorkerEnv = {
+      MACHINE_ROOM: {} as DurableObjectNamespace,
+      CORE: {
+        async fetch(input, init) {
+          const { pathname } = new URL(String(input));
+          const body = JSON.parse(String(init?.body)) as { ticket?: string; deltaBytes?: number };
+          if (pathname === "/internal/relay/usage") {
+            if (core.refusing) return new Response("unavailable", { status: 503 });
+            reports.push(body.deltaBytes!);
+            return Response.json({ bytes_remaining: Math.max(0, core.limit_bytes - used()), allowance: core.allowance });
+          }
+          const peer = body.ticket === forge_peer.ticket ? forge_peer : client_peer;
+          return Response.json({
+            account_id: ACCOUNT_ID,
+            machine_id: MACHINE_ID,
+            role: peer.role,
+            cnf_pub_x: peer.pubX,
+            quota_remaining_bytes: Math.max(0, core.limit_bytes - used()),
+            allowance: core.allowance,
+          });
+        },
+      },
+    };
+    const state = new FakeDurableObjectState();
+    const wake = () => new MachineRoom(state as unknown as DurableObjectState, env);
+    const first = wake();
+    const forge = await connect_and_authenticate(first, state, ACCOUNT_ID, MACHINE_ID, forge_peer);
+    const client = await connect_and_authenticate(first, state, ACCOUNT_ID, MACHINE_ID, client_peer);
+    const send = async (room: MachineRoom, bytes: number) => {
+      for (let sent = 0; sent < bytes && !client.closed; sent += FRAME_BYTES) {
+        await room.webSocketMessage(client as unknown as WebSocket, frame);
+      }
+      await state.flushWaitUntil();
+    };
+    const forwarded = () => forge.sentBinary.reduce((sum, sent) => sum + sent.byteLength, 0);
+    return { first, wake, forge, client, send, forwarded, used, state };
+  };
+
+  it("counts short bursts between hibernations against the limit and reports every byte", async () => {
+    const room = await open_room({ limit_bytes: 15 * MIB });
+    for (let burst = 0; burst < 6 && !room.client.closed; burst++) {
+      await room.send(room.wake(), 4 * MIB);
+    }
+    expect(room.client.closeCode).toBe(CLOSE_QUOTA);
+    expect(room.forwarded()).toBe(15 * MIB);
+    expect(room.used()).toBe(15 * MIB);
+  });
+
+  it("reports the unreported remainder when the last socket closes after a hibernation", async () => {
+    const room = await open_room({ limit_bytes: 15 * MIB });
+    await room.send(room.first, 3 * MIB);
+    expect(room.used()).toBe(0);
+    room.client.close(1000);
+    await room.wake().webSocketClose(room.client as unknown as WebSocket, 1000, "");
+    await room.state.flushWaitUntil();
+    expect(room.used()).toBe(3 * MIB);
+  });
+
+  it("reports usage again once Core recovers, without counting it twice", async () => {
+    const core = { limit_bytes: 50 * MIB, refusing: true };
+    const room = await open_room(core);
+    await room.send(room.first, 12 * MIB);
+    expect(room.used()).toBe(0);
+    core.refusing = false;
+    await room.send(room.first, 8 * MIB);
+    expect(room.used()).toBe(20 * MIB);
+    await room.send(room.wake(), 40 * MIB);
+    expect(room.client.closeCode).toBe(CLOSE_QUOTA);
+    expect(room.forwarded()).toBe(50 * MIB);
+    expect(room.used()).toBe(50 * MIB);
+  });
+
+  it("never cuts off an unlimited account but still reports what it transfers", async () => {
+    const room = await open_room({ limit_bytes: 0, allowance: { kind: "unlimited" } });
+    await room.send(room.first, 24 * MIB);
+    await room.send(room.wake(), 16 * MIB);
+    expect(room.client.closed).toBe(false);
+    expect(room.forge.closed).toBe(false);
+    expect(room.forwarded()).toBe(40 * MIB);
+    expect(room.used()).toBeGreaterThanOrEqual(30 * MIB);
+    const ready = JSON.parse(room.client.sentText.at(-1)!) as { quota_remaining_bytes: number };
+    expect(Number.isSafeInteger(ready.quota_remaining_bytes)).toBe(true);
+    expect(ready.quota_remaining_bytes).toBeGreaterThan(0);
+  });
+
+  it("starts enforcing the limit on an open connection once Core reports the account lost its unlimited plan", async () => {
+    const core: Parameters<typeof open_room>[0] = { limit_bytes: 15 * MIB, allowance: { kind: "unlimited" } };
+    const room = await open_room(core);
+    await room.send(room.first, 6 * MIB);
+    Object.assign(core, { allowance: { kind: "limited", bytes: 15 * MIB } });
+    await room.send(room.first, 40 * MIB);
+    expect(room.client.closeCode).toBe(CLOSE_QUOTA);
+    expect(room.forwarded()).toBe(15 * MIB);
   });
 });

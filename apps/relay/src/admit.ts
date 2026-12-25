@@ -15,21 +15,46 @@ export class CoreCallError extends Data.TaggedError("CoreCallError")<{
   readonly reason: string;
 }> {}
 
+export type Quota = Data.TaggedEnum<{
+  Limited: { readonly remaining: number };
+  Unlimited: {};
+}>;
+export const Quota = Data.taggedEnum<Quota>();
+
+export type UsageOutcome = Data.TaggedEnum<{
+  Recorded: { readonly quota: Quota };
+  Unrecorded: {};
+  Unknown: {};
+}>;
+export const UsageOutcome = Data.taggedEnum<UsageOutcome>();
+
+const Allowance = Schema.Union(
+  Schema.Struct({ kind: Schema.Literal("limited") }),
+  Schema.Struct({ kind: Schema.Literal("unlimited") }),
+);
+
+const quota_from = (allowance: typeof Allowance.Type | undefined, remaining: number): Quota =>
+  allowance?.kind === "unlimited" ? Quota.Unlimited() : Quota.Limited({ remaining: Math.max(0, remaining) });
+
 const AdmitRespSchema = Schema.Struct({
   account_id: Schema.String,
   machine_id: Schema.String,
   role: Schema.Literal("client", "forge"),
   cnf_pub_x: Schema.String,
   quota_remaining_bytes: Schema.Number,
+  allowance: Schema.optional(Allowance),
 });
 
-export type AdmittedTicket = typeof AdmitRespSchema.Type;
+export interface AdmittedTicket {
+  readonly role: "client" | "forge";
+  readonly cnf_pub_x: string;
+  readonly quota: Quota;
+}
 
 const UsageRespSchema = Schema.Struct({
   bytes_remaining: Schema.Number,
+  allowance: Schema.optional(Allowance),
 });
-
-export type UsageQuotaUpdate = typeof UsageRespSchema.Type;
 
 const post_core = (cfg: CoreClientConfig, path: string, body: unknown) =>
   Effect.tryPromise({
@@ -67,29 +92,35 @@ export const admit_ticket = (
       catch: () => new CoreCallError({ status: 502, reason: "invalid admit response" }),
     });
     return yield* Schema.decodeUnknown(AdmitRespSchema)(json).pipe(
-      Effect.mapError(() => new CoreCallError({ status: 502, reason: "admit schema mismatch" })),
+      Effect.mapBoth({
+        onFailure: () => new CoreCallError({ status: 502, reason: "admit schema mismatch" }),
+        onSuccess: ({ role, cnf_pub_x, allowance, quota_remaining_bytes }): AdmittedTicket => ({
+          role,
+          cnf_pub_x,
+          quota: quota_from(allowance, quota_remaining_bytes),
+        }),
+      }),
     );
   });
 
 export const report_usage = (
   cfg: CoreClientConfig,
   input: { readonly account_id: string; readonly delta_bytes: number },
-): Effect.Effect<UsageQuotaUpdate | null> => {
-  if (input.delta_bytes <= 0) return Effect.succeed(null);
-  return Effect.gen(function* () {
+): Effect.Effect<UsageOutcome> =>
+  Effect.gen(function* () {
     const res = yield* post_core(cfg, "/internal/relay/usage", {
       accountId: input.account_id,
       deltaBytes: input.delta_bytes,
     });
     if (!res.ok) {
-      return yield* Effect.fail(new CoreCallError({ status: res.status, reason: "usage report rejected" }));
+      yield* Effect.logWarning("Core did not record relay usage", res.status);
+      return res.status >= 500 ? UsageOutcome.Unrecorded() : UsageOutcome.Unknown();
     }
-    const json = yield* Effect.tryPromise({
-      try: () => res.json() as Promise<unknown>,
-      catch: () => new CoreCallError({ status: 502, reason: "invalid usage response" }),
-    });
-    return yield* Schema.decodeUnknown(UsageRespSchema)(json).pipe(
-      Effect.mapError(() => new CoreCallError({ status: 502, reason: "usage schema mismatch" })),
-    );
-  }).pipe(Effect.catchAll(() => Effect.succeed(null)));
-};
+    const json = yield* Effect.tryPromise(() => res.json() as Promise<unknown>);
+    const update = yield* Schema.decodeUnknown(UsageRespSchema)(json);
+    return UsageOutcome.Recorded({ quota: quota_from(update.allowance, update.bytes_remaining) });
+  }).pipe(
+    Effect.catchAll((error) =>
+      Effect.as(Effect.logWarning("Could not confirm relay usage with Core", error._tag), UsageOutcome.Unknown()),
+    ),
+  );

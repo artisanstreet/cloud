@@ -20,7 +20,23 @@ export const PasskeyRequestId = prefixed_id("pkreq");
 export const BundleId = prefixed_id("bundle");
 export const EventId = prefixed_id("evt");
 
-export const PlanTier = Schema.Literals(["free", "go", "pro", "ultra"]);
+export const LegacyPlanTier = Schema.Literals(["free", "go", "pro", "ultra"]);
+
+export const PlanExtension = Schema.Literal("adr");
+
+export const Subscription = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("free") }),
+  Schema.Struct({ kind: Schema.Literal("plus"), extensions: Schema.NonEmptyArray(PlanExtension) }),
+  Schema.Struct({ kind: Schema.Literal("infinite") }),
+  Schema.Struct({ kind: Schema.Literal("staff") }),
+]);
+
+export const Allowance = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("limited"), bytes: Schema.Number }),
+  Schema.Struct({ kind: Schema.Literal("unlimited") }),
+]);
+
+export const Capabilities = Schema.Struct({ remote_desktop: Schema.Boolean });
 
 export const Rfc3339 = Schema.String.check(
   Schema.makeFilter((input: string) => !Number.isNaN(Date.parse(input)) || "expected RFC 3339 timestamp"),
@@ -168,7 +184,8 @@ export const SignedInAccount = Schema.Struct({
   email: Email,
   display_name: Schema.String,
   avatar_url: Schema.NullOr(Schema.String),
-  plan: PlanTier,
+  plan: LegacyPlanTier,
+  subscription: Subscription,
 });
 
 export const SignedInAccountsResp = Schema.Struct({ accounts: Schema.Array(SignedInAccount) });
@@ -197,7 +214,8 @@ export const MeResp = Schema.Struct({
   email: Email,
   display_name: Schema.String,
   avatar_url: Schema.NullOr(Schema.String),
-  plan: PlanTier,
+  plan: LegacyPlanTier,
+  subscription: Subscription,
   totp_enrolled: Schema.Boolean,
   machines: Schema.Array(MeMachine),
   latest_config_version: Schema.NullOr(Schema.Number),
@@ -280,7 +298,9 @@ export const MachineInfo = Schema.Struct({
 export const MachineListResp = Schema.Struct({ machines: Schema.Array(MachineInfo) });
 
 export const RelayQuotaResp = Schema.Struct({
-  plan: PlanTier,
+  plan: LegacyPlanTier,
+  subscription: Subscription,
+  allowance: Allowance,
   period: Schema.String.check(Schema.isPattern(/^\d{4}-\d{2}$/)),
   bytes_used: Schema.Number,
   bytes_limit: Schema.Number,
@@ -305,7 +325,11 @@ export const RelayPeerReq = Schema.Struct({
   directTicketHash: Schema.optional(Sha256Hex),
 });
 
-export const RelayPeerResp = Schema.Struct({ account_id: AccountId });
+export const RelayPeerResp = Schema.Struct({
+  account_id: AccountId,
+  plus: Schema.Boolean,
+  capabilities: Capabilities,
+});
 
 export const RelayAdmitReq = Schema.Struct({
   ticket: bounded(10, 256),
@@ -319,6 +343,7 @@ export const RelayAdmitResp = Schema.Struct({
   role: Schema.Literals(["client", "forge"]),
   cnf_pub_x: Base64url32,
   quota_remaining_bytes: Schema.Number,
+  allowance: Allowance,
 });
 
 export const RelayUsageReq = Schema.Struct({
@@ -654,7 +679,11 @@ export const VersionResp = Schema.Struct({
 
 export type AccountId = typeof AccountId.Type;
 export type MachineId = typeof MachineId.Type;
-export type PlanTier = typeof PlanTier.Type;
+export type LegacyPlanTier = typeof LegacyPlanTier.Type;
+export type PlanExtension = typeof PlanExtension.Type;
+export type Subscription = typeof Subscription.Type;
+export type Allowance = typeof Allowance.Type;
+export type Capabilities = typeof Capabilities.Type;
 export type JwkOkp = typeof JwkOkp.Type;
 export type LoginStatus = typeof LoginStatus.Type;
 export type MagicRequestResp = typeof MagicRequestResp.Type;
