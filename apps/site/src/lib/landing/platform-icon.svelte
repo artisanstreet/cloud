@@ -14,7 +14,7 @@
 {:else if icon === "apple"}
   <span class="apple" aria-hidden="true"></span>
 {:else}
-  <span class="download" aria-hidden="true"></span>
+  <span class="browser" aria-hidden="true"></span>
 {/if}
 
 <style>
@@ -30,7 +30,7 @@
     mask: url("../assets/apple.svg") center / contain no-repeat;
   }
 
-  .download {
-    mask: url("../assets/tabler/download.svg") center / contain no-repeat;
+  .browser {
+    mask: url("../assets/tabler/world.svg") center / contain no-repeat;
   }
 </style>

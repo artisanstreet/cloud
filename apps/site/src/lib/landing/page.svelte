@@ -7,7 +7,6 @@
   import Showcase from "./showcase.svelte";
   import type { Snippet } from "svelte";
   import type { LandingData } from "./data.ts";
-  import { all_downloads } from "./download.ts";
   import { remember_theme } from "./theme.ts";
 
   let { data, children }: { data: LandingData; children?: Snippet } = $props();
@@ -32,16 +31,11 @@
     <div class="intro">
       <h1>Introducing<br />Artisan Editor</h1>
       <p>Our first flagship release makes it fast and easy to build with coding agents. Now available for beta testing.</p>
-      <div class="get">
-        <a class="download" href={data.download.href} title={data.download.title}>
-          <PlatformIcon icon={data.download.icon} />
-          {data.download.label}
-          <Outline radius={6.4} />
-        </a>
-        {#if data.download.href !== all_downloads}
-          <a class="more" href={all_downloads}>All downloads</a>
-        {/if}
-      </div>
+      <a class="download" href={data.download.href} title={data.download.title}>
+        <PlatformIcon icon={data.download.icon} />
+        {data.download.label}
+        <Outline radius={6.4} />
+      </a>
       {@render children?.()}
     </div>
     <div class="showcase">
@@ -140,6 +134,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.625rem;
+    margin-top: 1.5rem;
     padding: 0.625rem 1rem;
     min-height: 42px;
     position: relative;
@@ -151,24 +146,6 @@
     font-weight: 500;
     text-decoration: none;
   }
-
-  .get {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem 1rem;
-    margin-top: 1.5rem;
-  }
-
-  .more {
-    color: var(--secondary);
-    font-size: 0.875rem;
-    font-weight: 500;
-    text-decoration: none;
-  }
-
-  .more:hover {color: var(--link);}
-  .more:focus-visible {outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px;}
 
   .download:hover {box-shadow: var(--cast-lift);}
   .download:active {box-shadow: var(--cast-press);}
@@ -194,6 +171,6 @@
     main {margin-top: 12px; gap: 16px;}
     .intro {display: block; height: auto;}
     h1 {font-size: 1.75rem;}
-    p, .get {margin-top: 10px;}
+    p, .download {margin-top: 10px;}
   }
 </style>
