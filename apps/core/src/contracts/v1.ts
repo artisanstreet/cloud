@@ -248,6 +248,11 @@ export const MachineEndpointsReq = Schema.Struct({
 });
 export const MachineEndpointsResp = Schema.Struct({ endpoints_at: Rfc3339 });
 
+export const MachineRenameReq = Schema.Struct({
+  label: Schema.String.pipe(Schema.minLength(1), Schema.maxLength(120)),
+});
+export const MachineRenameResp = Schema.Struct({ label: Schema.String });
+
 export const MachineInfo = Schema.Struct({
   id: MachineId,
   public_key: JwkOkp,

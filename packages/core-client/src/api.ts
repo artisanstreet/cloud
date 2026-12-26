@@ -210,6 +210,8 @@ const make = (base: string, active_account: Effect.Effect<Option.Option<string>>
       claim_enrollment: (code: string) =>
         post("/v1/machines/enrollments/claim", C.EnrollmentClaimReq, { code }, C.EnrollmentClaimResp, malformed),
       machines: get(HttpClientRequest.get("/v1/machines"), C.MachineListResp),
+      rename_machine: (machine_id: string, label: string) =>
+        post(path_of("/v1/machines", machine_id, "/rename"), C.MachineRenameReq, { label }, C.MachineRenameResp, malformed),
       revoke_machine: (machine_id: string) => post_empty(path_of("/v1/machines", machine_id, "/revoke"), C.Revoked),
       relay_quota: get(HttpClientRequest.get("/v1/relay/quota"), C.RelayQuotaResp),
       issue_relay_ticket: (request: { readonly machineId?: string; readonly cnfPubX?: string }) =>

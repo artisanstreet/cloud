@@ -95,6 +95,7 @@ export const R = {
   machine_list: reg({ method: "GET", path: "/v1/machines", summary: "List account machines", tags: ["machines"], auth: "either", response_schema: C.MachineListResp }),
   machine_endpoints: reg({ method: "POST", path: "/v1/machines/self/endpoints", summary: "Publish the addresses this machine is directly reachable on", tags: ["machines"], auth: "machine", request_schema: C.MachineEndpointsReq, response_schema: C.MachineEndpointsResp }),
   machine_leave: reg({ method: "POST", path: "/v1/machines/self/revoke", summary: "Take the calling machine off its account", tags: ["machines"], auth: "machine", response_schema: Schema.Struct({ revoked: Schema.Boolean }) }),
+  machine_rename: reg({ method: "POST", path: "/v1/machines/:id/rename", summary: "Rename machine", tags: ["machines"], auth: "session", request_schema: C.MachineRenameReq, response_schema: C.MachineRenameResp }),
   machine_revoke: reg({ method: "POST", path: "/v1/machines/:id/revoke", summary: "Revoke machine", tags: ["machines"], auth: "session", response_schema: Schema.Struct({ revoked: Schema.Boolean }) }),
   relay_ticket: reg({ method: "POST", path: "/v1/relay/ticket", summary: "Issue opaque one-time relay admission ticket", tags: ["relay"], auth: "either", request_schema: C.RelayTicketReq, response_schema: C.RelayTicketResp }),
   relay_peer: reg({ method: "POST", path: "/v1/relay/peer", summary: "Confirm a relay client's channel key for the calling machine", tags: ["relay"], auth: "machine", request_schema: C.RelayPeerReq, response_schema: C.RelayPeerResp }),

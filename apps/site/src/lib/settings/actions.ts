@@ -106,6 +106,12 @@ export const revoke_session = (session_id: string) =>
     yield* api.revoke_session(session_id);
   });
 
+export const rename_computer = (machine_id: string, name: string) =>
+  Effect.gen(function* () {
+    const api = yield* CoreApi;
+    yield* api.rename_machine(machine_id, name.trim());
+  });
+
 export const remove_computer = (machine_id: string) =>
   Effect.gen(function* () {
     const api = yield* CoreApi;

@@ -254,6 +254,8 @@ to the exact account/key. Codes are single-use, short TTL, rate-limited.
    Without this private-key signature over the exact account, no machine is
    created — guessing the code is insufficient.
 - Later: `GET /v1/machines` (session) lists the account's machines;
+  `POST /v1/machines/{id}/rename` (session, account scope) with
+  `{ "label": "…" }` renames, trimmed to 1–120 characters → `{ "label": "…" }`;
   `POST /v1/machines/{id}/revoke` (session, account scope) revokes;
   machines auth thereafter with §3 or §4 (`machine:sync`).
 
