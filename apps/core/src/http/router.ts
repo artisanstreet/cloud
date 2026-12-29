@@ -18,6 +18,7 @@ import { router as credentials_router } from "../products/editor/handlers/creden
 import { router as settings_router } from "../products/editor/handlers/settings.ts";
 import { router as config_router } from "../products/editor/handlers/config.ts";
 import { router as telemetry_router } from "../handlers/telemetry.ts";
+import { router as connections_router } from "../products/editor/handlers/connections.ts";
 import { router as account_router } from "../handlers/account.ts";
 
 export const base_router = HttpRouter.empty.pipe(
@@ -34,6 +35,7 @@ export const base_router = HttpRouter.empty.pipe(
   HttpRouter.concat(config_router),
   HttpRouter.concat(credentials_router),
   HttpRouter.concat(settings_router),
+  HttpRouter.concat(connections_router),
   HttpRouter.concat(account_router),
   HttpRouter.concat(sign_in_router),
   HttpRouter.concat(passkeys_router),

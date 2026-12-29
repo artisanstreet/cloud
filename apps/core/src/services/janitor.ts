@@ -2,6 +2,10 @@ import prune_signups from "../db/queries/signup/prune.sql";
 import prune_phone from "../db/queries/phone/prune.sql";
 import prune_links from "../db/queries/passwords/prune-links.sql";
 import prune_exchanges from "../db/queries/passwords/prune.sql";
+import prune_connection_clients from "../db/queries/connections/prune-clients.sql";
+import prune_connection_codes from "../db/queries/connections/prune-codes.sql";
+import prune_connection_tokens from "../db/queries/connections/prune-tokens.sql";
+import prune_connections from "../db/queries/connections/prune-connections.sql";
 import { Effect } from "effect";
 import { DbTag, db_run } from "./deps.ts";
 import { purge_due_accounts } from "./deletion.ts";
@@ -35,6 +39,11 @@ export const janitor = (now_ms: number) =>
     yield* db_run(() => prune_phone.run(db, { before: now }));
     yield* db_run(() => prune_links.run(db, { before: now }));
     yield* db_run(() => prune_exchanges.run(db, { before: now }));
+    yield* db_run(() => prune_connection_codes.run(db, { before: now }));
+    yield* db_run(() => prune_connection_tokens.run(db, { before: now }));
+    yield* db_run(() => prune_connections.run(db, {}));
+    const month_ago = new Date(now_ms - 30 * 24 * 60 * 60 * 1000).toISOString();
+    yield* db_run(() => prune_connection_clients.run(db, { before: month_ago }));
     const { purged } = yield* purge_due_accounts(now);
     return {
       expired_logins: logins.length,

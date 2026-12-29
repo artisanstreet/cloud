@@ -11,6 +11,7 @@ export const LoginRequestId = Schema.String.pipe(Schema.pattern(id_pattern("logr
 export const OauthFlowId = Schema.String.pipe(Schema.pattern(id_pattern("oflow")));
 export const PasskeyId = Schema.String.pipe(Schema.pattern(id_pattern("pky")));
 export const PasskeyRequestId = Schema.String.pipe(Schema.pattern(id_pattern("pkreq")));
+export const ConnectionId = Schema.String.pipe(Schema.pattern(id_pattern("conn")));
 export const BundleId = Schema.String.pipe(Schema.pattern(id_pattern("bundle")));
 export const EventId = Schema.String.pipe(Schema.pattern(id_pattern("evt")));
 

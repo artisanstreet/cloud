@@ -34,7 +34,8 @@ Do not edit `../editor` or `../relay`. Do not undo user changes elsewhere.
   (SHA-256, random), `@noble/ciphers` (AES-GCM), `@scure/base` (base64url),
   `@oslojs/otp` (TOTP), `@simplewebauthn/server` (passkeys). No homemade crypto, no fake
   OAuth, no invented provider APIs (API-key vault + opaque engine
-  artifacts from the harness's own local login). The only OAuth Core runs
-  is Google/GitHub account sign-in, linked to AST accounts as sign-in
-  methods.
+  artifacts from the harness's own local login). Core is an OAuth client
+  for Google/GitHub account sign-in, linked to AST accounts as sign-in
+  methods, and an OAuth server only for apps that connect to the Editor's
+  MCP address.
 - Tests must be behavioral (HTTP + real PGlite DB), not mirrors of constants.
