@@ -19,31 +19,31 @@ export interface Scene {
 export const scenes: readonly Scene[] = [
   {
     id: "heatmap",
-    alt: "Artisan Editor on macOS showing an agent's reply with commit statistics and a weekday by hour heatmap",
+    alt: "Artisan Editor on macOS showing an agent's reply after speeding up a search, with before and after figures and a heatmap of response times per device",
     dark: heatmap_dark,
     light: heatmap_light,
   },
   {
     id: "models",
-    alt: "Artisan Editor on macOS with the model picker open, listing Claude Code and Codex models with reasoning, context, speed and permission choices",
+    alt: "Artisan Editor on macOS with the model picker open, listing Claude Code and ChatGPT models next to the reasoning, context and permission choices for Opus 5.6",
     dark: models_dark,
     light: models_light,
   },
   {
     id: "delegation",
-    alt: "Artisan Editor on macOS showing a Claude Code thread that delegated a review to an Antigravity agent and compared their findings",
+    alt: "Artisan Editor on macOS showing a Claude Code thread that sent two other agents to review a release and summed up their findings in a table",
     dark: delegation_dark,
     light: delegation_light,
   },
   {
     id: "machines",
-    alt: "Artisan Editor on macOS choosing which paired computer a new thread runs on",
+    alt: "Artisan Editor on macOS choosing which Mac, Linux or Windows computer a new thread runs on",
     dark: machines_dark,
     light: machines_light,
   },
   {
     id: "computers",
-    alt: "Artisan Editor on macOS listing paired computers and how each one is connected",
+    alt: "Artisan Editor on macOS showing six connected computers, each with buttons for a new thread and remote desktop",
     dark: computers_dark,
     light: computers_light,
   },
