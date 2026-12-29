@@ -1,4 +1,4 @@
-import { Effect, Equal, Match } from "effect";
+import { Data, Deferred, Effect, Equal, Match, Schema } from "effect";
 import { admit_ticket, Quota, report_usage, UsageOutcome, type CoreClientConfig, type CoreFetcher } from "./admit.ts";
 import { pop_message, random_nonce, verify_ed25519 } from "./crypto.ts";
 import {
@@ -14,6 +14,10 @@ import {
   HANDSHAKE_TIMEOUT_MS,
   MAX_CLIENTS,
   MAX_PENDING_HANDSHAKES,
+  MAX_PENDING_MCP,
+  MCP_ANSWER_TIMEOUT_MS,
+  McpCall,
+  type McpReplyMessage,
   USAGE_FLUSH_BYTES,
   validate_binary_header,
 } from "./protocol.ts";
@@ -25,6 +29,36 @@ export interface RelayWorkerEnv {
   readonly RELAY_INTERNAL_TOKEN?: string;
   readonly RELAY_BROWSER_ORIGINS?: string;
 }
+
+type McpOutcome = Data.TaggedEnum<{
+  Answered: { readonly reply: unknown };
+  Offline: {};
+  Outdated: {};
+  Busy: {};
+  OverQuota: {};
+  Disconnected: {};
+  TimedOut: {};
+}>;
+const McpOutcome = Data.taggedEnum<McpOutcome>();
+
+interface PendingMcp {
+  readonly forge_id: string;
+  readonly answer: Deferred.Deferred<McpOutcome>;
+}
+
+const refused = (status: number, error: string) => Response.json({ error }, { status });
+
+const mcp_response = McpOutcome.$match({
+  Answered: ({ reply }) => Response.json({ reply }),
+  Offline: () => refused(503, "forge offline"),
+  Outdated: () => refused(501, "forge does not serve connected apps"),
+  Busy: () => refused(502, "too many calls waiting"),
+  OverQuota: () => refused(429, "quota exceeded"),
+  Disconnected: () => refused(502, "forge disconnected"),
+  TimedOut: () => refused(504, "forge did not answer"),
+});
+
+const text_bytes = (text: string) => new TextEncoder().encode(text).byteLength;
 
 type Channels = number | Uint8Array;
 
@@ -75,6 +109,7 @@ interface SocketAttachment {
   readonly machine_id: string;
   readonly phase: "hello" | "challenge" | "ready";
   readonly role?: "client" | "forge";
+  readonly mcp?: boolean;
   readonly cnf_pub_x?: string;
   readonly nonce?: string;
   readonly quota?: Quota;
@@ -141,6 +176,7 @@ export class MachineRoom implements DurableObject {
   private flush_seq = 0;
   private applied_flush_seq = 0;
   private readonly channel_owners = new Map<number, string>();
+  private readonly pending_mcp = new Map<string, PendingMcp>();
   private readonly cleaned = new WeakSet<WebSocket>();
   private readonly sockets_by_id = new Map<string, WebSocket>();
   private readonly attachments = new WeakMap<WebSocket, SocketAttachment>();
@@ -169,6 +205,9 @@ export class MachineRoom implements DurableObject {
     }
     if (request.method === "GET" && url.pathname === "/internal/presence") {
       return Response.json(this.presence_snapshot());
+    }
+    if (request.method === "POST" && url.pathname === "/internal/mcp") {
+      return Effect.runPromise(this.call_mcp(request).pipe(Effect.map(mcp_response)));
     }
     if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") {
       return Response.json({ error: "upgrade required" }, { status: 426 });
@@ -284,6 +323,10 @@ export class MachineRoom implements DurableObject {
       return;
     }
     const msg = parsed.right;
+    if ("reply" in msg) {
+      this.settle_mcp(ws, att, msg, text_bytes(text));
+      return;
+    }
     if ("ticket" in msg) {
       if (att.phase !== "hello") {
         this.drop_socket(ws, CLOSE_POLICY, "unexpected-hello");
@@ -322,6 +365,7 @@ export class MachineRoom implements DurableObject {
         ...att,
         phase: "challenge",
         role: admitted.right.role,
+        mcp: msg.mcp === true,
         cnf_pub_x: admitted.right.cnf_pub_x,
         quota,
         nonce,
@@ -367,6 +411,7 @@ export class MachineRoom implements DurableObject {
       machine_id: att.machine_id,
       phase: "ready",
       role: att.role,
+      mcp: att.mcp === true,
       cnf_pub_x: att.cnf_pub_x,
       quota,
     };
@@ -382,6 +427,52 @@ export class MachineRoom implements DurableObject {
     });
     if (att.role === "forge") {
       this.broadcast_presence(true);
+    }
+  }
+
+  private call_mcp(request: Request): Effect.Effect<McpOutcome> {
+    return Effect.gen(this, function* () {
+      const call = yield* Effect.tryPromise(() => request.json() as Promise<unknown>).pipe(
+        Effect.flatMap(Schema.decodeUnknown(McpCall)),
+        Effect.orDie,
+      );
+      const forge = this.find_forge();
+      const att = forge === null ? null : this.get_attachment(forge.socket);
+      if (forge === null || att === null) return McpOutcome.Offline();
+      if (att.mcp !== true) return McpOutcome.Outdated();
+      if (this.pending_mcp.size >= MAX_PENDING_MCP) return McpOutcome.Busy();
+      const id = crypto.randomUUID();
+      const frame = JSON.stringify({ v: 1, t: "mcp", id, connection: call.connection, message: call.message });
+      if (!this.record_bytes(forge.socket, att, text_bytes(frame))) return McpOutcome.OverQuota();
+      const answer = yield* Deferred.make<McpOutcome>();
+      this.pending_mcp.set(id, { forge_id: forge.id, answer });
+      this.forward(forge.socket, frame);
+      return yield* Deferred.await(answer).pipe(
+        Effect.timeoutTo({
+          duration: MCP_ANSWER_TIMEOUT_MS,
+          onSuccess: (outcome) => outcome,
+          onTimeout: () => McpOutcome.TimedOut(),
+        }),
+        Effect.ensuring(Effect.sync(() => this.pending_mcp.delete(id))),
+      );
+    });
+  }
+
+  private settle_mcp(ws: WebSocket, att: SocketAttachment, msg: McpReplyMessage, bytes: number): void {
+    if (att.phase !== "ready" || att.role !== "forge") {
+      this.drop_socket(ws, CLOSE_POLICY, "unexpected-mcp-reply");
+      return;
+    }
+    const pending = this.pending_mcp.get(msg.id);
+    if (pending === undefined || pending.forge_id !== att.conn_id) return;
+    const outcome = this.record_bytes(ws, att, bytes) ? McpOutcome.Answered({ reply: msg.reply }) : McpOutcome.OverQuota();
+    Effect.runSync(Deferred.succeed(pending.answer, outcome));
+  }
+
+  private abandon_mcp(forge_id: string): void {
+    for (const pending of this.pending_mcp.values()) {
+      if (pending.forge_id !== forge_id) continue;
+      Effect.runSync(Deferred.succeed(pending.answer, McpOutcome.Disconnected()));
     }
   }
 
@@ -430,7 +521,7 @@ export class MachineRoom implements DurableObject {
     this.forward(target, raw);
   }
 
-  private forward(ws: WebSocket, frame: ArrayBuffer | Uint8Array): void {
+  private forward(ws: WebSocket, frame: ArrayBuffer | Uint8Array | string): void {
     Effect.runSync(
       Effect.try(() => ws.send(frame)).pipe(
         Effect.catchAll(() => Effect.sync(() => this.drop_socket(ws, 1011, "send-failed"))),
@@ -619,6 +710,7 @@ export class MachineRoom implements DurableObject {
       this.sockets_by_id.delete(att.conn_id);
     }
     if (this.forge_socket?.socket === ws) {
+      this.abandon_mcp(this.forge_socket.id);
       this.forge_socket = null;
     }
   }

@@ -7,6 +7,8 @@ export const USAGE_FLUSH_BYTES = 10 * 1024 * 1024;
 export const MAX_CLIENTS = 64;
 export const MAX_PENDING_HANDSHAKES = 16;
 export const HANDSHAKE_TIMEOUT_MS = 15_000;
+export const MCP_ANSWER_TIMEOUT_MS = 55_000;
+export const MAX_PENDING_MCP = 64;
 
 export const CLOSE_AUTH = 4401;
 export const CLOSE_FORBIDDEN = 4403;
@@ -116,6 +118,7 @@ export const encode_binary_frame = (frame: BinaryFrame): Uint8Array => {
 export const HelloMessage = Schema.Struct({
   v: Schema.Literal(1),
   ticket: Schema.String.pipe(Schema.minLength(10), Schema.maxLength(256)),
+  mcp: Schema.optional(Schema.Boolean),
 });
 
 export const AuthenticateMessage = Schema.Struct({
@@ -124,8 +127,21 @@ export const AuthenticateMessage = Schema.Struct({
   sig: Schema.String.pipe(Schema.minLength(64), Schema.maxLength(128)),
 });
 
-export const ControlMessage = Schema.Union(HelloMessage, AuthenticateMessage);
+export const McpReplyMessage = Schema.Struct({
+  v: Schema.Literal(1),
+  t: Schema.Literal("mcp_reply"),
+  id: Schema.String.pipe(Schema.minLength(1), Schema.maxLength(64)),
+  reply: Schema.Unknown,
+});
+export type McpReplyMessage = typeof McpReplyMessage.Type;
+
+export const ControlMessage = Schema.Union(HelloMessage, AuthenticateMessage, McpReplyMessage);
 export type ControlMessage = typeof ControlMessage.Type;
+
+export const McpCall = Schema.Struct({
+  connection: Schema.String.pipe(Schema.minLength(1), Schema.maxLength(64)),
+  message: Schema.Unknown,
+});
 
 export const decode_control_message = (text: string) =>
   Effect.try({
