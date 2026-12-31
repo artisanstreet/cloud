@@ -458,3 +458,10 @@ create table connection_tokens (
 create index connection_tokens_connection on connection_tokens (connection_id);
 
 create index connection_tokens_expiry on connection_tokens (expires_at);
+
+create table if not exists editor_push_subscriptions (
+  session_id text primary key references sessions (id) on delete cascade,
+  destination_hash text not null unique,
+  subscription bytea not null,
+  updated_at timestamptz not null default now()
+);
