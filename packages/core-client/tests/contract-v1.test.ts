@@ -68,6 +68,7 @@ describe("contract v1", () => {
         {
           id: `mch_${ulid}`,
           public_key: { kty: "OKP", crv: "Ed25519", x: "A".repeat(43) },
+          ml_dsa_key: null,
           label: "Studio",
           created_at: "2026-10-29T12:00:00Z",
           revoked_at: null,

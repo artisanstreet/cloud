@@ -21,6 +21,7 @@
     "@effect/platform": "0.97.2",
     "@noble/ciphers": "2.4.0",
     "@noble/hashes": "2.4.0",
+    "@noble/post-quantum": "0.8.2",
     "@oslojs/otp": "1.1.0",
     "@reylosql/postgres": "0.5.0",
     "@scure/base": "2.4.0",

@@ -93,6 +93,14 @@ machine calls may use the grant JWT instead; §4.)
 - Signature: Ed25519 over UTF-8 canonical bytes with the private key whose
   public key the server holds for that id (enrollment pending key, or machine
   key). Base64url no-pad in the header.
+- Once a machine has registered an ML-DSA-65 key, every request also carries
+  `X-AST-ML-DSA-Signature: <base64url ML-DSA-65 signature>` over
+  `machine-request\n{canonical string}` with an empty context. A request
+  without it is refused with 401.
+- `POST /v1/machines/self/ml-dsa-key` registers that key:
+  `{ "mlDsaKey", "proof" }`, where `proof` signs
+  `machine-ml-dsa-key\n{machine_id}\n{ed25519 x}\n{mlDsaKey}`. The first key
+  is kept for the machine's lifetime; another key gets 409.
 - Server checks: id exists and not revoked/expired; `|now - timestamp| ≤ 300`s;
   atomic durable nonce dedup: `INSERT` into `machine_nonces(subject, nonce)`
   with a unique constraint; conflict → `401 machine_auth_failed` (replay).

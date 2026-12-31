@@ -298,6 +298,7 @@ export const MachineInfo = Schema.Struct({
   last_seen_at: Schema.NullOr(Rfc3339),
   endpoints: Schema.Array(MachineEndpoint),
   endpoints_at: Schema.NullOr(Rfc3339),
+  ml_dsa_key: Schema.NullOr(Schema.String),
 });
 
 export const MachineListResp = Schema.Struct({ machines: Schema.Array(MachineInfo) });
@@ -316,6 +317,7 @@ export const RelayQuotaResp = Schema.Struct({
 export const RelayTicketReq = Schema.Struct({
   machineId: Schema.optionalKey(MachineId),
   cnfPubX: Schema.optionalKey(Base64url32),
+  cnfMlDsaHash: Schema.optionalKey(Sha256Hex),
 });
 
 export const RelayTicketResp = Schema.Struct({
@@ -327,6 +329,7 @@ export const RelayTicketResp = Schema.Struct({
 
 export const RelayPeerReq = Schema.Struct({
   cnfPubX: Base64url32,
+  cnfMlDsaHash: Schema.optionalKey(Sha256Hex),
   directTicketHash: Schema.optional(Sha256Hex),
 });
 

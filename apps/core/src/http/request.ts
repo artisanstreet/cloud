@@ -220,6 +220,7 @@ const proof_for = (kind: "machine" | "enrollment") =>
     const timestamp = get_header(req, "x-ast-timestamp") ?? "";
     const nonce = get_header(req, "x-ast-nonce") ?? "";
     const auth = get_header(req, "authorization") ?? "";
+    const ml_dsa_signature = get_header(req, "x-ast-ml-dsa-signature");
     const m = /^AST-Machine\s+(.+)$/.exec(auth);
     const raw_body = yield* read_raw_body;
     const path_and_query = req.url;
@@ -228,6 +229,7 @@ const proof_for = (kind: "machine" | "enrollment") =>
       timestamp,
       nonce,
       signature: (m?.[1] ?? "").trim(),
+      ml_dsa_signature,
       method: req.method,
       path_and_query,
       raw_body });

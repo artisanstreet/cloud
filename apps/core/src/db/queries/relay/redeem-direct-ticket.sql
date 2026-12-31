@@ -4,6 +4,7 @@ where token_hash = :token_hash
   and machine_id = :machine_id
   and role = 'client'
   and cnf_pub_x = :cnf_pub_x
+  and cnf_ml_dsa_hash is not distinct from nullif(:cnf_ml_dsa_hash::text, '')
   and redeemed_at is null
   and expires_at > greatest(now(), :now)
   and exists (
