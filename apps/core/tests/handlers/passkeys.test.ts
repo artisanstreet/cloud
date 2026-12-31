@@ -287,6 +287,8 @@ describe("revoking passkeys", () => {
     expect(refusal(await post(rig, path, {}, account))).toEqual([409, "conflict"]);
     const backup = await added(rig, account);
     expect(await ok(post(rig, path, {}, account))).toEqual({ revoked: true });
+    expect(rig.mail.at(-1)).toMatchObject({ subject: "A sign-in method was removed" });
+    expect(rig.mail.at(-1)!.text).toContain("A passkey can no longer be used");
     expect(refusal(await post(rig, path, {}, account))).toEqual([404, "not_found"]);
     expect(await listed(rig, account)).toEqual([backup.passkey]);
     expect((await sign_in(rig, backup.authenticator)).status).toBe(200);

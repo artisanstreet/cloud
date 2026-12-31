@@ -9,6 +9,10 @@ export const OAUTH_FLOW_TTL_SECONDS = 10 * 60;
 export const DESKTOP_GRANT_TTL_SECONDS = 120;
 export const REMOTE_POLL_BUDGET = 1800;
 export const PASSKEY_REQUEST_TTL_SECONDS = 5 * 60;
+export const CONNECTION_CODE_TTL_SECONDS = 60;
+export const CONNECTION_ACCESS_TTL_SECONDS = 60 * 60;
+export const CONNECTION_REFRESH_TTL_SECONDS = 90 * 24 * 60 * 60;
+export const CONNECTION_REFRESH_GRACE_SECONDS = 60;
 export const RATE_WINDOW_SECONDS = 60 * 60;
 
 export function is_production(env: Record<string, string | undefined>): boolean {

@@ -65,6 +65,14 @@ const machine_leave_handler = Effect.gen(function* () {
   const data = yield* Machines.revoke_machine_by_id(principal.account_id, principal.machine_id);
   return encode_ok(R.machine_leave.response_schema, data);
 });
+const machine_rename_handler = Effect.gen(function* () {
+  const s = yield* session_for_mutation;
+  const params = yield* HttpRouter.RouteContext.pipe(Effect.map((ctx) => ctx.params));
+  const { json } = yield* read_json_body;
+  const input = yield* decode_request(C.MachineRenameReq, json);
+  const data = yield* Machines.rename_machine_by_id(s.account_id, params["id"] ?? "", input.label);
+  return encode_ok(C.MachineRenameResp, data);
+});
 const machine_revoke_handler = Effect.gen(function* () {
   const s = yield* session_for_mutation;
   const params = yield* HttpRouter.RouteContext.pipe(Effect.map((ctx) => ctx.params));
@@ -106,6 +114,10 @@ export const router = HttpRouter.empty.pipe(
   register_route(
     R.machine_leave,
       machine_leave_handler,
+  ),
+  register_route(
+    R.machine_rename,
+      machine_rename_handler,
   ),
   register_route(
     R.machine_revoke,

@@ -14,6 +14,7 @@ import { new_id } from "../ids.ts";
 import { AppConfigTag, DbTag, TxTag, db_run } from "./deps.ts";
 import { check_budget } from "./ratelimit.ts";
 import { record } from "./activity.ts";
+import { notify, SecurityNotice } from "./notices.ts";
 import { assert_second_factor, open_session, type SessionPrincipal } from "./auth.ts";
 import type { Requester } from "./sign-in.ts";
 import claim_passkey_user from "../db/queries/accounts/claim-passkey-user.sql";
@@ -290,5 +291,6 @@ export const revoke_passkey = (
       }),
     );
     yield* record(account_id, "passkey.revoked", { detail: { passkey_id: revoked.id, name: revoked.name }, ip });
+    yield* notify(account_id, SecurityNotice.SignInMethodRemoved({ method: "passkey" }));
     return { revoked: true };
   });

@@ -11,6 +11,7 @@ export const LoginRequestId = Schema.String.pipe(Schema.pattern(id_pattern("logr
 export const OauthFlowId = Schema.String.pipe(Schema.pattern(id_pattern("oflow")));
 export const PasskeyId = Schema.String.pipe(Schema.pattern(id_pattern("pky")));
 export const PasskeyRequestId = Schema.String.pipe(Schema.pattern(id_pattern("pkreq")));
+export const ConnectionId = Schema.String.pipe(Schema.pattern(id_pattern("conn")));
 export const BundleId = Schema.String.pipe(Schema.pattern(id_pattern("bundle")));
 export const EventId = Schema.String.pipe(Schema.pattern(id_pattern("evt")));
 
@@ -247,6 +248,11 @@ export const MachineEndpointsReq = Schema.Struct({
   endpoints: Schema.Array(MachineEndpoint).pipe(Schema.maxItems(MAX_MACHINE_ENDPOINTS)),
 });
 export const MachineEndpointsResp = Schema.Struct({ endpoints_at: Rfc3339 });
+
+export const MachineRenameReq = Schema.Struct({
+  label: Schema.String.pipe(Schema.minLength(1), Schema.maxLength(120)),
+});
+export const MachineRenameResp = Schema.Struct({ label: Schema.String });
 
 export const MachineInfo = Schema.Struct({
   id: MachineId,
@@ -630,6 +636,16 @@ export const PasskeyListResp = Schema.Struct({ passkeys: Schema.Array(Passkey) }
 export const SignInMethod = Schema.Struct({ kind: SignInKind, created_at: Rfc3339 });
 export const SignInMethodsResp = Schema.Struct({ email: Email, legacy_email: Schema.Boolean, methods: Schema.Array(SignInMethod) });
 export const SignInMethodRemoveReq = Schema.Struct({ totpCode: Schema.optional(Schema.String) });
+
+export const McpClientDocument = Schema.Struct({
+  client_id: Schema.String,
+  client_name: Schema.String,
+  client_uri: Schema.String,
+  redirect_uris: Schema.Array(Schema.String),
+  grant_types: Schema.Array(Schema.String),
+  response_types: Schema.Array(Schema.String),
+  token_endpoint_auth_method: Schema.Literal("none"),
+});
 
 export const VersionResp = Schema.Struct({
   api: Schema.String,

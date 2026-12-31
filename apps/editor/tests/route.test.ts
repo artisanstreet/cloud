@@ -40,3 +40,14 @@ describe("editor host routes", () => {
     expect(shell.get("etag")).toBe('"def"');
   });
 });
+
+describe("the MCP address", () => {
+  it("passes the endpoint and its discovery documents to Core and nothing near them", () => {
+    expect(route_of("/mcp")).toEqual(Route.Core({ path: "/v1/mcp", methods: ["POST"] }));
+    const discovery = Route.Core({ path: "/v1/mcp/resource", methods: ["GET"] });
+    expect(route_of("/.well-known/oauth-protected-resource")).toEqual(discovery);
+    expect(route_of("/.well-known/oauth-protected-resource/mcp")).toEqual(discovery);
+    expect(route_of("/mcp/")).toEqual(Route.Missing());
+    expect(route_of("/v1/mcp")).toEqual(Route.Missing());
+  });
+});

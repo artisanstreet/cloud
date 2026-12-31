@@ -3,6 +3,7 @@ import { Data, Match, Option } from "effect";
 export type Route = Data.TaggedEnum<{
   Pointer: { readonly key: string };
   Build: { readonly key: string };
+  Core: { readonly path: string; readonly methods: ReadonlyArray<string> };
   Missing: {};
 }>;
 
@@ -16,11 +17,18 @@ const pointers: ReadonlyMap<string, string> = new Map([
   ["/channels.json", "channels.json"],
 ]);
 
+const core_paths: ReadonlyMap<string, { readonly path: string; readonly methods: ReadonlyArray<string> }> = new Map([
+  ["/mcp", { path: "/v1/mcp", methods: ["POST"] }],
+  ["/.well-known/oauth-protected-resource", { path: "/v1/mcp/resource", methods: ["GET"] }],
+  ["/.well-known/oauth-protected-resource/mcp", { path: "/v1/mcp/resource", methods: ["GET"] }],
+]);
+
 const build_path = /^\/b\/([0-9A-Za-z][0-9A-Za-z.+-]{0,63})\/([0-9A-Za-z_-][0-9A-Za-z._-]{0,127})$/;
 
 export const route_of = (pathname: string): Route =>
   Option.fromNullable(pointers.get(pathname)).pipe(
     Option.map((key) => Route.Pointer({ key })),
+    Option.orElse(() => Option.fromNullable(core_paths.get(pathname)).pipe(Option.map(Route.Core))),
     Option.orElse(() =>
       Option.fromNullable(build_path.exec(pathname)).pipe(
         Option.map(([, version, file]) => Route.Build({ key: `b/${version}/${file}` })),

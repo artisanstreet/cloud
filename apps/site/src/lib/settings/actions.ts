@@ -14,6 +14,7 @@ export const load_snapshot = Effect.gen(function* () {
       passkeys: api.passkeys.pipe(Effect.map((list) => list.passkeys)),
       sessions: api.sessions.pipe(Effect.map((list) => list.sessions)),
       machines: api.machines.pipe(Effect.map((list) => list.machines)),
+      connections: api.connections.pipe(Effect.map((list) => list.connections)),
       deletion: api.deletion_status,
     },
     { concurrency: "unbounded" },
@@ -106,10 +107,22 @@ export const revoke_session = (session_id: string) =>
     yield* api.revoke_session(session_id);
   });
 
+export const rename_computer = (machine_id: string, name: string) =>
+  Effect.gen(function* () {
+    const api = yield* CoreApi;
+    yield* api.rename_machine(machine_id, name.trim());
+  });
+
 export const remove_computer = (machine_id: string) =>
   Effect.gen(function* () {
     const api = yield* CoreApi;
     yield* api.revoke_machine(machine_id);
+  });
+
+export const disconnect_app = (id: string) =>
+  Effect.gen(function* () {
+    const api = yield* CoreApi;
+    yield* api.revoke_connection(id);
   });
 
 export const sign_out = Effect.gen(function* () {

@@ -4,6 +4,7 @@ import { route_of, served_headers, type Served } from "./route.ts";
 
 export interface EditorEnv {
   readonly EDITOR_BUCKET: R2Bucket;
+  readonly CORE_ORIGIN: string;
 }
 
 class BucketReadFailed extends Data.TaggedError("BucketReadFailed")<{
@@ -12,6 +13,11 @@ class BucketReadFailed extends Data.TaggedError("BucketReadFailed")<{
 }> {}
 
 class EdgeCacheFailed extends Data.TaggedError("EdgeCacheFailed")<{
+  readonly key: string;
+  readonly cause: unknown;
+}> {}
+
+class CoreUnreachable extends Data.TaggedError("CoreUnreachable")<{
   readonly key: string;
   readonly cause: unknown;
 }> {}
@@ -82,26 +88,40 @@ const from_edge = (request: Request, env: EditorEnv, ctx: ExecutionContext, rout
     ),
   );
 
-const routed = (request: Request, env: EditorEnv, ctx: ExecutionContext) =>
-  Match.value(route_of(new URL(request.url).pathname)).pipe(
-    Match.tagsExhaustive({
-      Missing: () => Effect.succeed(not_found()),
-      Pointer: (route) => from_bucket(request, env, route),
-      Build: (route) => from_edge(request, env, ctx, route),
-    }),
-  );
+const forwarded_headers = ["authorization", "content-type", "accept", "mcp-protocol-version", "user-agent"] as const;
 
-const report = (failure: BucketReadFailed | EdgeCacheFailed) =>
-  Effect.sync(() => console.error(failure._tag, failure.key, String(failure.cause)));
-
-const serve = (request: Request, env: EditorEnv, ctx: ExecutionContext) =>
-  Match.value(request.method).pipe(
-    Match.when("GET", () => routed(request, env, ctx)),
-    Match.when("HEAD", () => routed(request, env, ctx)),
-    Match.orElse(() =>
-      Effect.succeed(new Response(null, { status: 405, headers: { allow: "GET, HEAD" } })),
+const from_core = (request: Request, env: EditorEnv, path: string) => {
+  const headers = new Headers(
+    forwarded_headers.flatMap((name) =>
+      Option.toArray(Option.fromNullable(request.headers.get(name)).pipe(Option.map((value): [string, string] => [name, value]))),
     ),
   );
+  return Effect.tryPromise({
+    try: () => fetch(`${env.CORE_ORIGIN}${path}`, { method: request.method, headers, body: request.body }),
+    catch: (cause) => new CoreUnreachable({ key: path, cause }),
+  });
+};
+
+const not_allowed = (methods: ReadonlyArray<string>) =>
+  Effect.succeed(new Response(null, { status: 405, headers: { allow: methods.join(", ") } }));
+
+const reads = ["GET", "HEAD"];
+
+const routed = (request: Request, env: EditorEnv, ctx: ExecutionContext) => {
+  const guarded = <A, E>(methods: ReadonlyArray<string>, serve: Effect.Effect<A, E>) =>
+    methods.includes(request.method) ? serve : not_allowed(methods);
+  return Match.value(route_of(new URL(request.url).pathname)).pipe(
+    Match.tagsExhaustive({
+      Missing: () => guarded(reads, Effect.succeed(not_found())),
+      Pointer: (route) => guarded(reads, from_bucket(request, env, route)),
+      Build: (route) => guarded(reads, from_edge(request, env, ctx, route)),
+      Core: ({ path, methods }) => guarded(methods, from_core(request, env, path)),
+    }),
+  );
+};
+
+const report = (failure: BucketReadFailed | EdgeCacheFailed | CoreUnreachable) =>
+  Effect.sync(() => console.error(failure._tag, failure.key, String(failure.cause)));
 
 const store_of = (bucket: R2Bucket): Store => ({
   read_text: (key) => bucket.get(key).then((found) => (found === null ? null : found.text())),
@@ -136,7 +156,7 @@ export default {
     ),
   fetch: (request, env, ctx) =>
     Effect.runPromise(
-      serve(request, env, ctx).pipe(
+      routed(request, env, ctx).pipe(
         Effect.catchAll((failure) =>
           report(failure).pipe(
             Effect.as(new Response("unavailable", { status: 502, headers: { "cache-control": "no-store" } })),

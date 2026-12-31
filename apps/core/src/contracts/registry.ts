@@ -1,5 +1,7 @@
+import * as A from "./connections.ts";
 import * as E from "./editor/credentials.ts";
 import * as S from "./editor/settings.ts";
+import * as Push from "./editor/push.ts";
 import * as P from "./passwords.ts";
 import { Schema } from "effect";
 import * as T from "./telemetry.ts";
@@ -29,6 +31,10 @@ export const R = {
   credentials_read: reg({ method: "POST", path: "/v1/editor/credentials/read", summary: "Restore one current engine credential on an enrolled computer", tags: ["editor"], auth: "machine", request_schema: E.Read, response_schema: E.Released }),
   credentials_write: reg({ method: "POST", path: "/v1/editor/credentials/write", summary: "Save, rotate or remove a managed engine login", tags: ["editor"], auth: "machine", request_schema: E.Write, response_schema: E.Receipt }),
   credentials_renew: reg({ method: "POST", path: "/v1/editor/credentials/renew", summary: "Reserve the renewal of one engine credential revision for this computer", tags: ["editor"], auth: "machine", request_schema: E.Read, response_schema: E.Lease }),
+  push_providers: reg({ method: "GET", path: "/v1/editor/push", summary: "Discover notification providers for this Editor", tags: ["editor"], auth: "session", response_schema: Push.Providers }),
+  push_register: reg({ method: "POST", path: "/v1/editor/push", summary: "Enable or disable notifications on this session", tags: ["editor"], auth: "session", request_schema: Push.Registration, response_schema: Push.Accepted }),
+  push_status: reg({ method: "POST", path: "/v1/editor/push/status", summary: "Check for active notification recipients without sending a thread identifier", tags: ["editor"], auth: "machine", request_schema: Push.Check, response_schema: Push.Status }),
+  push_notify: reg({ method: "POST", path: "/v1/editor/push/notify", summary: "Send an enrolled computer’s thread alert to this account’s devices", tags: ["editor"], auth: "machine", request_schema: Push.Alert, response_schema: Push.Accepted }),
   settings_key: reg({ method: "POST", path: "/v1/editor/settings/key", summary: "Unlock this account’s settings on an enrolled computer", tags: ["editor"], auth: "machine", request_schema: S.Unlock, response_schema: S.Key }),
   settings_pull: reg({ method: "POST", path: "/v1/editor/settings/pull", summary: "Read account settings changed after a revision", tags: ["editor"], auth: "machine", request_schema: S.Pull, response_schema: S.Changes }),
   settings_push: reg({ method: "POST", path: "/v1/editor/settings/push", summary: "Save or remove account settings from an enrolled computer", tags: ["editor"], auth: "machine", request_schema: S.Push, response_schema: S.Pushed }),
@@ -58,6 +64,7 @@ export const R = {
   passwords_poll: reg({ method: "POST", path: "/v1/passwords/poll", summary: "Receive a one-time encrypted response", tags: ["passwords"], auth: "none", request_schema: P.Poll, response_schema: P.Reply }),
   version: reg({ method: "GET", path: "/v1/version", summary: "Protocol version", tags: ["meta"], auth: "none", response_schema: C.VersionResp }),
   telemetry: reg({ method: "POST", path: "/v1/telemetry", summary: "Forward opted-in usage events and crash reports", tags: ["telemetry"], auth: "none", request_schema: T.TelemetryBatch, response_schema: T.TelemetryReceipt }),
+  mcp_client_document: reg({ method: "GET", path: "/.well-known/mcp-client.json", summary: "OAuth client metadata that identifies Artisan to MCP servers", tags: ["meta"], auth: "none", response_schema: C.McpClientDocument }),
   openapi: reg({ method: "GET", path: "/v1/openapi.json", summary: "Machine-readable contracts", tags: ["meta"], auth: "none", response_schema: Schema.Unknown }),
   magic_request: reg({ method: "POST", path: "/v1/auth/magic/request", summary: "Request magic link", tags: ["auth"], auth: "none", request_schema: C.MagicRequest, response_schema: C.MagicRequestResp }),
   magic_status: reg({ method: "POST", path: "/v1/auth/magic/status", summary: "Poll login request", tags: ["auth"], auth: "none", request_schema: C.MagicStatusReq, response_schema: C.MagicStatusResp }),
@@ -95,6 +102,7 @@ export const R = {
   machine_list: reg({ method: "GET", path: "/v1/machines", summary: "List account machines", tags: ["machines"], auth: "either", response_schema: C.MachineListResp }),
   machine_endpoints: reg({ method: "POST", path: "/v1/machines/self/endpoints", summary: "Publish the addresses this machine is directly reachable on", tags: ["machines"], auth: "machine", request_schema: C.MachineEndpointsReq, response_schema: C.MachineEndpointsResp }),
   machine_leave: reg({ method: "POST", path: "/v1/machines/self/revoke", summary: "Take the calling machine off its account", tags: ["machines"], auth: "machine", response_schema: Schema.Struct({ revoked: Schema.Boolean }) }),
+  machine_rename: reg({ method: "POST", path: "/v1/machines/:id/rename", summary: "Rename machine", tags: ["machines"], auth: "session", request_schema: C.MachineRenameReq, response_schema: C.MachineRenameResp }),
   machine_revoke: reg({ method: "POST", path: "/v1/machines/:id/revoke", summary: "Revoke machine", tags: ["machines"], auth: "session", response_schema: Schema.Struct({ revoked: Schema.Boolean }) }),
   relay_ticket: reg({ method: "POST", path: "/v1/relay/ticket", summary: "Issue opaque one-time relay admission ticket", tags: ["relay"], auth: "either", request_schema: C.RelayTicketReq, response_schema: C.RelayTicketResp }),
   relay_peer: reg({ method: "POST", path: "/v1/relay/peer", summary: "Confirm a relay client's channel key for the calling machine", tags: ["relay"], auth: "machine", request_schema: C.RelayPeerReq, response_schema: C.RelayPeerResp }),
@@ -124,6 +132,16 @@ export const R = {
   passkey_register_options: reg({ method: "POST", path: "/v1/account/passkeys/options", summary: "Start adding a passkey", tags: ["account"], auth: "session", request_schema: C.PasskeyStepUpReq, response_schema: C.PasskeyRegisterOptionsResp }),
   passkey_register: reg({ method: "POST", path: "/v1/account/passkeys", summary: "Add a passkey", tags: ["account"], auth: "session", request_schema: C.PasskeyRegisterReq, response_schema: C.PasskeyRegisterResp }),
   passkey_revoke: reg({ method: "POST", path: "/v1/account/passkeys/:id/revoke", summary: "Revoke a passkey", tags: ["account"], auth: "session", request_schema: C.PasskeyStepUpReq, response_schema: Schema.Struct({ revoked: Schema.Boolean }) }),
+  oauth_server: reg({ method: "GET", path: "/.well-known/oauth-authorization-server", summary: "Describe how apps sign in to Artisan", tags: ["connections"], auth: "none", response_schema: A.ServerMetadata }),
+  oauth_register: reg({ method: "POST", path: "/oauth/register", summary: "Register an app that wants to connect", tags: ["connections"], auth: "none", request_schema: A.RegisterReq, response_schema: A.RegisterResp }),
+  oauth_token: reg({ method: "POST", path: "/oauth/token", summary: "Exchange a code or refresh token (form encoded)", tags: ["connections"], auth: "none", response_schema: A.TokenResp }),
+  mcp_resource: reg({ method: "GET", path: "/v1/mcp/resource", summary: "Describe the MCP server as a protected resource", tags: ["connections"], auth: "none", response_schema: A.ResourceMetadata }),
+  mcp_call: reg({ method: "POST", path: "/v1/mcp", summary: "Pass an MCP message from a connected app to one of its account's computers", tags: ["connections"], auth: "none", response_schema: Schema.Unknown }),
+  connection_preview: reg({ method: "POST", path: "/v1/connections/preview", summary: "Check an app's request to connect", tags: ["connections"], auth: "session", request_schema: A.AppRequest, response_schema: A.PreviewResp }),
+  connection_approve: reg({ method: "POST", path: "/v1/connections/approve", summary: "Connect an app to this account", tags: ["connections"], auth: "session", request_schema: A.AppRequest, response_schema: A.ApproveResp }),
+  connection_list: reg({ method: "GET", path: "/v1/connections", summary: "List connected apps", tags: ["connections"], auth: "session", response_schema: A.ListResp }),
+  connection_revoke: reg({ method: "POST", path: "/v1/connections/:id/revoke", summary: "Disconnect an app", tags: ["connections"], auth: "session", response_schema: A.RevokeResp }),
+  connection_confirm: reg({ method: "POST", path: "/v1/connections/confirm", summary: "Confirm to a computer that an app is still connected to its account", tags: ["connections"], auth: "machine", request_schema: A.ConfirmReq, response_schema: A.ConfirmResp }),
   deletion_request: reg({ method: "POST", path: "/v1/account/deletion/request", summary: "Request deletion", tags: ["account"], auth: "session", request_schema: C.DeletionRequestReq, response_schema: C.DeletionStatusResp }),
   deletion_status: reg({ method: "GET", path: "/v1/account/deletion", summary: "Deletion status", tags: ["account"], auth: "session", response_schema: C.DeletionStatusResp }),
   deletion_cancel: reg({ method: "POST", path: "/v1/account/deletion/cancel", summary: "Cancel deletion", tags: ["account"], auth: "session", response_schema: C.DeletionStatusResp }),

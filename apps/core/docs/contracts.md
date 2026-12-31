@@ -30,6 +30,10 @@ and pairing lifecycle below are normative for v1.
   additive fields are allowed within v1.
 - `GET /v1/version` → `{ "api": "1", "contracts": "1.0.0",
   "jwks_uri": "/.well-known/jwks.json", "openapi": "/v1/openapi.json" }`.
+- `GET /.well-known/mcp-client.json` is the OAuth client metadata document that
+  identifies Artisan to MCP servers without client registration. Its address is
+  the `client_id` compiled into Forge, and its redirect ports are the ones the
+  Editor listens on, so both stay fixed.
 - Machine-readable contract: `contracts/v1.openapi.json` (authoritative once
   published); cross-language fixtures: `fixtures/v1/*.json`.
 - Timestamps: RFC 3339 UTC strings (`2026-10-26T20:00:00.000Z`). Durations in
@@ -254,6 +258,8 @@ to the exact account/key. Codes are single-use, short TTL, rate-limited.
    Without this private-key signature over the exact account, no machine is
    created — guessing the code is insufficient.
 - Later: `GET /v1/machines` (session) lists the account's machines;
+  `POST /v1/machines/{id}/rename` (session, account scope) with
+  `{ "label": "…" }` renames, trimmed to 1–120 characters → `{ "label": "…" }`;
   `POST /v1/machines/{id}/revoke` (session, account scope) revokes;
   machines auth thereafter with §3 or §4 (`machine:sync`).
 

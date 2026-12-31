@@ -176,6 +176,12 @@ const make = (base: string, active_account: Effect.Effect<Option.Option<string>>
         post("/v1/auth/desktop/grant", C.DesktopGrantReq, { challenge }, C.DesktopGrantResp, malformed),
       approve_remote_sign_in: (challenge: string) =>
         post("/v1/auth/remote/approve", C.RemoteApproveReq, { challenge }, C.RemoteApproveResp, malformed),
+      preview_app: (request: C.AppRequest) =>
+        post("/v1/connections/preview", C.AppRequest, request, C.AppPreviewResp, malformed),
+      approve_app: (request: C.AppRequest) =>
+        post("/v1/connections/approve", C.AppRequest, request, C.AppApproveResp, malformed),
+      connections: get(HttpClientRequest.get("/v1/connections"), C.ConnectionListResp),
+      revoke_connection: (id: string) => post_empty(path_of("/v1/connections", id, "/revoke"), C.Revoked),
       sign_in_methods: get(HttpClientRequest.get("/v1/account/sign-in-methods"), C.SignInMethodsResp),
       link_sign_in: (provider: C.OauthProvider, account: Option.Option<string>) =>
         post(
@@ -210,6 +216,8 @@ const make = (base: string, active_account: Effect.Effect<Option.Option<string>>
       claim_enrollment: (code: string) =>
         post("/v1/machines/enrollments/claim", C.EnrollmentClaimReq, { code }, C.EnrollmentClaimResp, malformed),
       machines: get(HttpClientRequest.get("/v1/machines"), C.MachineListResp),
+      rename_machine: (machine_id: string, label: string) =>
+        post(path_of("/v1/machines", machine_id, "/rename"), C.MachineRenameReq, { label }, C.MachineRenameResp, malformed),
       revoke_machine: (machine_id: string) => post_empty(path_of("/v1/machines", machine_id, "/revoke"), C.Revoked),
       relay_quota: get(HttpClientRequest.get("/v1/relay/quota"), C.RelayQuotaResp),
       issue_relay_ticket: (request: { readonly machineId?: string; readonly cnfPubX?: string }) =>

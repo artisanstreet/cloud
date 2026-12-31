@@ -1,5 +1,6 @@
 <script lang="ts" effect>
   import { Effect, Option } from "effect";
+  import { VITE_EDITOR_ORIGIN } from "$app/env/public";
   import { page } from "$app/state";
   import type { CoreApi, CoreFailure } from "@artisanstreet/core-client";
   import Card from "../card/card.svelte";
@@ -14,12 +15,14 @@
     remove_passkey,
     type PasskeyUnavailable,
     cancel_deletion,
+    disconnect_app,
     confirm_enrollment,
     enable_email,
     load_snapshot,
     open_sign_in,
     remove_computer,
     remove_method,
+    rename_computer,
     request_deletion,
     revoke_session,
     sign_out,
@@ -29,6 +32,7 @@
   } from "./actions.ts";
   import {
     allowance_label,
+    connection_detail,
     Asking,
     Deletion,
     deletion_of,
@@ -65,6 +69,7 @@
   let asking: Asking = $state(Asking.Nothing());
   let code = $state("");
   let passkey_name = $state("");
+  let computer_name = $state("");
 
   const signed_out = (failure: CoreFailure) => failure._tag === "ApiFailure" && failure.status === 401;
 
@@ -90,6 +95,11 @@
     code = "";
     passkey_name = "";
     asking = next;
+  };
+
+  const ask_name = (id: string, label: string) => () => {
+    ask(Asking.RenameComputer({ id }))();
+    computer_name = label;
   };
 
   const report = (section: SectionKey) => (failure: CoreFailure | PasskeyUnavailable) =>
@@ -122,6 +132,22 @@
         settings = yield* read;
       }).pipe(Effect.catch(report(section))),
     );
+
+  const mcp_address = `${VITE_EDITOR_ORIGIN}/mcp`;
+  let address_copied = $state(false);
+
+  const copy_address = Effect.gen(function* () {
+    yield* Effect.tryPromise(() => navigator.clipboard.writeText(mcp_address));
+    address_copied = true;
+    yield* Effect.sleep("2 seconds");
+    address_copied = false;
+  }).pipe(
+    Effect.catch(() =>
+      Effect.sync(() => {
+        notice = Option.some(Notice.Failed({ section: "apps", message: "Couldn't copy. Select the address instead." }));
+      }),
+    ),
+  );
 
   const begin_enrollment = working(
     Effect.gen(function* () {
@@ -260,9 +286,18 @@
             <Section>
               {#each machines as machine (machine.id)}
                 {@const confirming = Asking.$is("RemoveComputer")(asking) && asking.id === machine.id}
+                {@const renaming = Asking.$is("RenameComputer")(asking) && asking.id === machine.id}
                 <Row title={machine.label.trim() || "Computer"} detail={machine_detail(machine, now)}>
                   {#snippet action()}
-                    {#if !confirming}
+                    {#if !confirming && !renaming}
+                      <Button
+                        tone="secondary"
+                        disabled={busy}
+                        aria-label={`Rename ${machine.label}`}
+                        onclick={ask_name(machine.id, machine.label)}
+                      >
+                        Rename
+                      </Button>
                       <Button
                         tone="secondary"
                         disabled={busy}
@@ -290,12 +325,75 @@
                         <Button tone="secondary" disabled={busy} onclick={reset}>Cancel</Button>
                       </div>
                     </div>
+                  {:else if renaming}
+                    <div class="confirm">
+                      <Field id="computer-name" label="Name" purpose="name" placeholder="Computer" bind:value={computer_name} />
+                      <div class="buttons">
+                        <Button
+                          disabled={busy || computer_name.trim() === ""}
+                          onclick={yield* act("computers", rename_computer(machine.id, computer_name), "That computer is renamed.")}
+                        >
+                          Save name
+                        </Button>
+                        <Button tone="secondary" disabled={busy} onclick={reset}>Cancel</Button>
+                      </div>
+                    </div>
                   {/if}
                 </Row>
               {:else}
                 <p class="empty">No computers yet. Sign in to Artisan on a computer to add it.</p>
               {/each}
               {@render feedback("computers")}
+            </Section>
+          </section>
+
+          <section aria-labelledby="apps-heading">
+            <h2 id="apps-heading">Connected apps</h2>
+            <p class="about">
+              Let ChatGPT and other apps start and follow work in Artisan Editor. Add this address as a custom MCP server
+              in the app, then sign in.
+            </p>
+            <Section>
+              <Row title={mcp_address} detail="MCP address">
+                {#snippet action()}
+                  <Button tone="secondary" onclick={yield* copy_address} aria-label="Copy the MCP address">
+                    {address_copied ? "Copied" : "Copy"}
+                  </Button>
+                {/snippet}
+              </Row>
+              {#each snapshot.connections as connection (connection.id)}
+                {@const confirming = Asking.$is("DisconnectApp")(asking) && asking.id === connection.id}
+                <Row title={connection.name} detail={connection_detail(connection, now)}>
+                  {#snippet action()}
+                    {#if !confirming}
+                      <Button
+                        tone="secondary"
+                        disabled={busy}
+                        aria-label={`Disconnect ${connection.name}`}
+                        onclick={ask(Asking.DisconnectApp({ id: connection.id }))}
+                      >
+                        Disconnect
+                      </Button>
+                    {/if}
+                  {/snippet}
+                  {#if confirming}
+                    <div class="confirm">
+                      <p>{connection.name} can no longer reach your computers. Work it already started keeps running.</p>
+                      <div class="buttons">
+                        <Button
+                          tone="danger"
+                          disabled={busy}
+                          onclick={yield* act("apps", disconnect_app(connection.id), "That app is disconnected.")}
+                        >
+                          Disconnect app
+                        </Button>
+                        <Button tone="secondary" disabled={busy} onclick={reset}>Cancel</Button>
+                      </div>
+                    </div>
+                  {/if}
+                </Row>
+              {/each}
+              {@render feedback("apps")}
             </Section>
           </section>
 
