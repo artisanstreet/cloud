@@ -5,11 +5,10 @@
   import Header from "./header.svelte";
   import PlatformIcon from "./platform-icon.svelte";
   import Showcase from "./showcase.svelte";
-  import type { Snippet } from "svelte";
   import type { LandingData } from "./data.ts";
   import { remember_theme } from "./theme.ts";
 
-  let { data, children }: { data: LandingData; children?: Snippet } = $props();
+  let { data }: { data: LandingData } = $props();
   let dark = $derived(data.dark);
 
   function toggle_theme() {
@@ -36,7 +35,6 @@
         {data.download.label}
         <Outline radius={6.4} />
       </a>
-      {@render children?.()}
     </div>
     <div class="showcase">
       <div class="preview">
