@@ -30,6 +30,10 @@ and pairing lifecycle below are normative for v1.
   additive fields are allowed within v1.
 - `GET /v1/version` → `{ "api": "1", "contracts": "1.0.0",
   "jwks_uri": "/.well-known/jwks.json", "openapi": "/v1/openapi.json" }`.
+- `GET /.well-known/mcp-client.json` is the OAuth client metadata document that
+  identifies Artisan to MCP servers without client registration. Its address is
+  the `client_id` compiled into Forge, and its redirect ports are the ones the
+  Editor listens on, so both stay fixed.
 - Machine-readable contract: `contracts/v1.openapi.json` (authoritative once
   published); cross-language fixtures: `fixtures/v1/*.json`.
 - Timestamps: RFC 3339 UTC strings (`2026-10-26T20:00:00.000Z`). Durations in
