@@ -30,8 +30,9 @@ Do not edit `../editor` or `../relay`. Do not undo user changes elsewhere.
   no shared DB, no Core internals import — JWKS + revocation list + grant
   verification only.
 - Crypto: Ed25519 everywhere (machine keys, request proof, grant JWT
-  `alg=EdDSA`). Vetted libs only: `jose` (JWT/JWKS), `@noble/hashes`
-  (SHA-256, random), `@noble/ciphers` (AES-GCM), `@scure/base` (base64url),
+  `alg=EdDSA`), joined by ML-DSA-65 for machines that registered a key. Vetted libs only: `jose` (JWT/JWKS), `@noble/hashes`
+  (SHA-256, random), `@noble/ciphers` (AES-GCM),
+  `@noble/post-quantum` (ML-DSA-65), `@scure/base` (base64url),
   `@oslojs/otp` (TOTP), `@simplewebauthn/server` (passkeys). No homemade crypto, no fake
   OAuth, no invented provider APIs (API-key vault + opaque engine
   artifacts from the harness's own local login). Core is an OAuth client

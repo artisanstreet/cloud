@@ -47,6 +47,9 @@ importers:
       '@noble/hashes':
         specifier: 2.4.0
         version: 2.4.0
+      '@noble/post-quantum':
+        specifier: 0.8.2
+        version: 0.8.2
       '@oslojs/otp':
         specifier: 1.1.0
         version: 1.1.0
@@ -1578,6 +1581,10 @@ packages:
     resolution: {integrity: sha512-5PmvPl+TYtKIANX9oGbLxmwjRI2LDwO4jtu5KdHZxm+jVKpRcs8BGlBj3kZjIPkYnVMyEzEzdSXHtsuhcMuidQ==}
     engines: {node: '>= 20.19.0'}
 
+  '@noble/curves@2.5.2':
+    resolution: {integrity: sha512-3bU/EFdhd0MOqZOtnbY3LleUMT4ZFoGJxSWo8vZkmDnsxcQ3iUPHJ0F9PV6nQHo3RAaAG9VGy/OJYQUCk93meQ==}
+    engines: {node: '>= 20.19.0'}
+
   '@noble/hashes@2.4.0':
     resolution: {integrity: sha512-X5XaVWZIBCT7HHZGm5I7ZQXDwLG+bGXuSrMQAW+7Zvl87h1kmc1ZB1VSRJcpUfoUrGQp4Fkoxm5kZ+Ms+aW+eA==}
     engines: {node: '>= 20.19.0'}
@@ -1586,8 +1593,16 @@ packages:
     resolution: {integrity: sha512-SJV8dKyHXdSX3YveupF9LGoP5fzCZVsB0uC9m30zc0b3/K6yElQq4VKAaCnw06yr2/sznoE7FrBBFRVtiUi7nA==}
     engines: {node: '>= 20.19.0'}
 
+  '@noble/hashes@2.5.1':
+    resolution: {integrity: sha512-mhnBGOEFngMqupzVZ3fN0kiDrb5SMM9mXnG3FE4FlUSR+wRlaUr1P5GGvTc7aaiZfW5ZtDwPMILuy7IyNpIE4g==}
+    engines: {node: '>= 20.19.0'}
+
   '@noble/post-quantum@0.8.0':
     resolution: {integrity: sha512-9ce7fJde2iItyW7zUS4GH3d3xhOshmLs9+a7Lv1nKyNELuLs0ylq9+wT6ASuERGjac0wH0MqaNlMcCAJRDYAtw==}
+    engines: {node: '>= 20.19.0'}
+
+  '@noble/post-quantum@0.8.2':
+    resolution: {integrity: sha512-3E0/EBsEeqPSJJnksi9d7wSoDEcQn1wQDcgFtj7oNedjlJ/4dGXWcSWjueHEi96QrS6zqS0ZZmpwHbKeDWWUEg==}
     engines: {node: '>= 20.19.0'}
 
   '@oslojs/asn1@1.0.0':
@@ -4979,14 +4994,25 @@ snapshots:
     dependencies:
       '@noble/hashes': 2.5.0
 
+  '@noble/curves@2.5.2':
+    dependencies:
+      '@noble/hashes': 2.5.1
+
   '@noble/hashes@2.4.0': {}
 
   '@noble/hashes@2.5.0': {}
+
+  '@noble/hashes@2.5.1': {}
 
   '@noble/post-quantum@0.8.0':
     dependencies:
       '@noble/curves': 2.5.0
       '@noble/hashes': 2.5.0
+
+  '@noble/post-quantum@0.8.2':
+    dependencies:
+      '@noble/curves': 2.5.2
+      '@noble/hashes': 2.5.1
 
   '@oslojs/asn1@1.0.0':
     dependencies:
@@ -5696,12 +5722,25 @@ snapshots:
       '@testing-library/dom': 10.4.2
       '@testing-library/user-event': 14.6.13(@testing-library/dom@10.4.2)
       '@vitest/browser': 5.0.5(@voidzero-dev/vite-plus-core@1.4.0(@types/node@24.10.1)(esbuild@0.28.2)(typescript@7.1.0-beta)(yaml@2.9.1))(vitest@5.0.5)
+      vitest: 5.0.5(@types/node@24.10.1)(@vitest/browser-preview@5.0.5)(@vitest/ui@5.0.5(vitest@5.0.5))(@voidzero-dev/vite-plus-core@1.4.0(@types/node@24.10.1)(esbuild@0.28.2)(typescript@7.1.0-beta)(yaml@2.9.1))(happy-dom@21.0.4)
+    transitivePeerDependencies:
+      - bufferutil
+      - msw
+      - utf-8-validate
+      - vite
+
+  '@vitest/browser-preview@5.0.5(vite@8.4.0(@types/node@24.10.1)(esbuild@0.28.2)(yaml@2.9.1))(vitest@5.0.5)':
+    dependencies:
+      '@testing-library/dom': 10.4.2
+      '@testing-library/user-event': 14.6.13(@testing-library/dom@10.4.2)
+      '@vitest/browser': 5.0.5(vite@8.4.0(@types/node@24.10.1)(esbuild@0.28.2)(yaml@2.9.1))(vitest@5.0.5)
       vitest: 5.0.5(@types/node@24.10.1)(@vitest/browser-preview@5.0.5)(@vitest/ui@5.0.5)(happy-dom@21.0.4)(vite@8.4.0(@types/node@24.10.1)(esbuild@0.28.2)(yaml@2.9.1))
     transitivePeerDependencies:
       - bufferutil
       - msw
       - utf-8-validate
       - vite
+    optional: true
 
   '@vitest/browser@5.0.5(@voidzero-dev/vite-plus-core@1.4.0(@types/node@24.10.1)(esbuild@0.28.2)(typescript@6.0.3)(yaml@2.9.1))(vitest@5.0.5)':
     dependencies:
@@ -5731,6 +5770,24 @@ snapshots:
       pngjs: 7.0.0
       sirv: 3.0.2
       tinyrainbow: 3.2.0
+      vitest: 5.0.5(@types/node@24.10.1)(@vitest/browser-preview@5.0.5)(@vitest/ui@5.0.5(vitest@5.0.5))(@voidzero-dev/vite-plus-core@1.4.0(@types/node@24.10.1)(esbuild@0.28.2)(typescript@7.1.0-beta)(yaml@2.9.1))(happy-dom@21.0.4)
+      ws: 8.23.0
+    transitivePeerDependencies:
+      - bufferutil
+      - msw
+      - utf-8-validate
+      - vite
+
+  '@vitest/browser@5.0.5(vite@8.4.0(@types/node@24.10.1)(esbuild@0.28.2)(yaml@2.9.1))(vitest@5.0.5)':
+    dependencies:
+      '@blazediff/core': 1.10.0
+      '@vitest/mocker': 5.0.5(vite@8.4.0(@types/node@24.10.1)(esbuild@0.28.2)(yaml@2.9.1))
+      '@vitest/ui': 5.0.5(vitest@5.0.5)
+      '@vitest/utils': 5.0.5
+      magic-string: 1.4.5
+      pngjs: 7.0.0
+      sirv: 3.0.2
+      tinyrainbow: 3.2.0
       vitest: 5.0.5(@types/node@24.10.1)(@vitest/browser-preview@5.0.5)(@vitest/ui@5.0.5)(happy-dom@21.0.4)(vite@8.4.0(@types/node@24.10.1)(esbuild@0.28.2)(yaml@2.9.1))
       ws: 8.23.0
     transitivePeerDependencies:
@@ -5738,6 +5795,7 @@ snapshots:
       - msw
       - utf-8-validate
       - vite
+    optional: true
 
   '@vitest/mocker@5.0.5(@voidzero-dev/vite-plus-core@1.4.0(@types/node@24.10.1)(esbuild@0.28.2)(typescript@6.0.3)(yaml@2.9.1))':
     dependencies:
@@ -7376,7 +7434,7 @@ snapshots:
       why-is-node-running: 3.2.1
     optionalDependencies:
       '@types/node': 24.10.1
-      '@vitest/browser-preview': 5.0.5(@voidzero-dev/vite-plus-core@1.4.0(@types/node@24.10.1)(esbuild@0.28.2)(typescript@7.1.0-beta)(yaml@2.9.1))(vitest@5.0.5)
+      '@vitest/browser-preview': 5.0.5(vite@8.4.0(@types/node@24.10.1)(esbuild@0.28.2)(yaml@2.9.1))(vitest@5.0.5)
       '@vitest/ui': 5.0.5(vitest@5.0.5)
       happy-dom: 21.0.4
     transitivePeerDependencies:

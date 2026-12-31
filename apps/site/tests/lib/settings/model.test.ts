@@ -62,6 +62,7 @@ describe("computers", () => {
   ) => ({
     id: `mch_${id}`,
     public_key: { kty: "OKP" as const, crv: "Ed25519" as const, x: "A".repeat(43) },
+    ml_dsa_key: null,
     label: id,
     created_at,
     revoked_at: overrides.revoked_at ?? null,

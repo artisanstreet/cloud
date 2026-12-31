@@ -2,7 +2,8 @@ import { Effect, Schema } from "effect";
 import { MachineEndpoint } from "../contracts/v1.ts";
 import { base64url_decode, base64url_encode, random_bytes, sha256_bytes, sha256_hex } from "../crypto.ts";
 import { ENROLLMENT_TTL_SECONDS, LOGIN_CODE_ALPHABET, RATE_WINDOW_SECONDS } from "../constants.ts";
-import { bad_request, forbidden, not_found, unauthorized } from "../errors.ts";
+import { verify_ml_dsa_65 } from "../ml-dsa.ts";
+import { bad_request, conflict, forbidden, not_found, unauthorized } from "../errors.ts";
 import { new_id } from "../ids.ts";
 import { AppConfigTag, DbTag, db_run } from "./deps.ts";
 import { check_budget } from "./ratelimit.ts";
@@ -20,6 +21,7 @@ import list_machines_by_account from "../db/queries/machines/list-machines-by-ac
 import rename_machine from "../db/queries/machines/rename-machine.sql"
 import revoke_machine from "../db/queries/machines/revoke-machine.sql"
 import touch_machine_last_seen from "../db/queries/machines/touch-machine-last-seen.sql"
+import set_machine_ml_dsa_key from "../db/queries/machines/set-machine-ml-dsa-key.sql"
 import set_machine_endpoints from "../db/queries/machines/set-machine-endpoints.sql"
 import insert_nonce from "../db/queries/nonces/insert-nonce.sql"
 
@@ -60,9 +62,11 @@ export const verify_ed25519 = (public_key_x: string, signature_b64: string, mess
 export const verify_machine_proof = (opts: {
   subject_id: string;
   public_key_x: string;
+  ml_dsa_key: string | null;
   timestamp: string;
   nonce: string;
   signature: string;
+  ml_dsa_signature: string | undefined;
   method: string;
   path_and_query: string;
   raw_body: string;
@@ -84,6 +88,10 @@ export const verify_machine_proof = (opts: {
     const canonical = `${opts.timestamp}\n${opts.nonce}\n${opts.method}\n${opts.path_and_query}\n${body_hash}`;
     const ok = yield* verify_ed25519(opts.public_key_x, opts.signature, new TextEncoder().encode(canonical));
     if (!ok) return yield* Effect.fail(unauthorized("invalid signature"));
+    if (opts.ml_dsa_key !== null) {
+      const sealed = verify_ml_dsa_65(opts.ml_dsa_key, opts.ml_dsa_signature ?? "", `machine-request\n${canonical}`);
+      if (!sealed) return yield* Effect.fail(unauthorized("invalid signature"));
+    }
     const claimed = yield* db_run(() => insert_nonce.run(db, { subject: opts.subject_id, nonce: opts.nonce }));
     if (!claimed) return yield* Effect.fail(unauthorized("replay rejected"));
   });
@@ -201,6 +209,7 @@ export const authenticate_machine_proof = (opts: {
   timestamp: string;
   nonce: string;
   signature: string;
+  ml_dsa_signature: string | undefined;
   method: string;
   path_and_query: string;
   raw_body: string;
@@ -208,6 +217,7 @@ export const authenticate_machine_proof = (opts: {
   Effect.gen(function* () {
     const { db } = yield* DbTag;
     let public_key_x: string;
+    let ml_dsa_key: string | null = null;
     let account_id: string | null = null;
     let machine_id: string | null = null;
     if (opts.subject_id.startsWith("enr_")) {
@@ -218,12 +228,13 @@ export const authenticate_machine_proof = (opts: {
       const row = yield* db_run(() => get_machine_by_id.run(db, { id: opts.subject_id }));
       if (!row || row.revoked_at || row.disabled_at) return yield* Effect.fail(unauthorized("unknown subject"));
       public_key_x = row.public_key_x;
+      ml_dsa_key = row.ml_dsa_key;
       account_id = row.account_id;
       machine_id = row.id;
     } else {
       return yield* Effect.fail(unauthorized("unknown subject"));
     }
-    yield* verify_machine_proof({ ...opts, public_key_x });
+    yield* verify_machine_proof({ ...opts, public_key_x, ml_dsa_key });
     return { public_key_x, account_id, machine_id };
   });
 
@@ -293,7 +304,8 @@ export const list_machines = (account_id: string) =>
           revoked_at: r.revoked_at,
           last_seen_at: r.last_seen_at,
           endpoints,
-          endpoints_at: r.endpoints_at })),
+          endpoints_at: r.endpoints_at,
+          ml_dsa_key: r.ml_dsa_key })),
       ),
     );
     return { machines };
@@ -310,6 +322,28 @@ export const publish_endpoints = (machine_id: string, endpoints: ReadonlyArray<M
       Effect.orDieWith(() => new Error(`invariant: machine ${machine_id} has endpoints_at right after publishing`)),
     );
     return { endpoints_at };
+  });
+
+export const register_ml_dsa_key = (opts: {
+  readonly machine_id: string;
+  readonly public_key_x: string;
+  readonly ml_dsa_key: string;
+  readonly proof: string;
+}) =>
+  Effect.gen(function* () {
+    const { db } = yield* DbTag;
+    const possession = `machine-ml-dsa-key\n${opts.machine_id}\n${opts.public_key_x}\n${opts.ml_dsa_key}`;
+    if (!verify_ml_dsa_65(opts.ml_dsa_key, opts.proof, possession)) {
+      return yield* Effect.fail(unauthorized("proof of possession failed"));
+    }
+    const row = yield* db_run(() =>
+      set_machine_ml_dsa_key.run(db, { id: opts.machine_id, ml_dsa_key: opts.ml_dsa_key }),
+    );
+    if (!row) return yield* Effect.fail(unauthorized("unknown or revoked machine"));
+    if (row.ml_dsa_key !== opts.ml_dsa_key) {
+      return yield* Effect.fail(conflict("this machine already registered another ML-DSA-65 key"));
+    }
+    return { registered: true as const };
   });
 
 export const rename_machine_by_id = (account_id: string, machine_id: string, input: string) =>

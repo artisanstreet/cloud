@@ -50,6 +50,7 @@ const relay_ticket_handler = Effect.gen(function* () {
         machine_id: principal.machine_id,
         role: "forge",
         cnf_pub_x: public_key_x,
+        cnf_ml_dsa_hash: "",
       });
       return encode_ok(C.RelayTicketResp, serving);
     }
@@ -61,6 +62,7 @@ const relay_ticket_handler = Effect.gen(function* () {
       machine_id: input.machineId,
       role: "client",
       cnf_pub_x: input.cnfPubX,
+      cnf_ml_dsa_hash: input.cnfMlDsaHash ?? "",
     });
     return encode_ok(C.RelayTicketResp, dialing);
   }
@@ -74,6 +76,7 @@ const relay_ticket_handler = Effect.gen(function* () {
     machine_id: input.machineId,
     role: "client",
     cnf_pub_x: input.cnfPubX,
+      cnf_ml_dsa_hash: input.cnfMlDsaHash ?? "",
   });
   return encode_ok(C.RelayTicketResp, issued);
 });
@@ -87,6 +90,7 @@ const relay_peer_handler = Effect.gen(function* () {
     account_id: principal.account_id,
     machine_id: principal.machine_id,
     cnf_pub_x: input.cnfPubX,
+      cnf_ml_dsa_hash: input.cnfMlDsaHash ?? "",
     direct_ticket_hash: input.directTicketHash,
   });
   return encode_ok(C.RelayPeerResp, peer);

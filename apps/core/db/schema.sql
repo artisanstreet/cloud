@@ -139,6 +139,7 @@ create table if not exists machines (
   id text primary key,
   account_id text not null references accounts (id),
   public_key_x text not null,
+  ml_dsa_key text,
   label text not null default '',
   created_at timestamptz not null default now(),
   revoked_at timestamptz,
@@ -169,6 +170,7 @@ create table if not exists relay_tickets (
   machine_id text not null references machines (id) on delete cascade,
   role text not null check (role in ('client', 'forge')),
   cnf_pub_x text not null,
+  cnf_ml_dsa_hash text,
   created_at timestamptz not null default now(),
   expires_at timestamptz not null,
   redeemed_at timestamptz

@@ -60,6 +60,19 @@ const machine_endpoints_handler = Effect.gen(function* () {
   const data = yield* Machines.publish_endpoints(principal.machine_id, input.endpoints);
   return encode_ok(C.MachineEndpointsResp, data);
 });
+const machine_ml_dsa_key_handler = Effect.gen(function* () {
+  const { principal, public_key_x, raw_body } = yield* proof_for_machine;
+  yield* require_json_content_type;
+  const parsed = yield* parse_json_text(raw_body);
+  const input = yield* decode_request(C.MachineMlDsaKeyReq, parsed);
+  const data = yield* Machines.register_ml_dsa_key({
+    machine_id: principal.machine_id,
+    public_key_x,
+    ml_dsa_key: input.mlDsaKey,
+    proof: input.proof,
+  });
+  return encode_ok(C.MachineMlDsaKeyResp, data);
+});
 const machine_leave_handler = Effect.gen(function* () {
   const { principal } = yield* proof_for_machine;
   const data = yield* Machines.revoke_machine_by_id(principal.account_id, principal.machine_id);
@@ -110,6 +123,10 @@ export const router = HttpRouter.empty.pipe(
   register_route(
     R.machine_endpoints,
       machine_endpoints_handler,
+  ),
+  register_route(
+    R.machine_ml_dsa_key,
+      machine_ml_dsa_key_handler,
   ),
   register_route(
     R.machine_leave,

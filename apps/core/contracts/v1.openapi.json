@@ -17843,7 +17843,8 @@
                           "revoked_at",
                           "last_seen_at",
                           "endpoints",
-                          "endpoints_at"
+                          "endpoints_at",
+                          "ml_dsa_key"
                         ],
                         "properties": {
                           "id": {
@@ -17938,6 +17939,16 @@
                             }
                           },
                           "endpoints_at": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "ml_dsa_key": {
                             "anyOf": [
                               {
                                 "type": "string"
@@ -18262,6 +18273,178 @@
                     "description": "an array of at most 16 item(s)",
                     "title": "maxItems(16)",
                     "maxItems": 16
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/machines/self/ml-dsa-key": {
+      "post": {
+        "summary": "Register the calling machine's ML-DSA-65 key",
+        "tags": [
+          "machines"
+        ],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "registered"
+                  ],
+                  "properties": {
+                    "registered": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "type": "object",
+                "required": [
+                  "mlDsaKey",
+                  "proof"
+                ],
+                "properties": {
+                  "mlDsaKey": {
+                    "type": "string",
+                    "description": "a string matching the pattern ^[A-Za-z0-9_-]{2603}$",
+                    "pattern": "^[A-Za-z0-9_-]{2603}$"
+                  },
+                  "proof": {
+                    "type": "string",
+                    "description": "a string matching the pattern ^[A-Za-z0-9_-]{4412}$",
+                    "pattern": "^[A-Za-z0-9_-]{4412}$"
                   }
                 },
                 "additionalProperties": false
@@ -19113,6 +19296,11 @@
                     "type": "string",
                     "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
                     "pattern": "^[A-Za-z0-9_-]{43}$"
+                  },
+                  "cnfMlDsaHash": {
+                    "type": "string",
+                    "description": "a string matching the pattern ^[0-9a-f]{64}$",
+                    "pattern": "^[0-9a-f]{64}$"
                   }
                 },
                 "additionalProperties": false
@@ -19295,6 +19483,11 @@
                     "type": "string",
                     "description": "a string matching the pattern ^[A-Za-z0-9_-]{43}$",
                     "pattern": "^[A-Za-z0-9_-]{43}$"
+                  },
+                  "cnfMlDsaHash": {
+                    "type": "string",
+                    "description": "a string matching the pattern ^[0-9a-f]{64}$",
+                    "pattern": "^[0-9a-f]{64}$"
                   },
                   "directTicketHash": {
                     "type": "string",

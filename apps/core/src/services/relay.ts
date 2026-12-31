@@ -131,6 +131,7 @@ export const issue_relay_ticket = (opts: {
   readonly machine_id: string;
   readonly role: "client" | "forge";
   readonly cnf_pub_x: string;
+  readonly cnf_ml_dsa_hash: string;
 }) =>
   Effect.gen(function* () {
     const { db } = yield* DbTag;
@@ -150,6 +151,7 @@ export const issue_relay_ticket = (opts: {
         machine_id: opts.machine_id,
         role: opts.role,
         cnf_pub_x: opts.cnf_pub_x,
+        cnf_ml_dsa_hash: opts.cnf_ml_dsa_hash,
         expires_at,
       }),
     );
@@ -205,6 +207,7 @@ export const verify_relay_peer = (opts: {
   readonly account_id: string;
   readonly machine_id: string;
   readonly cnf_pub_x: string;
+  readonly cnf_ml_dsa_hash: string;
   readonly direct_ticket_hash: string | undefined;
 }) =>
   Effect.gen(function* () {
@@ -220,6 +223,7 @@ export const verify_relay_peer = (opts: {
           account_id: opts.account_id,
           machine_id: opts.machine_id,
           cnf_pub_x: opts.cnf_pub_x,
+          cnf_ml_dsa_hash: opts.cnf_ml_dsa_hash,
         }),
       );
       if (!redeemed) return yield* Effect.fail(forbidden("unknown direct peer"));
@@ -228,7 +232,12 @@ export const verify_relay_peer = (opts: {
     }
     const since = new Date(cfg.now() - RELAY_PEER_WINDOW_SECONDS * 1000).toISOString();
     const peer = yield* db_run(() =>
-      find_relay_peer.run(db, { machine_id: opts.machine_id, cnf_pub_x: opts.cnf_pub_x, since }),
+      find_relay_peer.run(db, {
+        machine_id: opts.machine_id,
+        cnf_pub_x: opts.cnf_pub_x,
+        cnf_ml_dsa_hash: opts.cnf_ml_dsa_hash,
+        since,
+      }),
     );
     if (!peer || peer.account_id !== opts.account_id) {
       return yield* Effect.fail(forbidden("unknown relay peer"));
