@@ -2,7 +2,7 @@ import { Effect, Schema } from "effect";
 import { MachineEndpoint } from "../contracts/v1.ts";
 import { base64url_decode, base64url_encode, random_bytes, sha256_bytes, sha256_hex } from "../crypto.ts";
 import { ENROLLMENT_TTL_SECONDS, LOGIN_CODE_ALPHABET, RATE_WINDOW_SECONDS } from "../constants.ts";
-import { forbidden, unauthorized } from "../errors.ts";
+import { bad_request, forbidden, not_found, unauthorized } from "../errors.ts";
 import { new_id } from "../ids.ts";
 import { AppConfigTag, DbTag, db_run } from "./deps.ts";
 import { check_budget } from "./ratelimit.ts";
@@ -17,6 +17,7 @@ import confirm_enrollment from "../db/queries/enrollments/confirm-enrollment.sql
 import insert_machine from "../db/queries/machines/insert-machine.sql"
 import get_machine_by_id from "../db/queries/machines/get-machine-by-id.sql"
 import list_machines_by_account from "../db/queries/machines/list-machines-by-account.sql"
+import rename_machine from "../db/queries/machines/rename-machine.sql"
 import revoke_machine from "../db/queries/machines/revoke-machine.sql"
 import touch_machine_last_seen from "../db/queries/machines/touch-machine-last-seen.sql"
 import set_machine_endpoints from "../db/queries/machines/set-machine-endpoints.sql"
@@ -309,6 +310,17 @@ export const publish_endpoints = (machine_id: string, endpoints: ReadonlyArray<M
       Effect.orDieWith(() => new Error(`invariant: machine ${machine_id} has endpoints_at right after publishing`)),
     );
     return { endpoints_at };
+  });
+
+export const rename_machine_by_id = (account_id: string, machine_id: string, input: string) =>
+  Effect.gen(function* () {
+    const { db } = yield* DbTag;
+    const label = input.trim();
+    if (!label) return yield* Effect.fail(bad_request("Enter a name for this computer."));
+    const row = yield* db_run(() => rename_machine.run(db, { id: machine_id, account_id, label }));
+    if (!row) return yield* Effect.fail(not_found("That computer is no longer on your account."));
+    yield* record(account_id, "machine.renamed", {});
+    return { label: row.label };
   });
 
 export const revoke_machine_by_id = (account_id: string, machine_id: string) =>

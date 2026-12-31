@@ -20,6 +20,7 @@
     open_sign_in,
     remove_computer,
     remove_method,
+    rename_computer,
     request_deletion,
     revoke_session,
     sign_out,
@@ -65,6 +66,7 @@
   let asking: Asking = $state(Asking.Nothing());
   let code = $state("");
   let passkey_name = $state("");
+  let computer_name = $state("");
 
   const signed_out = (failure: CoreFailure) => failure._tag === "ApiFailure" && failure.status === 401;
 
@@ -90,6 +92,11 @@
     code = "";
     passkey_name = "";
     asking = next;
+  };
+
+  const ask_name = (id: string, label: string) => () => {
+    ask(Asking.RenameComputer({ id }))();
+    computer_name = label;
   };
 
   const report = (section: SectionKey) => (failure: CoreFailure | PasskeyUnavailable) =>
@@ -260,9 +267,18 @@
             <Section>
               {#each machines as machine (machine.id)}
                 {@const confirming = Asking.$is("RemoveComputer")(asking) && asking.id === machine.id}
+                {@const renaming = Asking.$is("RenameComputer")(asking) && asking.id === machine.id}
                 <Row title={machine.label.trim() || "Computer"} detail={machine_detail(machine, now)}>
                   {#snippet action()}
-                    {#if !confirming}
+                    {#if !confirming && !renaming}
+                      <Button
+                        tone="secondary"
+                        disabled={busy}
+                        aria-label={`Rename ${machine.label}`}
+                        onclick={ask_name(machine.id, machine.label)}
+                      >
+                        Rename
+                      </Button>
                       <Button
                         tone="secondary"
                         disabled={busy}
@@ -286,6 +302,19 @@
                           onclick={yield* act("computers", remove_computer(machine.id), "That computer is removed.")}
                         >
                           Remove computer
+                        </Button>
+                        <Button tone="secondary" disabled={busy} onclick={reset}>Cancel</Button>
+                      </div>
+                    </div>
+                  {:else if renaming}
+                    <div class="confirm">
+                      <Field id="computer-name" label="Name" purpose="name" placeholder="Computer" bind:value={computer_name} />
+                      <div class="buttons">
+                        <Button
+                          disabled={busy || computer_name.trim() === ""}
+                          onclick={yield* act("computers", rename_computer(machine.id, computer_name), "That computer is renamed.")}
+                        >
+                          Save name
                         </Button>
                         <Button tone="secondary" disabled={busy} onclick={reset}>Cancel</Button>
                       </div>

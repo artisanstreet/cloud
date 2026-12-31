@@ -52,6 +52,7 @@ export interface Enrollment {
 export type Asking = Data.TaggedEnum<{
   Nothing: {};
   Enroll: { readonly enrollment: Enrollment };
+  RenameComputer: { readonly id: string };
   RemoveComputer: { readonly id: string };
   RemoveMethod: { readonly kind: Kind };
   AddPasskey: {};
