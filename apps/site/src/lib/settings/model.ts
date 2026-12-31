@@ -1,6 +1,7 @@
 import { Data, Match, Option } from "effect";
 import type {
   Allowance,
+  Connection,
   DeletionStatusResp,
   MachineInfo,
   MeResp,
@@ -23,6 +24,7 @@ export interface Snapshot {
   readonly passkeys: ReadonlyArray<Passkey>;
   readonly sessions: ReadonlyArray<SessionInfo>;
   readonly machines: ReadonlyArray<MachineInfo>;
+  readonly connections: ReadonlyArray<Connection>;
   readonly deletion: DeletionStatusResp;
 }
 
@@ -38,6 +40,7 @@ export type Section =
   | "account"
   | "sessions"
   | "computers"
+  | "apps"
   | "methods"
   | "passkeys"
   | "security"
@@ -54,6 +57,7 @@ export type Asking = Data.TaggedEnum<{
   Enroll: { readonly enrollment: Enrollment };
   RenameComputer: { readonly id: string };
   RemoveComputer: { readonly id: string };
+  DisconnectApp: { readonly id: string };
   RemoveMethod: { readonly kind: Kind };
   AddPasskey: {};
   RemovePasskey: { readonly id: string };
@@ -157,6 +161,12 @@ export const machine_detail = (machine: MachineInfo, now: number): string =>
   Option.match(Option.fromNullishOr(machine.last_seen_at), {
     onNone: () => `Added ${format_day(machine.created_at)}`,
     onSome: (seen) => `Last seen ${elapsed(seen, now)}`,
+  });
+
+export const connection_detail = (connection: Connection, now: number): string =>
+  Option.match(Option.fromNullishOr(connection.last_used_at), {
+    onNone: () => `Connected ${format_day(connection.created_at)}`,
+    onSome: (used) => `Last used ${elapsed(used, now)}`,
   });
 
 export type Deletion = Data.TaggedEnum<{

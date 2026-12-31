@@ -20,7 +20,7 @@ const challenge_of = (verifier: string) => base64url_encode(sha256_bytes(verifie
 
 const invalid_sign_in = () => unauthorized("invalid or expired sign-in");
 
-const full_sign_in = (principal: SessionPrincipal) =>
+export const full_sign_in = (principal: SessionPrincipal) =>
   Effect.gen(function* () {
     const totp_verified = principal.totp_verified_at !== null;
     yield* Effect.when(

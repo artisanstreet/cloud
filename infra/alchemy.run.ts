@@ -195,6 +195,7 @@ const stack_program = Effect.gen(function* () {
     crons: [EDITOR_MIRROR_SCHEDULE],
     env: {
       EDITOR_BUCKET: editor_builds,
+      CORE_ORIGIN: core_origin,
     },
   });
 

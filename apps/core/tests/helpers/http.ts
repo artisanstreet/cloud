@@ -43,6 +43,7 @@ export async function setup_rig(opts: {
   oauth?: OauthClient;
   r2?: R2Like;
   telemetry_sink?: TelemetrySink;
+  relay_fetcher?: RequestContext["relay_fetcher"];
 } = {}): Promise<TestRig> {
   const db = new PGlite();
   await db.exec(await read_file(file_url_to_path(new URL("../../db/schema.sql", import.meta.url).href), "utf8"));
@@ -88,6 +89,7 @@ export async function setup_rig(opts: {
     mail_sink: (m) => void mail.push(m),
     now: () => now_ms,
     oauth: opts.oauth,
+    relay_fetcher: opts.relay_fetcher,
     telemetry_sink: opts.telemetry_sink };
   return {
     app: create_app(ctx),

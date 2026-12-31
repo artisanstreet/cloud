@@ -1,3 +1,4 @@
+import * as A from "./connections.ts";
 import * as E from "./editor/credentials.ts";
 import * as S from "./editor/settings.ts";
 import * as P from "./passwords.ts";
@@ -125,6 +126,16 @@ export const R = {
   passkey_register_options: reg({ method: "POST", path: "/v1/account/passkeys/options", summary: "Start adding a passkey", tags: ["account"], auth: "session", request_schema: C.PasskeyStepUpReq, response_schema: C.PasskeyRegisterOptionsResp }),
   passkey_register: reg({ method: "POST", path: "/v1/account/passkeys", summary: "Add a passkey", tags: ["account"], auth: "session", request_schema: C.PasskeyRegisterReq, response_schema: C.PasskeyRegisterResp }),
   passkey_revoke: reg({ method: "POST", path: "/v1/account/passkeys/:id/revoke", summary: "Revoke a passkey", tags: ["account"], auth: "session", request_schema: C.PasskeyStepUpReq, response_schema: Schema.Struct({ revoked: Schema.Boolean }) }),
+  oauth_server: reg({ method: "GET", path: "/.well-known/oauth-authorization-server", summary: "Describe how apps sign in to Artisan", tags: ["connections"], auth: "none", response_schema: A.ServerMetadata }),
+  oauth_register: reg({ method: "POST", path: "/oauth/register", summary: "Register an app that wants to connect", tags: ["connections"], auth: "none", request_schema: A.RegisterReq, response_schema: A.RegisterResp }),
+  oauth_token: reg({ method: "POST", path: "/oauth/token", summary: "Exchange a code or refresh token (form encoded)", tags: ["connections"], auth: "none", response_schema: A.TokenResp }),
+  mcp_resource: reg({ method: "GET", path: "/v1/mcp/resource", summary: "Describe the MCP server as a protected resource", tags: ["connections"], auth: "none", response_schema: A.ResourceMetadata }),
+  mcp_call: reg({ method: "POST", path: "/v1/mcp", summary: "Pass an MCP message from a connected app to one of its account's computers", tags: ["connections"], auth: "none", response_schema: Schema.Unknown }),
+  connection_preview: reg({ method: "POST", path: "/v1/connections/preview", summary: "Check an app's request to connect", tags: ["connections"], auth: "session", request_schema: A.AppRequest, response_schema: A.PreviewResp }),
+  connection_approve: reg({ method: "POST", path: "/v1/connections/approve", summary: "Connect an app to this account", tags: ["connections"], auth: "session", request_schema: A.AppRequest, response_schema: A.ApproveResp }),
+  connection_list: reg({ method: "GET", path: "/v1/connections", summary: "List connected apps", tags: ["connections"], auth: "session", response_schema: A.ListResp }),
+  connection_revoke: reg({ method: "POST", path: "/v1/connections/:id/revoke", summary: "Disconnect an app", tags: ["connections"], auth: "session", response_schema: A.RevokeResp }),
+  connection_confirm: reg({ method: "POST", path: "/v1/connections/confirm", summary: "Confirm to a computer that an app is still connected to its account", tags: ["connections"], auth: "machine", request_schema: A.ConfirmReq, response_schema: A.ConfirmResp }),
   deletion_request: reg({ method: "POST", path: "/v1/account/deletion/request", summary: "Request deletion", tags: ["account"], auth: "session", request_schema: C.DeletionRequestReq, response_schema: C.DeletionStatusResp }),
   deletion_status: reg({ method: "GET", path: "/v1/account/deletion", summary: "Deletion status", tags: ["account"], auth: "session", response_schema: C.DeletionStatusResp }),
   deletion_cancel: reg({ method: "POST", path: "/v1/account/deletion/cancel", summary: "Cancel deletion", tags: ["account"], auth: "session", response_schema: C.DeletionStatusResp }),

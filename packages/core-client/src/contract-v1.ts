@@ -15,6 +15,7 @@ export const MachineId = prefixed_id("mch");
 export const EnrollmentId = prefixed_id("enr");
 export const LoginRequestId = prefixed_id("logreq");
 export const OauthFlowId = prefixed_id("oflow");
+export const ConnectionId = prefixed_id("conn");
 export const PasskeyId = prefixed_id("pky");
 export const PasskeyRequestId = prefixed_id("pkreq");
 export const BundleId = prefixed_id("bundle");
@@ -663,6 +664,33 @@ export const PasskeyRegisterResp = Schema.Struct({ passkey: Passkey });
 
 export const PasskeyListResp = Schema.Struct({ passkeys: Schema.Array(Passkey) });
 
+export const AppRequest = Schema.Struct({
+  response_type: Schema.Literal("code"),
+  client_id: Schema.String,
+  redirect_uri: Schema.String,
+  code_challenge: Base64url32,
+  code_challenge_method: Schema.Literal("S256"),
+  resource: Schema.optionalKey(Schema.String),
+  state: Schema.optionalKey(Schema.String),
+});
+
+export const AppPreviewResp = Schema.Struct({
+  name: Schema.String,
+  destination: Schema.String,
+  decline_url: Schema.String,
+});
+
+export const AppApproveResp = Schema.Struct({ redirect_url: Schema.String });
+
+export const Connection = Schema.Struct({
+  id: ConnectionId,
+  name: Schema.String,
+  created_at: Rfc3339,
+  last_used_at: Schema.NullOr(Rfc3339),
+});
+
+export const ConnectionListResp = Schema.Struct({ connections: Schema.Array(Connection) });
+
 export const RemoteApproveReq = Schema.Struct({ challenge: Base64url32 });
 
 export const RemoteApproveResp = Schema.Struct({ expires_at: Rfc3339 });
@@ -731,6 +759,9 @@ export type PasskeyRegisterOptionsResp = typeof PasskeyRegisterOptionsResp.Type;
 export type PasskeyAssertion = typeof PasskeyAssertion.Type;
 export type PasskeyAttestation = typeof PasskeyAttestation.Type;
 export type Passkey = typeof Passkey.Type;
+export type AppRequest = typeof AppRequest.Type;
+export type AppPreviewResp = typeof AppPreviewResp.Type;
+export type Connection = typeof Connection.Type;
 export type PasskeyListResp = typeof PasskeyListResp.Type;
 export type SignInMethodsResp = typeof SignInMethodsResp.Type;
 export type VersionResp = typeof VersionResp.Type;

@@ -128,7 +128,7 @@ export const make_held_sessions_cache = (): HeldSessionsCache => {
   };
 };
 
-const bearer_of = (req: HttpServerRequest.HttpServerRequest): Option.Option<string> =>
+export const bearer_of = (req: HttpServerRequest.HttpServerRequest): Option.Option<string> =>
   Option.fromNullable(/^Bearer\s+(.+)$/.exec(get_header(req, "authorization") ?? "")?.[1]?.trim()).pipe(
     Option.filter((token) => token !== ""),
   );

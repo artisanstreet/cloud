@@ -12,6 +12,11 @@ const room_stub = (env: RelayWorkerEnv, account: string, machine: string) => {
 const browser_origins_of = (raw: string | undefined): ReadonlySet<string> =>
   new Set((raw ?? "").split(/[\s,]+/).filter((origin) => origin.length > 0));
 
+const internal_calls: ReadonlyMap<string, string> = new Map([
+  ["DELETE kick", "kick"],
+  ["POST mcp", "mcp"],
+]);
+
 const with_cors = (request: Request, response: Response, allowed: ReadonlySet<string>): Response => {
   const origin = request.headers.get("origin");
   if (!origin || !allowed.has(origin)) return response;
@@ -21,6 +26,9 @@ const with_cors = (request: Request, response: Response, allowed: ReadonlySet<st
   headers.set("vary", "Origin");
   return new Response(response.body, { status: response.status, headers });
 };
+
+const internal_call = (method: string, parts: ReadonlyArray<string>) =>
+  parts.length === 4 && parts[0] === "internal" ? internal_calls.get(`${method} ${parts[1]}`) : undefined;
 
 export default {
   async fetch(request: Request, env: RelayWorkerEnv): Promise<Response> {
@@ -77,7 +85,8 @@ export default {
       return stub.fetch(new Request(forward, request));
     }
 
-    if (request.method === "DELETE" && parts.length === 4 && parts[0] === "internal" && parts[1] === "kick") {
+    const internal = internal_call(request.method, parts);
+    if (internal !== undefined) {
       const expected = (env.RELAY_INTERNAL_TOKEN ?? "").trim();
       const actual = request.headers.get("x-relay-internal-token") ?? "";
       if (!expected || !constant_time_equal(actual, expected)) {
@@ -89,7 +98,7 @@ export default {
         return Response.json({ error: "invalid route" }, { status: 400 });
       }
       const stub = room_stub(env, account, machine);
-      return stub.fetch("https://room.internal/internal/kick", { method: "DELETE" });
+      return stub.fetch(`https://room.internal/internal/${internal}`, { method: request.method, body: request.body });
     }
 
     return Response.json({ error: "not found" }, { status: 404 });
