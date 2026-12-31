@@ -171,7 +171,10 @@ it("expires pending prompts, handles declines and permits one phone reset only a
   expect((await login.finalize({ recoveryCode: recovery })).status).toBe(403);
   await login.confirm();
   expect((await login.finalize({ recoveryCode: recovery + "wrong" })).status).toBe(403);
+  const turned_off = () => rig.mail.filter((mail) => mail.subject === "Two-step sign-in was turned off");
+  expect(turned_off()).toHaveLength(0);
   expect((await login.finalize({ recoveryCode: recovery })).status).toBe(200);
+  expect(turned_off().map((mail) => mail.to)).toEqual(["recovery@example.net"]);
   expect(await Effect.runPromise(Effect.flip(remote.status(device)))).toHaveProperty(
     "_tag",
     "Disconnected",
@@ -193,6 +196,7 @@ it("expires pending prompts, handles declines and permits one phone reset only a
   await Effect.runPromise(remote.phone_setup({ device: replacement.device, action: "disable" }));
   await (await review()).approve();
   expect((await phone()).device).toBeNull();
+  expect(turned_off()).toHaveLength(2);
   await rig.db.close();
 });
 

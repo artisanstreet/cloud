@@ -10,6 +10,7 @@ import { conflict, forbidden, gone, internal, unauthorized } from "../errors.ts"
 import { AppConfigTag, DbTag, TxTag, db_run } from "./deps.ts";
 import { check_budget } from "./ratelimit.ts";
 import { record } from "./activity.ts";
+import { notify, SecurityNotice } from "./notices.ts";
 import { browser_of, country_code_of, device_of } from "./session-device.ts";
 import lock_account from "../db/queries/accounts/lock-account.sql";
 import enrolled from "../db/queries/phone/enrolled.sql";
@@ -154,7 +155,7 @@ export const respond = (account: string, device: string, input: typeof C.PhoneAn
     const tx = yield* TxTag;
     const now = iso(yield* clock);
     const { id, signature, key } = input;
-    return yield* tx.transaction(
+    const answered = yield* tx.transaction(
       Effect.gen(function* () {
         const { db } = yield* DbTag;
         yield* account_lock(account);
@@ -193,9 +194,11 @@ export const respond = (account: string, device: string, input: typeof C.PhoneAn
         yield* record(account, "phone." + task.action + "." + state, {
           detail: { device: task.requester, country: task.country },
         });
-        return { id };
+        return { id, turned_off: task.action === "disable" && state === "approved" };
       }),
     );
+    if (answered.turned_off) yield* notify(account, SecurityNotice.TwoStepOff());
+    return { id: answered.id };
   });
 
 export const sign_in = (

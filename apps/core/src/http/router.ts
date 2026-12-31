@@ -22,6 +22,14 @@ import { router as telemetry_router } from "../handlers/telemetry.ts";
 import { router as connections_router } from "../products/editor/handlers/connections.ts";
 import { router as account_router } from "../handlers/account.ts";
 
+const editor_router = HttpRouter.empty.pipe(
+  HttpRouter.concat(config_router),
+  HttpRouter.concat(credentials_router),
+  HttpRouter.concat(settings_router),
+  HttpRouter.concat(connections_router),
+  HttpRouter.concat(push_router),
+);
+
 export const base_router = HttpRouter.empty.pipe(
   HttpRouter.concat(meta_router),
   HttpRouter.concat(magic_router),
@@ -33,11 +41,7 @@ export const base_router = HttpRouter.empty.pipe(
   HttpRouter.concat(sessions_router),
   HttpRouter.concat(machines_router),
   HttpRouter.concat(relay_router),
-  HttpRouter.concat(config_router),
-  HttpRouter.concat(credentials_router),
-  HttpRouter.concat(settings_router),
-  HttpRouter.concat(connections_router),
-  HttpRouter.concat(push_router),
+  HttpRouter.concat(editor_router),
   HttpRouter.concat(account_router),
   HttpRouter.concat(sign_in_router),
   HttpRouter.concat(passkeys_router),
